@@ -1,16 +1,17 @@
-# v1.2.x から v1.6.2 へ上げる
+# v1.2.x から v1.8.0 へ上げる
 
 消えるものはありません。変わる決まりは 1 つで、呼び鈴（PR へのコメントで起こす）をやめ、番人（受け取り箱の続くセッションが `auto.mjs watch <P>` で見張る）に変えました。上げた後に立ち上げを 1 回回すと、新しい問い「起こし方」だけを聞きます（今ある設定は引き継ぎます）。
 
 ```bash
-git -C ~/tazuna-pkg fetch --tags && git -C ~/tazuna-pkg checkout v1.6.2   # ZIP なら v1.6.2 を落として入れ替える
+git -C ~/tazuna-pkg fetch --tags && git -C ~/tazuna-pkg checkout v1.8.0   # ZIP なら v1.8.0 を落として入れ替える
 cd <使うリポジトリ>
 node ~/tazuna-pkg/install.mjs --update --yes
 node .claude/skills/tazuna-auto/bin/auto.mjs setup --write               # 新しい問いを出して止まる（Claude Code に「tazuna を立ち上げて」でも同じ）
 node .claude/skills/tazuna-auto/bin/auto.mjs setup --defaults --write    # ★（番人）で書く。選ぶなら --answer wake=interval
-git add tools/tazuna .claude/skills tazuna/hub CLAUDE.md && git commit -m "tazuna v1.6.2 に上げる"
+git add tools/tazuna .claude/skills tazuna/hub CLAUDE.md && git commit -m "tazuna v1.7.0 に上げる"
 ```
 
+- hub の決まり（`ops/*.md`・`mail/README.md`・`ideas/README.md`）は、立ち上げを回すと新しいひな形になります（v1.8.0 から。手で変えていないものだけ。手で変えたものは「置き換えない」と出るので、ひな形と見比べて取り込みます）。番人の直し（生きている印・55 分・強制 push 禁止）と IDEA の取り込みは、これで他の PC にも効きます
 - 役ごとのモデル（hub 当番は Sonnet、受け取り箱の番人は Haiku）は AI が自分で変えられません。立ち上げが出す貼る文のとおり、人がスレッドを開いて「モデルは Haiku にして」と書きます
 - 版ごとの中身は [CHANGELOG.md](CHANGELOG.md)。戻すときは、上げたコミットを `git revert` します
 

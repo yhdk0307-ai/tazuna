@@ -245,6 +245,10 @@ def apply(deck_path, feedback_text, log=print, **build_kw):
         log(f"反映: {a}")
     log(f"書き換え {len(result['applied'])} 件を {deck_path} に入れました" if result["applied"] else "書き換えはありませんでした（deck.json はそのまま）")
     for c in result["comments"]:
+        if c.get("kind") == "regen":
+            log(f"作り直しの依頼（その部分だけ指示どおりに直す。ほかと、人が直した文は触らない）: [{c.get('id')}/{c.get('part', 'name')}]"
+                + (f" {c.get('where')}" if c.get("where") else "") + f" {json.dumps(c.get('instruction', ''), ensure_ascii=False)}")
+            continue
         log(f"指摘（正本には入れていません。提案にするか返答で答える）: [{c.get('id')}/{c.get('part', 'name')}]"
             + (f" {c.get('where')}" if c.get("where") else "") + f" {json.dumps(c.get('comment', ''), ensure_ascii=False)}")
     for m in result["manual"]:

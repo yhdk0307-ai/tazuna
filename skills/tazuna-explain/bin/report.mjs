@@ -26,6 +26,11 @@ const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
 const plain = (s) => String(s).replace(/\*\*/g, '');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // 重要語は **…** で太字（数秒で分かるように。マーカーは引かない・2026-11-23 人）、`…` はパス
+// 直せる文（2026-12-04 計画シート report_edit_20261204）: data-p は台本（explain.json）の中の場所、data-src は元の文（**…** つき）。
+// ページでダブルクリックして直した文は「元の文 → 直した文」として AI に送られ、`explain.mjs apply-edits` が台本へ入れる。人の文（script.human）は鉛筆印
+export const textHash = (t) => createHash('sha1').update(String(t)).digest('hex').slice(0, 12);
+const ed = (script, tag, p, src) => `<${tag} class="ee" data-p="${esc(p)}" data-src="${esc(src)}"${script?.human && p in script.human ? ' data-human' : ''}>${inl(src)}</${tag}>`;
+const REGEN = '<button class="regen" type="button" title="この部分だけ AI に直させる">✦ AI に直させる</button><textarea class="regennote" placeholder="AI への指示（例: もっと短く・数字を足して）" hidden></textarea>';
 const inl = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
 
 // ---- 検査 ----
@@ -41,6 +46,12 @@ export function checkReport(script, { base = '.', root = '.' } = {}) {
     pts.forEach((p) => { if (plain(p).length > REPORT_LIMITS.point) errors.push(`① 概要の ${name}: 1 行 ${REPORT_LIMITS.point} 字まで（「${plain(p).slice(0, 16)}…」${plain(p).length} 字）。数秒で読める短さにする`); });
   }
   if (!OV.some(([k]) => arr(ov[k]).some((p) => /\*\*[^*]+\*\*/.test(p)))) errors.push('① 概要に重要語のハイライト（**語**）が 1 つも無い');
+  // 人が直した文（script.human = { 場所: 文のハッシュ }）を AI が書き換えていないか（2026-12-04）。書き換わっていたら人の直しが消えた疑い
+  for (const [pth, h] of Object.entries(script?.human || {})) {
+    const v = getPath(script, pth);
+    if (v === undefined) warnings.push(`人の文 ${pth} が台本に無い（消えた疑い）`);
+    else if (textHash(v) !== h) warnings.push(`人の文 ${pth} が書き換わっている（人が直した文は上書きしない。直したいときは人の直しとして apply-edits で入れる）`);
+  }
   const maps = {};
   for (const [k, m] of Object.entries(script?.maps || {})) {
     const f = m?.file ? resolve(base, String(m.file)) : null;
@@ -159,6 +170,42 @@ function listing(p, ctx) {
   return rows.length ? `<table class="ls">${rows.join('')}</table>` : '';
 }
 
+// 台本の中の場所（overview.done.0 / findings.1.points.0 / results.0.title）から文を取る・入れる
+const pathParts = (p) => String(p).split('.');
+export function getPath(script, p) {
+  let o = script; for (const k of pathParts(p)) { if (o == null) return undefined; o = Array.isArray(o) ? o[Number(k)] : o[k]; }
+  return typeof o === 'string' ? o : undefined;
+}
+function setPath(script, p, v) {
+  const ks = pathParts(p); const last = ks.pop(); let o = script;
+  for (const k of ks) o = Array.isArray(o) ? o[Number(k)] : o?.[k];
+  if (o == null || typeof o[Array.isArray(o) ? Number(last) : last] !== 'string') return false;
+  o[Array.isArray(o) ? Number(last) : last] = v; return true;
+}
+// ページで人が直した文（「元の文 → 直した文」）を台本へ入れる。元の文が台本と違えば入れずに衝突として返す（AI や別の人が先に直した）。
+// 入れた文は script.human に場所とハッシュを足す（AI が後で書き換えないための印。check が見張る）
+export function applyEdits(script, edits) {
+  const applied = []; const conflicts = []; const already = [];
+  for (const e of edits) {
+    const cur = getPath(script, e.p);
+    if (cur === undefined) { conflicts.push({ ...e, why: '台本にその場所が無い' }); continue; }
+    if (cur === e.to) { already.push(e); script.human = { ...(script.human || {}), [e.p]: textHash(e.to) }; continue; }
+    if (cur !== e.from) { conflicts.push({ ...e, why: '台本の文が、直す前の文と違う（先に直されている）', now: cur }); continue; }
+    setPath(script, e.p, e.to); script.human = { ...(script.human || {}), [e.p]: textHash(e.to) }; applied.push(e);
+  }
+  return { applied, conflicts, already };
+}
+// 返事（kind: explain-edit）の「## 直し」の行（- {"p":…,"from":…,"to":…}）を読む
+export function parseEdits(md) {
+  const out = []; let on = false;
+  for (const l of String(md).split('\n')) {
+    if (/^##\s/.test(l)) { on = /^##\s*直し\s*$/.test(l); continue; }
+    if (!on || !/^-\s*\{/.test(l)) continue;
+    try { const o = JSON.parse(l.replace(/^-\s*/, '')); if (typeof o.p === 'string' && typeof o.from === 'string' && typeof o.to === 'string') out.push(o); } catch { /* 読めない行は飛ばす */ }
+  }
+  return out;
+}
+
 // 丸数字（❶〜⑳）。説明文とグラフ・画像の印をそろえる
 export const circled = (n) => { const k = Number(n); return k >= 1 && k <= 10 ? String.fromCodePoint(0x2775 + k) : k >= 11 && k <= 20 ? String.fromCodePoint(0x24EB + k - 11) : `(${n})`; };
 // グラフ（chart）を SVG にする: 折れ線（line・x は数）か棒（bar・x は名前）。色はモノトーン＋アクセント 1 色、印 ❶ は赤
@@ -215,8 +262,8 @@ function cardHtml(c, sec, i, ctx) {
   const ims = arr(c.images);
   const imMarks = (im) => arr(im.marks).map((mk) => `<span class="imk" style="left:${Number(mk.x)}%;top:${Number(mk.y)}%">${circled(mk.n)}</span>`).join('');
   if (ims.length) parts.push(`<div class="imgs${ims.length > 1 ? ' two' : ''}">${ims.map((im) => `<figure class="img"><a href="img/${esc(basename(String(im.file)))}" target="_blank" rel="noopener"><img src="img/${esc(basename(String(im.file)))}" alt="${esc(plain(im.caption || ''))}" loading="lazy">${imMarks(im)}</a>${im.caption ? `<figcaption>${inl(im.caption)}</figcaption>` : ''}</figure>`).join('')}</div>`);
-  const pts = arr(c.points); if (pts.length) parts.push(`<ul>${pts.map((p) => `<li>${inl(p)}</li>`).join('')}</ul>`);
-  if (c.text) parts.push(`<p>${inl(c.text)}</p>`);
+  const pts = arr(c.points); if (pts.length) parts.push(`<ul>${pts.map((p, k) => ed(ctx.script, 'li', `${sec.id}.${i}.points.${k}`, p)).join('')}</ul>`);
+  if (c.text) parts.push(ed(ctx.script, 'p', `${sec.id}.${i}.text`, c.text));
   for (const p of arr(c.path)) if (c.list !== false) parts.push(listing(p, ctx));
   // カードの右上（2026-11-30 人「フッターはうっとおしい。右上に。リンクはアイコンだけで押すと出る。更新は左上の見出しと同じ大きさ」）:
   // 更新日時（日本時間）と、場所（path）・リンク（links）を 🔗 の中に畳む
@@ -224,7 +271,7 @@ function cardHtml(c, sec, i, ctx) {
   const lk = [...arr(c.path).map((p) => `<span>📁 <code>${esc(p)}</code></span>`), ...arr(c.links).map((l) => `<a href="${esc(String(l?.href || ''))}" target="_blank" rel="noopener">${esc(String(l?.label || l?.href || ''))} ↗</a>`)];
   const meta = st || lk.length ? `<div class="cmeta">${st ? `<span class="upd${st === ctx.newest ? ' new' : ''}" title="更新 ${esc(st)}（日本時間）">更新 ${esc(st.slice(5))}</span>` : ''}${lk.length ? `<details class="lk"><summary title="場所とリンク">🔗</summary><div class="pop">${lk.join('')}</div></details>` : ''}</div>` : '';
   const tag = c.figure && !c.path ? '抽象' : c.path && !c.figure ? '具体' : c.figure && c.path ? '抽象 → 具体' : '';
-  return `<article class="card${c.wide ? ' wide' : ''}"${i === 0 ? ` id="${sec.id}"` : ''} data-sec="${sec.id}" data-i="${i}" data-key="${sec.id}:${i}">${style}${meta}<div class="chip"><button class="grip" type="button" title="つかんで動かす">⋮⋮</button>${esc(sec.label)}${tag && sec.id === 'findings' ? ` · ${tag}` : ''}</div><h3>${inl(c.title || '')}</h3>${parts.join('')}<ul class="asks" hidden></ul><button class="pen" type="button" title="メモ">✎</button><textarea class="pennote" placeholder="メモ（AI に送ると、レポートに反映します）" hidden></textarea></article>`;
+  return `<article class="card${c.wide ? ' wide' : ''}"${i === 0 ? ` id="${sec.id}"` : ''} data-sec="${sec.id}" data-i="${i}" data-key="${sec.id}:${i}">${style}${meta}<div class="chip"><button class="grip" type="button" title="つかんで動かす">⋮⋮</button>${esc(sec.label)}${tag && sec.id === 'findings' ? ` · ${tag}` : ''}</div>${ed(ctx.script, 'h3', `${sec.id}.${i}.title`, c.title || '')}${parts.join('')}<ul class="asks" hidden></ul><button class="pen" type="button" title="メモ">✎</button><textarea class="pennote" placeholder="メモ（AI に送ると、レポートに反映します）" hidden></textarea>${REGEN}</article>`;
 }
 const CSS_ESC = (s) => String(s).replace(/["\\]/g, '\\$&');
 
@@ -257,7 +304,7 @@ export async function buildReport(script, { base = '.', root = '.', out, tool, e
   const ctx = await reportContext(script, { base, root, tool, engineDir, planDiagram, warnings: res.warnings });
   Object.assign(ctx, cardStamps(script, out));
   const ov = script.overview;
-  const overview = `<article class="card wide ov" id="overview" data-sec="overview" data-i="0" data-key="overview:0"><div class="chip"><button class="grip" type="button" title="つかんで動かす">⋮⋮</button>概要</div><div class="cols">${OV.map(([k, name]) => `<div><h3>${name}</h3><ul>${arr(ov[k]).map((p) => `<li>${inl(p)}</li>`).join('')}</ul></div>`).join('')}</div><ul class="asks" hidden></ul><button class="pen" type="button" title="メモ">✎</button><textarea class="pennote" placeholder="メモ（AI に送ると、レポートに反映します）" hidden></textarea></article>`;
+  const overview = `<article class="card wide ov" id="overview" data-sec="overview" data-i="0" data-key="overview:0"><div class="chip"><button class="grip" type="button" title="つかんで動かす">⋮⋮</button>概要</div><div class="cols">${OV.map(([k, name]) => `<div><h3>${name}</h3><ul>${arr(ov[k]).map((p, j) => ed(script, 'li', `overview.${k}.${j}`, p)).join('')}</ul></div>`).join('')}</div><ul class="asks" hidden></ul><button class="pen" type="button" title="メモ">✎</button><textarea class="pennote" placeholder="メモ（AI に送ると、レポートに反映します）" hidden></textarea>${REGEN}</article>`;
   // 段の見出しは中央に置かず、左のメニューに出す。カードは 1 つの格子に詰めて並べる（2026-11-23 人）
   const cards = [overview, ...SECTIONS.slice(1).flatMap((s) => arr(script[s.id]).map((c, i) => cardHtml(c, s, i, ctx)))];
   let report = '';
@@ -305,6 +352,8 @@ figure svg{display:block;max-width:100%;height:auto;margin:0 auto}
 figcaption{font-size:12px;color:var(--sub);display:flex;justify-content:space-between;gap:8px;margin-top:2px}figcaption .open{color:var(--acc);text-decoration:none;white-space:nowrap}
 .path{font-size:13px;margin:6px 0 2px}.cmeta{position:absolute;right:34px;top:12px;display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.12em;color:var(--sub)}.cmeta .upd.new{color:var(--acc);font-weight:600}.cmeta .lk{position:relative}.cmeta summary{list-style:none;cursor:pointer;font-size:13px;line-height:1}.cmeta summary::-webkit-details-marker{display:none}.cmeta .pop{position:absolute;right:0;top:20px;z-index:20;min-width:220px;max-width:min(420px,80vw);background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.12);padding:8px 10px;display:flex;flex-direction:column;gap:4px;letter-spacing:0;font-size:12px}.card code{background:var(--soft);padding:1px 6px;border-radius:4px;font-size:.9em}
 table.ls{border-collapse:collapse;width:100%;font-size:12.5px}table.ls td{border-top:1px solid var(--line);padding:3px 6px;vertical-align:top}table.ls td:first-child{white-space:nowrap;width:1%}.mut{color:var(--sub)}
+.ee{cursor:text}.ee:hover{background:var(--soft);border-radius:4px}.ee.editing{outline:2px solid var(--mint);background:#fff;border-radius:4px}.ee.edited::after,.ee[data-human]::after{content:' ✎';color:var(--acc);font-size:11px}.ee.edited{background:var(--accbg);border-radius:4px}
+.regen{position:absolute;right:10px;bottom:8px;border:1px solid var(--line);background:#fff;color:var(--sub);font:inherit;font-size:11px;padding:2px 10px;border-radius:999px;cursor:pointer}.regen:hover,.card.regening .regen{color:var(--acc);border-color:var(--acc)}.regennote{width:100%;min-height:48px;margin:6px 0 24px;font:inherit;font-size:14px;border:1px solid var(--acc);border-radius:8px;background:var(--accbg);color:var(--ink)}.card:has(.regen){padding-bottom:30px}
 .pen{position:absolute;right:10px;top:8px;border:0;background:none;color:var(--sub);font-size:15px;cursor:pointer}.pennote{width:100%;min-height:56px;margin-top:6px;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--ink)}
 .grip{all:unset;cursor:grab;color:var(--sub);font-size:13px;letter-spacing:-2px;margin-right:8px;padding:0 2px;user-select:none}.grip:hover{color:var(--acc)}
 .card.dragging{opacity:.45;outline:2px dashed var(--acc)}.card.noted .pen{color:var(--acc)}
@@ -327,7 +376,7 @@ details.report .tbl{overflow-x:auto}details.report table{border-collapse:collaps
 <div class="pane"><header class="top" id="top"><h1>${esc(d.title)}</h1>${d.lead ? `<p class="lead">${inl(d.lead)}</p>` : ''}</header>
 <main class="grid">
 ${body}
-<div class="addhint">空いた所をダブルクリックすると、そこにメモのカードを足せます</div>
+<div class="addhint">文をダブルクリックすると直せます（直した所は ✎）。空いた所をダブルクリックすると、そこにメモのカードを足せます</div>
 <article class="card wide rate" id="rate" data-sec="rate"><h3>分かりましたか？</h3>
 <label><input type="radio" name="r" value="good" checked> 分かった</label><label><input type="radio" name="r" value="unclear"> 分かりにくい</label>
 <select id="rstage"><option value="">（分かりにくかった段）</option>${SECTIONS.map((s) => `<option value="${s.id}">${s.no} ${s.label}</option>`).join('')}</select>

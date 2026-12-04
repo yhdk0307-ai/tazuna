@@ -9,7 +9,8 @@
    "merge-nudge",
    "merge-mail-close",
    "merge-decided",
-   "merge-summary"
+   "merge-summary",
+   "merge-token-mode"
   ],
   "standard": [
    "merge-sheets",
@@ -33,7 +34,8 @@
    "merge-ideas",
    "secretary",
    "secretary-press",
-   "merge-mail-secretary"
+   "merge-mail-secretary",
+   "merge-token-mode"
   ],
   "wide": [
    "merge-sheets",
@@ -58,7 +60,8 @@
    "secretary",
    "secretary-press",
    "merge-mail-secretary",
-   "ci-local"
+   "ci-local",
+   "merge-token-mode"
   ]
  },
  "only": {
@@ -315,6 +318,19 @@
    "check": "検査の結果を PR に 1 回書く",
    "stop": "CI が戻れば終わり",
    "rule": "CI が動かないとき"
+  },
+  {
+   "id": "merge-token-mode",
+   "what": "トークンの構え（<hub>/token_mode.json＝自動ブレーキ・token_modes.json＝ボタンの選択）だけを変える PR をマージ",
+   "who": "hub 当番・全スレッド",
+   "kind": "merge",
+   "check": "変えたのが <hub>/token_mode.json と token_modes.json だけ",
+   "stop": "PR にラベル hold",
+   "rule": "トークンの構えの PR は自動でマージする",
+   "paths": [
+    "<hub>/token_mode.json",
+    "<hub>/token_modes.json"
+   ]
   }
  ],
  "rules": {
@@ -329,6 +345,7 @@
   "統括の見回りと振り分け": "統括は見回りのたびに `auto.mjs audit` を回し、止まっているスレッドへ自分で催促する。他スレッドへの依頼は registry の役割から担当を選んで渡し、status.json の decisions に 1 行残す。IDEA の置き場（<hub>/ideas/）だけの PR はマージしてよい。",
   "秘書": "秘書は秘書用の台帳（`auto.mjs secretary` が作る）だけを読む。秘書がダッシュボードのボタンを押すのは、人が声か文字で選んだ札だけ。秘書の伝言の写し（<hub>/mail/ の追加だけ・from: secretary）の PR はマージしてよい。",
   "CI が動かないとき": "CI が動かないとき（無料枠切れなど）は、手元の検査（テスト・純度の検査）を CI 緑の代わりにしてよい。結果を PR に 1 回書く。",
-  "受け取り箱の mail を済みにする PR は自動でマージする": "<hub>/mail/<P>/ の mail の印（open→read と read_at・done／declined と末尾の返事）・送り主の箱への新しい返事（kind: reply・reply_to・status: open）・_seen.json だけの PR は、`auto.mjs mail-close` が 0 なら AI が人に聞かずにマージしてよい。新しい依頼の追加・削除・本文の書き換えが混ざる PR は人の承認を待つ。"
+  "受け取り箱の mail を済みにする PR は自動でマージする": "<hub>/mail/<P>/ の mail の印（open→read と read_at・done／declined と末尾の返事）・送り主の箱への新しい返事（kind: reply・reply_to・status: open）・_seen.json だけの PR は、`auto.mjs mail-close` が 0 なら AI が人に聞かずにマージしてよい。新しい依頼の追加・削除・本文の書き換えが混ざる PR は人の承認を待つ。",
+  "トークンの構えの PR は自動でマージする": "**`<hub>/token_mode.json`（週の見込みが上限に近いときの自動ブレーキ）と `<hub>/token_modes.json`（ダッシュボードのボタンで選んだ案件ごとの構え）だけを変える PR は、AI が人に聞かずにマージしてよい。** 書くのは `auto.mjs token-brake`・`token-mode-apply`。ブレーキが入ったら人には 1 行知らせるだけ。止めるときは PR にラベル `hold`。"
  }
 }

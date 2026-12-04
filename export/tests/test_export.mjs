@@ -35,6 +35,7 @@ writeFileSync(DENY, JSON.stringify({
   words: [
     { tier: 'A', id: 'codename', pattern: 'zorblax', flags: 'i' },
     { tier: 'C', id: 'private_dir', pattern: 'secret_notes/', flags: '' },
+    { tier: 'W', id: 'warn_title', pattern: 'Dr\\.\\s[A-Z][a-z]+', flags: '' },
   ],
 }, null, 2));
 
@@ -301,6 +302,17 @@ try {
     const head = git(pub, 'rev-parse', 'HEAD').trim();
     const r3 = run(s, ['--to-repo', pub, '--branch', 'export/v1.2.3']);
     ok('検査で止まったら clone に触れない', r3.code === 1 && git(pub, 'rev-parse', 'HEAD').trim() === head && git(pub, 'status', '--porcelain').trim() === '', r3.all);
+  }
+  {
+    // 警告段（tier W）は止めずに警告だけにする
+    const { loadDeny, checkStaged } = await import('../export.mjs');
+    const dn = loadDeny(DENY);
+    ok('tier W は止める語に入らず警告の語になる', dn.rules.length === 2 && dn.warnRules.length === 1);
+    const pk = join(TMP, 'warnpkg');
+    write(pk, 'a.md', 'Dr. Smith wrote this\n');
+    write(pk, 'VERSION', '1\n');
+    const st = checkStaged(pk, [{ to: 'a.md' }], dn);
+    ok('tier W は findings でなく warnings に出る', st.findings.length === 0 && st.warnings.some((w) => /warn_title/.test(w.msg)), JSON.stringify(st));
   }
 } finally {
   rmSync(TMP, { recursive: true, force: true });

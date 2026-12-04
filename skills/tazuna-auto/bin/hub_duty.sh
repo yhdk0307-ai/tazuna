@@ -35,6 +35,14 @@ if ! git diff --quiet -- "$DIR/patrol.json" "$DIR/approvals"; then
   NB="$BR-$(date -u +%Y%m%d-%H%M%S)"; git branch -q -M "$NB"
   git push -q origin "$NB"; PR="$NB"
 fi
+# 受け口から取り込んだ IDEA（duty の ideas_added）は、ideas/ だけの別の PR にする（権限移譲 merge-ideas。patrol の PR と混ぜない）
+IB=""
+if [ -n "$(git status --porcelain -- "$DIR/ideas")" ]; then
+  IB="$BR-ideas-$(date -u +%Y%m%d-%H%M%S)"; git checkout -q -B "$IB" origin/main
+  git add "$DIR/ideas"
+  git -c user.name="${GIT_AUTHOR_NAME:-hub-duty}" -c user.email="${GIT_AUTHOR_EMAIL:-$(git config user.email || echo hub-duty)}" commit -qm "IDEA: 受け口から取り込む（hub 当番）"
+  git push -q origin "$IB"
+fi
 DEP=false; ERR=""
 if [ ${#DEPLOYS[@]} -gt 0 ]; then
   last=$( [ -n "$DREF" ] && git rev-parse -q --verify "$DREF" 2>/dev/null || echo none)
@@ -47,4 +55,4 @@ if [ ${#DEPLOYS[@]} -gt 0 ]; then
     done
   fi
 fi
-node -e 'const r=JSON.parse(process.argv[1]);const d=JSON.parse(process.argv[5]).decided||[];console.log(JSON.stringify({...r,decided:d.filter(x=>x.ok).map(x=>x.id),merge_prs:d.filter(x=>x.ok&&x.merge).map(x=>({id:x.id,pr:x.pr,sha:x.sha||null})),pr_branch:process.argv[2]||null,deployed:process.argv[3]==="true",deploy_error:process.argv[4]||null}))' "$R" "$PR" "$DEP" "$ERR" "$D"
+node -e 'const r=JSON.parse(process.argv[1]);const d=JSON.parse(process.argv[5]).decided||[];console.log(JSON.stringify({...r,decided:d.filter(x=>x.ok).map(x=>x.id),merge_prs:d.filter(x=>x.ok&&x.merge).map(x=>({id:x.id,pr:x.pr,sha:x.sha||null})),pr_branch:process.argv[2]||null,deployed:process.argv[3]==="true",deploy_error:process.argv[4]||null,ideas_branch:process.argv[6]||null}))' "$R" "$PR" "$DEP" "$ERR" "$D" "$IB"

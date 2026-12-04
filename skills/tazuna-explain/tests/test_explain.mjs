@@ -170,4 +170,29 @@ assert.deepEqual(rerr(rpt()), [], '良いレポートは合格');
   assert.ok(html.includes('href="https://example.com/"') && /<details class="lk"><summary[^>]*>🔗<\/summary><div class="pop">[^]*📁 <code>box\/inner\/a\.txt/.test(html), '🔗 を押すとリンクと場所');
   assert.ok(existsSync(join(out, 'cards.json')), 'cards.json を書く');
 }
+
+// ---- 人が直した文（2026-12-04 計画シート report_edit_20261204）----
+{
+  const { applyEdits, parseEdits, textHash, getPath } = await import('../bin/report.mjs');
+  const s = rpt();
+  const out = join(dir, 'edit_out'); mkdirSync(out, { recursive: true });
+  const r0 = await buildReport(s, { ...opt, out, engineDir: join(dir, 'no-engine'), mdLite, planDiagram });
+  const html0 = readFileSync(join(out, 'index.html'), 'utf8');
+  assert.ok(r0.built && /class="ee" data-p="findings\.0\.title" data-src="/.test(html0) && /data-p="overview\.done\.0"/.test(html0), '文に data-p と data-src が付く');
+  assert.ok(/class="regen"/.test(html0) && /class="regennote"/.test(html0), '「AI に直させる」が付く');
+  const pth = 'overview.purpose.0'; const from = s.overview.purpose[0];
+  const md = ['---', 'kind: explain-edit', '---', '', '## 直し', '- ' + JSON.stringify({ p: pth, from, to: '人が直した文' }), '- ' + JSON.stringify({ p: 'overview.done.0', from: 'ちがう元', to: 'x' }), '- 壊れた行', '', '## メモ', '- [a] b'].join('\n');
+  const eds = parseEdits(md); assert.equal(eds.length, 2, '壊れた行と他の節は読まない');
+  const res = applyEdits(s, eds);
+  assert.equal(res.applied.length, 1); assert.equal(res.conflicts.length, 1, '元の文が違うものは衝突として返す');
+  assert.equal(getPath(s, pth), '人が直した文'); assert.equal(s.human[pth], textHash('人が直した文'));
+  assert.equal(applyEdits(s, [{ p: pth, from, to: '人が直した文' }]).already.length, 1, '二度目は「もう入っている」');
+  assert.ok(!checkReport(s, opt).warnings.some((w) => /人の文/.test(w)), '直したままなら警告なし');
+  s.overview.purpose[0] = 'AI が書き換えた';
+  assert.ok(checkReport(s, opt).warnings.some((w) => /人の文 overview\.purpose\.0 が書き換わっている/.test(w)), 'AI が書き換えたら警告');
+  s.overview.purpose[0] = '人が直した文';
+  const out2 = join(dir, 'edit_out2'); mkdirSync(out2, { recursive: true });
+  await buildReport(s, { ...opt, out: out2, engineDir: join(dir, 'no-engine'), mdLite, planDiagram });
+  assert.ok(/data-p="overview\.purpose\.0" data-src="[^"]*" data-human/.test(readFileSync(join(out2, 'index.html'), 'utf8')), '人の文に data-human（鉛筆印）');
+}
 console.log('ok tazuna-explain');

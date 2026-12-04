@@ -285,6 +285,15 @@ node .claude/skills/tazuna-auto/bin/auto.mjs reports --out <書き出す場所> 
 
 **スレッドのステータス** `<dir>/threads/<id>.json`: `{ "role": "役割の名前", "updated": "YYYY-MM-DD", "now": "いましていること", "next": "次にすること", "waiting": "人の何を待っているか" }`。書けるキーはこの 5 つと任意の `url`（そのスレッドを開く https の URL）・`scheduled`（定期実行が起こす続くスレッドだけ。いつ起きるかの 1 行）で、どれも 1 行（統括だけは任意で `live` も書ける。上の「スレッドが動いているか」）。**新しいスレッドは、立ったらすぐ自分のステータスを `p<N>-<名>.json`（例 `p3-50.json`）の名前で書く。それだけで PROJECTS の P<N> の下に出る**（registry への登録は要らない。registry に無いスレッドは承認条件を持たない＝すべて人に聞く。任せる場所を足すときだけ registry の PR を人が承認する）。**人がスレッドのカードや文字で札に答えたら、そのスレッドは同じ回に自分のステータスの `answered`（札の id の一覧）へその札の id を**そのまま**（別名・略称にしない）足し、`updated` を今日にする**。**今の人待ちを `waiting` に書くときは札の id を入れる**（例「継ぎ目をどう直すか（札 p4-c14-head02）」）。**その札が決まった・その PR がマージされたら、同じ回に `waiting` を空にする**（消し忘れても、`waiting` に書いた札がすべて決まった・マージ済みならダッシュボードはその人待ちを出さない。`threadWaits`）。そうすれば同じスレッドの古い札は「新しい札に置き換わった」として畳まれる。同じスレッドで後から出した札に答えた（`answered` にある）ときも、それより前の札は畳まれる。`waiting` を 3 日書き直さないと Action Required から外れ、System Issues の「ステータスの書き忘れ」に出る。この決まりは立ち上げ（`setup`）が CLAUDE.md の印 `tazuna:auto` の間にも書く。ダッシュボードは配信のたびにその札を「済み・古い札」に畳む（札のファイルは書き換えない。CI が止まっていても効く）。**計画シートの札は、受け口（review-replies）にそのシートの回答があれば畳まれる**（見回りの記録を待たない。`sheetRepliesFromGit`）。**書き忘れても畳まれる**: 配信のたびに git の履歴を見て、札の `since` 以降に main に入ったコミットのうち、説明文に札の id がある（札・ステータス・見回りの記録だけを変えたコミットは除く）か、役 `brief` の札でその案件の `brief.yaml` を変えたものがあれば、その札を答え済みにする（`answeredFromGit`）。だから**答えを受けて出す PR の題には札の id を書く**（例: `heat_bench: 条件を直す（札 heat_bench-brief-fix）`）。**反映は配信のとき**（12/1 までは毎時 16 分の見回り配信）なので、`answered` を入れたスレッドはマージの後に自分で `bash .github/scripts/deploy_private_viewer.sh`（origin/main で）を回してよい。ダッシュボードのボタンで押した札は、押した端末では次の配信まで「押した・反映待ち」として薄く出る（端末に覚えておくだけ。札のファイルは書き換えない）。各スレッドは**自分の 1 件だけ**を、仕事の区切り（依頼を受けた・人に聞いた・人が答えた・終わった）で書き直す。入口のスレッドの行に出る。統括は `node .claude/skills/tazuna-auto/bin/auto.mjs threads` で全スレッドの今を読み、自分の報告をそこから作る（スレッドに聞き直さない）。ステータスは知らせるだけで、何も決めない・承認にならない。
 
+**使用量メーター（上の数字欄・2026-12-01 計画シート usage_meter_20261201）** 入口の上の数字は ≡ から選ぶ（Action Required・Projects・Threads・Autonomous Research・Claude Usage・GitHub Usage。選んだものは端末が覚える。既定は Action Required・Claude・GitHub）。使用量は見るだけの数字で、札にも System Issues にもしない（見込みが 80% を超えたら赤くなるだけ）。中身は `bin/usage.mjs`。
+
+| 数字 | 出どころ | だれが・いつ |
+|---|---|---|
+| GitHub Usage「今月 ◯%（projected ◯%）」 | usage ブランチの `github.json` 1 つ。鍵 `BILLING_READ_TOKEN`（細かい権限のトークンで Plan: 読み取りだけ）があれば請求 API の実測、無ければ実行記録からの推定（このリポジトリだけ） | Actions に相乗り（配信など、よく動く Actions の 1 手順として・20 時間に 1 回まで）。相乗りする Actions が無いリポジトリは `templates/usage.yml`（1 日 1 回・月 30 分ほど）を `.github/workflows/` に置く。`auto.mjs usage-github --user <持ち主> --repo <owner/repo>` が JSON 1 行を出す |
+| Claude Usage「7 日 ◯%（projected ◯%）」 | 推定: コミットの `Claude-Session:` 行（セッションごとに、コミットのあった 30 分の枠 × 30 分）＋ `operations.json` の定期実行（cron の回数 × 4 分）を、モデルの重み（Haiku 1・Sonnet 3・Opus 5）で足した点数。手入力（claude.ai の 設定 › 使用量 の週の %）があれば、その時点の点数で割った倍率で % にする（無い間は仮の換算） | 配信のたび（ダッシュボードを作るとき）。手入力は人が週 1 回くらい: ≡ の欄で送る（受け口の `replies/usage/`。hub 当番は誰にも渡さない）か、秘書に「Claude 使用量 42%」と言う（to-hub → `mail/<P>/` の本文を読む）。忘れても最後の倍率で出し続ける。数字欄には数字と見込みだけを出し、出どころ・入力の日付は指を置いたときの説明（title）に出す |
+
+設定は `room.json` の `usage`（`reset`＝週の上限が戻る曜日と時刻・`inputs`＝最初に人が教えた値・`included_minutes`・`weights`・`default_model`・`duty_minutes`・`full_points`・`every_hours`）。`reset` があれば Claude は「リセットからの %」と「このペースでリセット時に何 %」を出す。既定は usage.mjs の `USAGE_DEFAULTS`。
+
 ## 9. ふりかえり — 役と承認条件を節目ごとに直す
 
 役の手順書（`roles/*.md`）と承認条件（`brief.yaml`）は、作って終わりにしない。**数える → 節目に読む → 改善案を札で出す → 人が決める → 直す** を回す。
@@ -447,3 +456,27 @@ node .claude/skills/tazuna-auto/bin/auto.mjs serve [--host 0.0.0.0] [--port 8765
 
 **配置（Where）**: `setup.json` の `places` に「役・どこで動くか・置き場所・最後に書いた人と時刻の取り方（`seen`）」を 1 行ずつ書く（答えから setup が作る。`keep: true` の行は setup が書き換えない。別の役が中身を決める行に使う）。ダッシュボードの How It Works の先頭に、`room/operation.json`（回し方の図）の箱へこれを書き込んだ図を畳まずに出す。箱の 2 行目は「どこで · 最後に動いた時刻」、止まり（`max_gap_h` 超え・まだ一度も動いていない）は箱の名前に ✗。置き場所と書いた人は図ツールで箱を押すと右に出る。`seen` は `git:<パス>`・`patrol`・`thread:<役割名>`・`file:<パス>`（`{ by, at }` の JSON）・`dir:<パス>`（中の一番新しいファイル）・`manual`（点検しない）。図の箱で `props.place_only` のもの（秘書から統括へ など）は、その行があるときだけ出す。
 
+## 12. トークンの構え — 使い過ぎに 100% になる前に気づき、案件ごとに使い方を選ぶ
+
+2026-12-04 計画シート token_budget_20261204。先週 Claude の週の使用量が 100% で止まったため。
+
+- **実測**: 毎日 1 回、Haiku の定期実行（`ops/token-collect.md`）が各セッションの `result`（累計の料金・モデル別・文脈の大きさ）を `list_events` で読み、`auto.mjs token-add` で usage ブランチの `claude.json` に足す（35 日分）。スレッドは自分のセッション id を自分のステータスの `session` に 1 回書く（`token-sessions` が集める相手の一覧を作る）。
+- **見える所**: ダッシュボードの数字欄「Token」と Token の節（プロジェクト別・案件別・上位 10 セッション・文脈が `fat_tokens`（既定 20 万）を超えた太ったセッション）。今週の費用は「最新の累計 − 週の始まり（既定は金 1:00 JST）以前の最後の累計」。取り分に、人が入れた週の % の最新を掛ける。
+- **構え**（案件ページの「Token」のボタンで選ぶ。`auto.mjs token-mode <案件かスレッドの code>` が決まりを出す。効く順は、全体のブレーキ > ボタン（`token_modes.json`）> `brief.yaml` の `token_mode:` > registry の `rules.token_mode` > 既定（だいじに））:
+
+| 構え | モデル | 定期実行 | 進め方 |
+|---|---|---|---|
+| ガンガン（`go`） | Opus 可・並列のサブエージェントも可 | 今のまま | 速さ優先 |
+| だいじに（`careful`・既定） | 普段は Sonnet・難所だけ Opus | 間隔を伸ばす | まとめて 1 回・文脈が 20 万を超えたら引き継ぐ |
+| つかうな（`save`） | Haiku か Sonnet | 番人と hub 当番のほかは止める | 重要・急ぎの案件だけ進め、ほかは待つ |
+
+- **スレッドの作り直し**（2026-12-04）: 会話は他のスレッドと共有されない（共有されるのは記憶と hub の書類だけ）ので、スレッドは次の 3 種に分け、続けて太らせない。
+
+| 種類 | 例 | 作り直しの決まり |
+|---|---|---|
+| 役で固定 | 統括・番人・hub 当番 | 同じ名前（「[Scheduled] <P> <役の英語名>」）で定期的に作り直す。引き継ぎは記憶と hub の書類（ステータス・mail）だけ。モデルは番人 Haiku・hub 当番 Sonnet |
+| 案件ごと | 直し・調査・機能 | PR が 1 つ済んだら閉じる（`set_thread_resolved`）。次の作業は新しいスレッドで。要点（いま・次・人待ち・決めたこと）はステータスに書く |
+| 共通 | 全部 | 文脈が `fat_tokens`（20 万）を超えたら、要点をステータスに書き、統括に新しいスレッドを頼んで引き継ぐ。続くセッションを起こす間隔は 55 分以内（読み直しの割引が 1 時間で切れる）。それより空くなら毎回まっさらなセッションにする。モデルは必ず明示する（空だと Opus） |
+- **自動ブレーキ**: `auto.mjs token-brake`（hub 当番・毎日の token-collect）が、週の見込みが `brake_pct`（既定 80）以上なら `token_mode.json` を置いて全案件を「つかうな」にし、解けたら消す。**知らせるだけで札は出さない**（承認を増やさない）。人はボタンで案件ごとに戻せない（ブレーキが最優先）。解除は見込みが下がったとき自動。
+- ボタンの記録は受け口（review-replies ブランチの `replies/token_mode/*.md`）（`target:` `mode:`）。`token-mode-apply` が `token_modes.json` に写す。PR は人に聞かずにマージしてよい（delegation `merge-token-mode`）。
+- しきい値は `room.json` の `usage`（`fat_tokens`・`brake_pct`・`token_mode`）。立ち上げ（`setup`）が既定を書く。定期実行は番人のほか回のたびに新しいセッション・モデルを明示（`operations.json` の `new_session`・`model`）。

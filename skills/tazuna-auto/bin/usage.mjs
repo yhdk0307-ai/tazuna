@@ -1,0 +1,270 @@
+// usage.mjs — 使用量メーター（2026-12-01 計画シート usage_meter_20261201）。依存ゼロ（Node 18+）。
+//   GitHub Actions: 請求 API（読み取り専用の鍵）の実測。鍵が無ければ実行記録からの推定。結果は usage ブランチの github.json 1 つ。
+//   Claude: 動いたセッション（コミットの Claude-Session 行）× 時間 × モデルの重み ＋ 定期実行の宣言（operations.json）で推定し、
+//           人の手入力（週の %）で倍率を直す。入力は受け口（replies/usage/）か秘書の伝言（mail/*/ の「Claude 使用量: 42%」）。
+//   ダッシュボードは上の数字欄（≡ で選ぶ）に数字だけを出す（説明は指を置いたときの title。2026-12-01 ユーザー「数字の下は不要」）。何かを止めたり、人に聞いたりはしない（見るだけの数字）。
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const HOUR = 3600 * 1000;
+const DAY = 24 * HOUR;
+export const USAGE_DEFAULTS = {
+  branch: 'usage', file: 'github.json', every_hours: 20, // GitHub を読み直す間隔（Actions に相乗りするので、これより短い回は何もしない）
+  included_minutes: 2000, // 無料枠（個人の Free）。Pro は 3,000
+  weights: { haiku: 1, sonnet: 3, opus: 5 }, default_model: 'opus', // 手で頼んだスレッドのモデル（分からないので既定）
+  duty_minutes: 4, // 定期実行 1 回のおおよその稼働（分）
+  full_points: 1000, // 手入力が無い間の仮の換算: 7 日で この点数 = 100%（Opus 200 時間）。最初の手入力で置き換わる
+  stale_days: 7, // 手入力がこれより古いと「◯ 日前」を目立たせる（札にはしない）
+  reset: null, // 週の上限が戻る時刻 { dow: 0〜6（日〜土）, hour, tz: 時差（時間）}。claude.ai の使用量の画面の「◯（金）にリセット」。無ければ直近 7 日で数える
+  inputs: [], // 設定に書いた手入力 [{ at, pct }]（立ち上げのときの 1 回目など）
+  // トークンの構え（2026-12-04 計画シート token_budget_20261204）
+  claude_file: 'claude.json', // usage ブランチの、セッションごとの実測の置き場（{ rows: [...] }）
+  fat_tokens: 200000, // 文脈がこれを超えたスレッドは要点を渡して新しいスレッドへ移る
+  brake_pct: 80, // 週の見込みがこれ以上で、全案件を「つかうな」にする（知らせるだけ）
+  keep_days: 35, // 実測の行を残す日数
+  token_mode: 'careful', // 何も選ばない案件の既定の構え
+};
+export const STANCES = {
+  go: { name: 'ガンガン', model: 'Opus 可・並列のサブエージェントも可', schedule: '定期実行は今のまま', work: '速さ優先' },
+  careful: { name: 'だいじに', model: '普段は Sonnet・難所だけ Opus', schedule: '定期実行の間隔を伸ばす', work: '作業はまとめて 1 回で行う・文脈が 20 万トークンを超えたら引き継ぐ' },
+  save: { name: 'つかうな', model: 'Haiku か Sonnet', schedule: '番人と hub 当番のほかの定期実行は止める', work: '重要・急ぎの案件だけ進め、ほかは待つ' },
+};
+// 直前のリセットの時刻（ミリ秒）。reset が無ければ 7 日前
+export function weekStart(t, c) {
+  const r = c.reset; if (!r || r.dow === undefined) return t - 7 * DAY;
+  const tz = Number(r.tz ?? 9) * HOUR; const local = new Date(t + tz);
+  let x = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate(), Number(r.hour || 0)) - tz;
+  x -= ((local.getUTCDay() - Number(r.dow) + 7) % 7) * DAY;
+  if (x > t) x -= 7 * DAY;
+  return x;
+}
+export const usageConfig = (cfg) => ({ ...USAGE_DEFAULTS, ...((cfg && cfg.usage) || {}), weights: { ...USAGE_DEFAULTS.weights, ...((cfg && cfg.usage && cfg.usage.weights) || {}) } });
+
+const git = (cwd, args, timeout = 20000) => { try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout, maxBuffer: 64 * 1024 * 1024 }); } catch { return null; } };
+const fetchRef = (cwd, name) => git(cwd, ['fetch', '-q', 'origin', `+refs/heads/${name}:refs/remotes/origin/${name}`], 30000) !== null;
+const monthOf = (iso) => String(iso).slice(0, 7);
+const daysIn = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).getUTCDate(); };
+
+// ---- GitHub ----
+// 月の使った分数から、月末の見込み（今月の経過日数で割って月の日数を掛ける）
+export function projectMonth(used, now) {
+  const ym = monthOf(now); const t = new Date(now);
+  const elapsed = Math.max((t - Date.parse(`${ym}-01T00:00:00Z`)) / DAY, 0.25);
+  return Math.round((used / elapsed) * daysIn(ym));
+}
+// 請求 API（GET /users/{u}/settings/billing/usage）の usageItems から、今月の Actions の分数を足す
+export function minutesFromBilling(items, ym) {
+  return Math.round((items || []).filter((x) => String(x.product || '').toLowerCase() === 'actions' && /minute/i.test(String(x.unitType || '')) && String(x.date || '').slice(0, 7) === ym).reduce((a, x) => a + Number(x.quantity || 0), 0));
+}
+// 実行記録からの推定: 1 回ごとに始まり〜終わりを分に切り上げて足す（ジョブごとの切り上げの近似。このリポジトリだけ・他のリポジトリは入らない）
+export function minutesFromRuns(runs, ym) {
+  return (runs || []).filter((r) => String(r.run_started_at || r.created_at || '').slice(0, 7) === ym && r.status === 'completed' && r.conclusion !== 'skipped')
+    .reduce((a, r) => a + Math.max(1, Math.ceil((Date.parse(r.updated_at) - Date.parse(r.run_started_at || r.created_at)) / 60000) || 0), 0);
+}
+async function getJson(url, token) {
+  const res = await fetch(url, { headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
+  if (!res.ok) throw new Error(`${res.status} ${url.replace(/\?.*/, '')}`);
+  return res.json();
+}
+// 1 回読む。鍵（BILLING_READ_TOKEN）があれば請求 API、無ければ（または失敗したら）GITHUB_TOKEN で実行記録から推定
+export async function readGithub({ user, repo, now, included, billingToken, runToken }) {
+  const ym = monthOf(now); const out = { fetched_at: now, month: ym, included_min: included };
+  if (billingToken && user) {
+    try {
+      const [y, m] = ym.split('-').map(Number);
+      const j = await getJson(`https://api.github.com/users/${user}/settings/billing/usage?year=${y}&month=${m}`, billingToken);
+      return { ...out, source: 'billing', used_min: minutesFromBilling(j.usageItems, ym), projected_min: projectMonth(minutesFromBilling(j.usageItems, ym), now) };
+    } catch (e) { out.billing_error = String(e.message).slice(0, 120); }
+  }
+  if (!repo) return { ...out, source: 'none' };
+  const runs = [];
+  for (let page = 1; page <= 20; page++) {
+    const j = await getJson(`https://api.github.com/repos/${repo}/actions/runs?created=%3E%3D${ym}-01&per_page=100&page=${page}`, runToken);
+    runs.push(...(j.workflow_runs || [])); if (!j.workflow_runs || j.workflow_runs.length < 100) break;
+  }
+  const used = minutesFromRuns(runs, ym);
+  return { ...out, source: 'runs', used_min: used, projected_min: projectMonth(used, now), runs: runs.length };
+}
+// usage ブランチの github.json（無ければ null）
+export function loadGithub(cwd, c = USAGE_DEFAULTS, fetch = true) {
+  if (fetch) fetchRef(cwd, c.branch);
+  const s = git(cwd, ['show', `origin/${c.branch}:${c.file}`]);
+  try { return s ? JSON.parse(s) : null; } catch { return null; }
+}
+
+// ---- Claude ----
+// コミットからセッションごとの時刻を集める: { session: [時刻…] }
+export function sessionsFromLog(text) {
+  const out = {}; let at = '';
+  for (const line of String(text || '').split('\n')) {
+    const d = /^@@ (\S+)$/.exec(line); if (d) { at = d[1]; continue; }
+    const s = /^Claude-Session:\s*(\S+)/.exec(line.trim()); if (s && at) (out[s[1]] ||= []).push(at);
+  }
+  return out;
+}
+// 点数: セッションは（コミットのあった 30 分の枠 × 30 分）× 重み。定期実行は cron の回数 × 稼働 × 重み
+export function claudePoints(sessions, duties, c, from, to) {
+  const w = (m) => c.weights[String(m || c.default_model).toLowerCase()] ?? c.weights[c.default_model];
+  let pts = 0; let hours = 0; let n = 0;
+  for (const ts of Object.values(sessions)) {
+    const byDay = {};
+    for (const t of ts) { const x = Date.parse(t); if (x >= from && x < to) (byDay[new Date(x).toISOString().slice(0, 10)] ||= []).push(x); }
+    if (Object.keys(byDay).length) n++;
+    // 動いた時間は「コミットのあった 30 分の枠の数 × 30 分」（最初と最後の間を全部数えると、1 日中開いたままのセッションが膨らむ）
+    for (const xs of Object.values(byDay)) { const h = new Set(xs.map((x) => Math.floor(x / (HOUR / 2)))).size / 2; hours += h; pts += h * w(); }
+  }
+  for (const d of duties || []) { const runs = cronRunsPerDay(d.cron) * ((to - from) / DAY); const h = (runs * c.duty_minutes) / 60; hours += h; pts += h * w(d.model || 'sonnet'); }
+  return { points: pts, hours, sessions: n };
+}
+// cron の 1 日あたりの回数（分・時・曜日だけを見るおおよそ）
+export function cronRunsPerDay(expr) {
+  const f = String(expr || '').replace(/^CRON_TZ=\S+\s+/, '').trim().split(/\s+/); if (f.length < 5) return 0;
+  const count = (s, max) => (s === '*' ? max : s.split(',').reduce((a, p) => { const m = /^(\*|\d+)(?:-(\d+))?(?:\/(\d+))?$/.exec(p); if (!m) return a; const lo = m[1] === '*' ? 0 : Number(m[1]); const hi = m[2] ? Number(m[2]) : m[1] === '*' || m[3] ? max - 1 : lo; return a + Math.floor((hi - lo) / Number(m[3] || 1)) + 1; }, 0));
+  const dow = f[4] === '*' ? 7 : count(f[4], 7);
+  return count(f[0], 60) * count(f[1], 24) * (dow / 7);
+}
+// 手入力: [{ at, pct, via }] 新しい順
+export function parseUsageInput(text) {
+  const m = /claude[_ ]?(?:week[_ ]?pct|使用量)\s*[:：]\s*(\d{1,3}(?:\.\d+)?)\s*%?/i.exec(String(text || ''));
+  return m ? Math.min(Number(m[1]), 100) : null;
+}
+export function loadInputs(cwd, dir, places) {
+  const out = [];
+  const replies = String(places?.replies || 'docs/reviews/replies/').replace(/\/*$/, '/');
+  fetchRef(cwd, 'review-replies');
+  const ls = git(cwd, ['ls-tree', '-r', '--full-tree', '--name-only', 'origin/review-replies', '--', `${replies}usage/`]) || '';
+  for (const f of ls.split('\n').filter(Boolean).slice(-20)) {
+    const at = /(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/.exec(f); const pct = parseUsageInput(git(cwd, ['show', `origin/review-replies:${f}`]));
+    if (at && pct !== null) out.push({ at: `${at[1]}-${at[2]}-${at[3]}T${at[4]}:${at[5]}:${at[6]}Z`, pct, via: 'ダッシュボード' });
+  }
+  const local = join(dir, '.local', 'replies', 'usage'); // 手元の受け口（serve）
+  if (existsSync(local)) for (const f of readdirSync(local)) { const at = /(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/.exec(f); const pct = parseUsageInput(readFileSync(join(local, f), 'utf8')); if (at && pct !== null) out.push({ at: `${at[1]}-${at[2]}-${at[3]}T${at[4]}:${at[5]}:${at[6]}Z`, pct, via: 'ダッシュボード' }); }
+  const mail = join(dir, 'mail'); // 秘書の伝言（to-hub → mail/<P>/<日付>_secretary_*.md）
+  if (existsSync(mail)) for (const P of readdirSync(mail)) { const d = join(mail, P); let fs = []; try { fs = readdirSync(d).filter((x) => x.endsWith('.md')); } catch { continue; } for (const f of fs) { const s = readFileSync(join(d, f), 'utf8'); const pct = parseUsageInput(s); if (pct === null) continue; const at = (/^(?:at|date|sent):\s*["']?([0-9T:\-+.Z ]{10,})/m.exec(s) || [])[1] || `${f.slice(0, 10)}T00:00:00Z`; if (!Number.isNaN(Date.parse(at))) out.push({ at: new Date(Date.parse(at)).toISOString(), pct, via: '秘書' }); } }
+  return out.sort((a, b) => b.at.localeCompare(a.at));
+}
+// 推定 % と見込み。倍率 = 最後の手入力 ÷ その時点の 7 日の点数（無ければ仮の換算）
+export function claudeEstimate({ sessions, duties, inputs, now, c }) {
+  const t = Date.parse(now); const ws = weekStart(t, c);
+  const week = claudePoints(sessions, duties, c, ws, t);
+  const all = [...(inputs || []), ...((c.inputs || []).map((x) => ({ ...x, via: x.via || '設定' })))].filter((x) => x && !Number.isNaN(Date.parse(x.at)) && Date.parse(x.at) <= t).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  const last = all[0] || null;
+  let factor = 100 / c.full_points; let calibrated = false;
+  if (last) { const at = Date.parse(last.at); const p = claudePoints(sessions, duties, c, weekStart(at, c), at).points; if (p > 0) { factor = last.pct / p; calibrated = true; } }
+  let pct = Math.round(week.points * factor);
+  if (last && Date.parse(last.at) >= ws) pct = Math.max(pct, Math.round(last.pct)); // 同じ週の入力より下には出さない（週の % は減らない）
+  // 見込み: リセットの時刻があれば「このペースで週の終わりに」、無ければ直近 1 日のペース × 7
+  const elapsed = (t - ws) / DAY;
+  const projected = c.reset ? Math.round(pct * 7 / Math.max(elapsed, 0.5)) : Math.round(claudePoints(sessions, duties, c, t - DAY, t).points * 7 * factor);
+  const resetAt = c.reset ? new Date(ws + 7 * DAY).toISOString() : null;
+  return { pct, projected, calibrated, reset_at: resetAt, sessions: week.sessions, hours: Math.round(week.hours), last, last_days: last ? Math.floor((t - Date.parse(last.at)) / DAY) : null };
+}
+export function loadClaude(cwd, dir, { now, c, duties, places }) {
+  const log = git(cwd, ['log', '--since=15 days ago', '--format=@@ %cI%n%B', 'HEAD']) || '';
+  return claudeEstimate({ sessions: sessionsFromLog(log), duties, inputs: loadInputs(cwd, dir, places), now, c });
+}
+
+// ---- トークンの構え（案件ごとの使用量・自動ブレーキ・構え）----
+// usage ブランチの claude.json（無ければ空）。行: { at, session, label, project, case, thread, kind: thread|duty|watcher, cost, by_model, context }
+export function loadClaudeRows(cwd, c = USAGE_DEFAULTS, fetch = true) {
+  if (fetch) fetchRef(cwd, c.branch);
+  const s = git(cwd, ['show', `origin/${c.branch}:${c.claude_file}`]);
+  try { const v = s ? JSON.parse(s) : null; return Array.isArray(v?.rows) ? v.rows : []; } catch { return []; }
+}
+// 行を足す（同じ session・at は 1 件）。keep_days より古い行は落とす。新しい順ではなく時刻の順
+export function mergeRows(old, add, c, now) {
+  const cut = Date.parse(now) - c.keep_days * DAY; const seen = new Set(); const out = [];
+  for (const r of [...(add || []).slice().reverse(), ...(old || []).slice().reverse()]) {
+    if (!r || !r.session || Number.isNaN(Date.parse(r.at)) || !(Number(r.cost) >= 0) || Date.parse(r.at) < cut) continue;
+    const k = `${r.session}|${r.at}`; if (seen.has(k)) continue; seen.add(k); out.push(r);
+  }
+  return out.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+}
+// セッションごとの今週の費用 = 最新の累計 − 週の始まり以前の最後の累計（週の中で始まったセッションは 0 を引く）。
+// weekPct は人が入れた週の % の最新（あれば、各取り分 = 取り分 × weekPct）
+export function tokenBreakdown(rows, cfg, now, weekPct = null) {
+  const c = cfg && cfg.fat_tokens !== undefined ? cfg : usageConfig(cfg); const t = Date.parse(now); const ws = weekStart(t, c);
+  const by = {}; for (const r of rows || []) if (r && r.session && Number.isFinite(Date.parse(r.at)) && Date.parse(r.at) <= t) (by[r.session] ||= []).push(r);
+  const sessions = [];
+  for (const [id, rs] of Object.entries(by)) {
+    rs.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+    const last = rs[rs.length - 1]; const before = rs.filter((r) => Date.parse(r.at) <= ws).pop();
+    const cost = Math.max(0, Number(last.cost || 0) - (before ? Number(before.cost || 0) : 0));
+    sessions.push({ session: id, label: last.label || id, project: last.project || '', case: last.case || '', thread: last.thread || '', kind: last.kind || 'thread', cost, context: Number(last.context || 0), at: last.at, model: Object.entries(last.by_model || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || '' });
+  }
+  const total = sessions.reduce((a, x) => a + x.cost, 0);
+  const share = (cost) => (total > 0 ? cost / total : 0);
+  const pct = (cost) => (Number.isFinite(weekPct) && weekPct !== null ? Math.round(share(cost) * weekPct * 10) / 10 : null);
+  const group = (keyOf) => { const m = {}; for (const x of sessions) { const k = keyOf(x); if (!k) continue; m[k] = (m[k] || 0) + x.cost; } return Object.entries(m).sort((a, b) => b[1] - a[1]).map(([key, cost]) => ({ key, cost, share: share(cost), pct: pct(cost) })); };
+  const top = sessions.slice().sort((a, b) => b.cost - a.cost).slice(0, 10).map((x) => ({ ...x, share: share(x.cost), pct: pct(x.cost) }));
+  const fat = sessions.filter((x) => x.context > c.fat_tokens && t - Date.parse(x.at) <= 7 * DAY).sort((a, b) => b.context - a.context);
+  return { week_start: new Date(ws).toISOString(), fat_tokens: c.fat_tokens, total, projects: group((x) => x.project), cases: group((x) => x.case), top, fat, sessions: sessions.length };
+}
+// 自動ブレーキ: 週の見込み（claudeEstimate の projected・%）が brake_pct 以上ならオン
+export function tokenBrake(estimate, cfg) {
+  const c = cfg && cfg.brake_pct !== undefined ? cfg : usageConfig(cfg);
+  const projected = Number(estimate && estimate.projected); const ok = Number.isFinite(projected);
+  return { on: ok && projected >= c.brake_pct, projected: ok ? projected : null, threshold: c.brake_pct };
+}
+// 有効な構え。src = { brake?: { mode }, modes?: { 名前: mode }, brief?: mode, rules?: mode } の優先順（上ほど強い）:
+//   全体のブレーキ > ボタンで選んだ構え > brief.yaml > registry の rules > 既定
+export function effectiveStance(src, c = USAGE_DEFAULTS) {
+  const ok = (m) => (STANCES[m] ? m : null);
+  const pick = [['brake', ok(src?.brake?.mode)], ['button', ok(src?.button)], ['brief', ok(src?.brief)], ['rules', ok(src?.rules)]].find((x) => x[1]);
+  return pick ? { mode: pick[1], from: pick[0] } : { mode: ok(c.token_mode) || 'careful', from: 'default' };
+}
+export const stanceText = (st) => { const x = STANCES[st.mode]; return `構え: ${x.name}（${st.mode}・決め手: ${{ brake: '自動ブレーキ', button: 'ボタン', brief: 'brief.yaml', rules: 'registry の rules', default: '既定' }[st.from]}）\n- モデル: ${x.model}\n- 定期実行: ${x.schedule}\n- 進め方: ${x.work}\n`; };
+export const parseTokenMode = (text) => { const t = /^\s*target:\s*(\S+)/m.exec(String(text || '')); const m = /^\s*mode:\s*(go|careful|save)\s*$/m.exec(String(text || '')); return t && m ? { target: t[1], mode: m[1] } : null; };
+
+// ---- ダッシュボードの上の数字欄 ----
+export const TILES = [
+  ['ar', 'Action Required'], ['projects', 'Projects'], ['threads', 'Threads'], ['research', 'Auto Research'], ['claude', 'Claude Usage'], ['github', 'GitHub Usage'], ['token', 'Token'],
+];
+export const TILES_DEFAULT = ['ar', 'claude', 'github'];
+// 見込み（このペースで期間の終わりに何 %）の印: 簡単な眼鏡
+const EYE = '<svg class="eye" viewBox="0 0 24 12" width="20" height="10" aria-label="見込み" role="img"><title>見込み（このペースで期間の終わりに）</title><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 5.5q1.5-1.5 3 0" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+export function tilesHtml(v, now) {
+  const jst = (iso) => { const d = new Date(Date.parse(iso) + 9 * HOUR); return `${'日月火水木金土'[d.getUTCDay()]} ${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
+  const age = (iso) => { const h = (Date.parse(now) - Date.parse(iso)) / HOUR; return h < 1 ? 'さっき' : h < 48 ? `${Math.round(h)} 時間前` : `${Math.round(h / 24)} 日前`; };
+  const tile = (id, label, val, small, note, cls = '') => `<div class="stat${cls ? ` ${cls}` : ''}" data-tile="${id}"${note ? ` title="${esc(String(note).replace(/<[^>]+>/g, ''))}"` : ''}><div class="k">${esc(label)}</div><div class="v">${val}<small>${small}</small></div></div>`;
+  const g = v.github; const gp = g && g.used_min !== undefined ? Math.round((g.used_min / (g.included_min || USAGE_DEFAULTS.included_minutes)) * 100) : null;
+  const gpp = g && g.projected_min !== undefined ? Math.round((g.projected_min / (g.included_min || USAGE_DEFAULTS.included_minutes)) * 100) : null;
+  const cl = v.claude; const tk = v.token;
+  const tkTop = tk && tk.projects && tk.projects[0];
+  const tiles = {
+    token: tk && tkTop ? tile('token', 'Token', tkTop.pct !== null ? `${Math.round(tkTop.pct)}<span class="pc">%</span>` : `${Math.round(tkTop.share * 100)}<span class="pc">%</span>`, esc(tkTop.key), `今週の最多は ${tkTop.key}（${tkTop.pct !== null ? '週の使用量のうち' : '案件の中の取り分'}）・構え: ${tk.stance || 'だいじに'}${tk.brake ? '・自動ブレーキ中（全案件つかうな）' : ''}`, tk.brake ? 'warn' : '') : tile('token', 'Token', '—', '', 'まだ集めていない（毎日の Haiku の定期実行を待つ）'),
+    ar: tile('ar', 'Action Required', v.ar, '', '', v.ar ? 'warn' : ''),
+    projects: tile('projects', 'Projects', v.projects, '', ''),
+    threads: tile('threads', 'Threads', v.threads, '', ''),
+    research: tile('research', 'Auto Research', v.research, '', '動いている案件'),
+    claude: cl ? tile('claude', 'Claude Usage', `${cl.pct}<span class="pc">%</span>`, `${EYE}${cl.projected}%`, `${cl.calibrated ? '推定' : '仮の推定'}・${cl.reset_at ? `${jst(cl.reset_at)} にリセット` : '直近 7 日'}・${cl.sessions} セッション ${cl.hours} 時間・${cl.last ? `入力 ${cl.last.pct}%（<span class="${cl.last_days >= USAGE_DEFAULTS.stale_days ? 'old' : ''}">${cl.last_days} 日前</span>）` : '入力なし'}`, cl.projected >= 80 ? 'warn' : '') : tile('claude', 'Claude Usage', '—', '', '推定できない'),
+    github: gp !== null ? tile('github', 'GitHub Usage', `${gp}<span class="pc">%</span>`, `${EYE}${gpp}%`, `${g.used_min} / ${g.included_min} 分・${g.source === 'billing' ? '請求の実測' : '実行記録の推定（このリポジトリだけ）'}・${age(g.fetched_at)}`, gpp >= 80 ? 'warn' : '') : tile('github', 'GitHub Usage', '—', '', 'まだ読んでいない（鍵の登録か、Actions の次の回を待つ）'),
+  };
+  const menu = `<details class="tilemenu"><summary aria-label="表示する数字を選ぶ" title="表示する数字を選ぶ"><span></span><span></span><span></span></summary><div class="tm"><div class="k">表示する数字</div>${TILES.map(([id, label]) => `<label><input type="checkbox" data-tpick="${id}"> ${esc(label)}</label>`).join('')}<div class="k" style="margin-top:12px">Claude の使用量（claude.ai の 設定 › 使用量 の週の %）</div><div class="tin"><input type="number" id="cu-pct" min="0" max="100" inputmode="numeric" placeholder="例 42"> % <button type="button" id="cu-send">送る</button></div><div class="said" id="cu-said"></div><div class="meta">週 1 回くらい。入れなくても推定は出続ける。秘書に「Claude 使用量 42%」と言っても入る</div></div></details>`;
+  const js = `<script>(function(){var K='tazuna-tiles',def=${JSON.stringify(TILES_DEFAULT)},pick;try{pick=JSON.parse(localStorage.getItem(K)||'null')}catch(e){}if(!Array.isArray(pick)||!pick.length)pick=def;var box=document.getElementById('stats');function show(){var n=0;box.querySelectorAll('[data-tile]').forEach(function(t){var on=pick.indexOf(t.getAttribute('data-tile'))>=0;t.hidden=!on;if(on)n++;});box.style.setProperty('--n',Math.max(n,1));document.querySelectorAll('[data-tpick]').forEach(function(c){c.checked=pick.indexOf(c.getAttribute('data-tpick'))>=0;});}show();document.querySelectorAll('[data-tpick]').forEach(function(c){c.addEventListener('change',function(){var id=c.getAttribute('data-tpick');pick=pick.filter(function(x){return x!==id});if(c.checked)pick.push(id);var order=${JSON.stringify(TILES.map((x) => x[0]))};pick.sort(function(a,b){return order.indexOf(a)-order.indexOf(b)});try{localStorage.setItem(K,JSON.stringify(pick))}catch(e){}show();});});var b=document.getElementById('cu-send');if(b)b.addEventListener('click',function(){var v=Number(document.getElementById('cu-pct').value);var say=function(m){document.getElementById('cu-said').textContent=m;};if(!(v>=0&&v<=100)||document.getElementById('cu-pct').value===''){say('0〜100 の数を入れる');return;}var d=new Date();var id='usage_'+d.toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';var text='# Claude 使用量\\n\\nclaude_week_pct: '+v+'\\n';if(window.lifeReply){b.disabled=true;window.lifeReply.send(text,{kind:'usage',sheet:'usage',filename:id+'.md'}).then(function(){say('送った。次の配信（1 時間以内）で推定が直る。');},function(){b.disabled=false;say('送れなかった。秘書に「Claude 使用量 '+v+'%」と言う。');});}else{say('この画面からは送れない。秘書に「Claude 使用量 '+v+'%」と言う。');}});})();</script>`;
+  return `<div class="statbar"><div class="tbar"><!--tools-->${menu}</div><div class="stats" id="stats">${TILES.map(([id]) => tiles[id]).join('')}</div></div>${js}`;
+}
+
+// ---- ダッシュボードの Token の節・案件ページの構えのボタン ----
+const fmtK = (n) => `${Math.round(n / 1000)}k`;
+export function tokenSectionHtml(tk, stanceNote = '') {
+  const bar = (x, max) => `<div class="row"><div class="k">${esc(x.key)}</div><div class="t"><span class="chbar" aria-hidden="true"><i class="done" style="width:${Math.max(2, Math.round((x.cost / (max || 1)) * 100))}%"></i></span> ${x.pct !== null ? `${x.pct}%` : `${Math.round(x.share * 100)}%`}　<span class="meta">$${x.cost.toFixed(0)}</span></div></div>`;
+  if (!tk || !tk.sessions) return '<div class="row none">まだ集めていない。毎日 1 回、Haiku の定期実行が各セッションの実測を usage ブランチへ置く（tazuna/hub/ops/token-collect.md）。</div>';
+  const mx = tk.projects[0]?.cost || 1;
+  return [
+    tk.brake ? '<div class="row warn">自動ブレーキ中: 週の見込みが上限に近いので、全案件を「つかうな」にしている（知らせるだけ。解除は見込みが下がったとき自動）。</div>' : '',
+    `<div class="meta">今週（${esc(String(tk.week_start).slice(0, 10))} から）のセッション ${tk.sessions} 件・合計 $${tk.total.toFixed(0)}。取り分は、週の % の最新の手入力があればそれに掛けた値${stanceNote ? `・${esc(stanceNote)}` : ''}</div>`,
+    `<div class="sec-title">プロジェクト別</div>${tk.projects.map((x) => bar(x, mx)).join('') || '<div class="row none">なし</div>'}`,
+    tk.cases.length ? `<div class="sec-title">案件別</div>${tk.cases.slice(0, 8).map((x) => bar(x, mx)).join('')}` : '',
+    `<div class="sec-title">使っているセッション（上位 10）</div>${tk.top.map((x) => `<div class="row"><div class="k">${esc(x.project || '—')}</div><div class="t">${esc(x.label)}　<span class="meta">$${x.cost.toFixed(0)}・${esc(x.kind)}${x.model ? `・${esc(x.model.replace(/^claude-/, ''))}` : ''}・文脈 ${fmtK(x.context)}</span></div></div>`).join('')}`,
+    `<div class="sec-title">太ったセッション（文脈 ${fmtK(tk.fat_tokens)} 超）${tk.fat.length} 件</div>${tk.fat.map((x) => `<div class="row"><div class="k">${esc(x.project || '—')}</div><div class="t">${esc(x.label)}　<span class="meta">文脈 ${fmtK(x.context)}・要点を渡して新しいスレッドへ</span></div></div>`).join('') || '<div class="row none">なし</div>'}`,
+  ].join('');
+}
+// 案件ページ: 今の構え（決め手つき）と 3 つのボタン。押すと受け口へ { target, mode } を送る（hub 当番の token-mode-apply が token_modes.json に書く）
+export function stanceButtonsHtml(theme, st) {
+  const x = STANCES[st.mode];
+  const btn = Object.entries(STANCES).map(([m, v]) => `<button type="button" data-stance="${m}"${m === st.mode ? ' disabled' : ''}>${esc(v.name)}</button>`).join(' ');
+  return `<div class="row" id="stance" data-theme="${esc(theme)}"><div class="k">いまの構え</div><div class="t"><b>${esc(x.name)}</b> <span class="meta">（${esc({ brake: '自動ブレーキ', button: 'ボタン', brief: 'brief.yaml', rules: 'registry', default: '既定' }[st.from])}）${esc(x.model)}・${esc(x.work)}</span><div style="margin-top:6px">${btn}</div><div class="said" id="stance-said"></div></div></div><script>(function(){var box=document.getElementById('stance');if(!box)return;box.querySelectorAll('[data-stance]').forEach(function(b){b.addEventListener('click',function(){var m=b.getAttribute('data-stance');var say=function(t){document.getElementById('stance-said').textContent=t;};var d=new Date();var id='token_mode_'+d.toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';var text='# トークンの構え\\n\\ntarget: '+box.getAttribute('data-theme')+'\\nmode: '+m+'\\n';if(window.lifeReply){b.disabled=true;window.lifeReply.send(text,{kind:'token_mode',sheet:'token_mode',filename:id+'.md'}).then(function(){say('送った。次の当番（数時間以内）で構えが変わる。');},function(){b.disabled=false;say('送れなかった。統括チャットに「'+box.getAttribute('data-theme')+' を '+m+' に」と伝える。');});}else{say('この画面からは送れない。統括チャットに「'+box.getAttribute('data-theme')+' を '+m+' に」と伝える。');}});});})();</script>`;
+}

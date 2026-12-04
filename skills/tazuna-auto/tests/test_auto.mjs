@@ -7,7 +7,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
-import { charterOf, charterHtml, answersOf, stepOf, EXPLAIN_WAKES, cardOfSheet, mailCloseCheck, namesOf, isNamed, fromThread, statusOfThread, autonomyLog, explainerOf, BASIS_SINCE, crossChannel, leadChannel, ringOf, nudgeFiles, loadOps, opsStatus, cronText, bootstrapText, dutyRun, ownerOf, inboxOf, loadMail, mailBoard, mailHtml, explainLine, loadIdeas, wakePlan, noticeAt, loadDelegation, overAsks, lintRules, threadCanMerge, sheetBlock, sheetName, sheetPlaces, answeredFromGit, openLapses, threadState, lintGrade, loadGrades, gradeSteps, gradeSummary, conditionsHtml, secretaryText, voiceText, loadSkills, markPackaged, skillSections, renderSkillRedpen, caseItems, answeredOf, mergedFromGit, audit, auditText, groupByPlace, handPatrol, markLedger, openMailOf, sameSha, ledgerNote, loadPatrol, mergePatrol, bellOf, wakeOf, watchCheck, mailRing, markMailRead, seenOf, secretaryMailOf, placeOf, recordAt, recordCard, buildReports, foldApprovals, mdToHtml, threadWaits, withCases, builtStamp, summaryDiff, roomSummary, applyApproval, pendingRecords, signReply, canMerge, decide, decisionsOf, findEngine, globToRe, graphSvg, lint, lintApproval, lintThread, loadApprovals, loadLive, loadRegistry, loadThreads, briefToYaml, main, nextSteps, parseBrief, planGraph, procGraph, questionState, renderCase, renderRoom, roleStats, roomData } from '../bin/auto.mjs';
+import { tokenSessions, tokenStanceOf, tokenBrakeStep, applyTokenModes, charterOf, charterHtml, answersOf, stepOf, EXPLAIN_WAKES, cardOfSheet, mailCloseCheck, namesOf, isNamed, fromThread, statusOfThread, autonomyLog, explainerOf, BASIS_SINCE, crossChannel, leadChannel, ringOf, nudgeFiles, loadOps, opsStatus, cronText, bootstrapText, dutyRun, ownerOf, inboxOf, loadMail, mailBoard, mailHtml, explainLine, loadIdeas, wakePlan, noticeAt, loadDelegation, overAsks, lintRules, threadCanMerge, sheetBlock, sheetName, sheetPlaces, answeredFromGit, openLapses, threadState, lintGrade, loadGrades, gradeSteps, gradeSummary, conditionsHtml, secretaryText, voiceText, loadSkills, markPackaged, skillSections, renderSkillRedpen, caseItems, answeredOf, mergedFromGit, audit, auditText, groupByPlace, handPatrol, markLedger, openMailOf, sameSha, ledgerNote, loadPatrol, mergePatrol, bellOf, wakeOf, watchCheck, importIdeas, syncHubTemplates, mailRing, markMailRead, seenOf, secretaryMailOf, placeOf, recordAt, recordCard, buildReports, foldApprovals, mdToHtml, threadWaits, withCases, builtStamp, summaryDiff, roomSummary, applyApproval, pendingRecords, signReply, canMerge, decide, decisionsOf, findEngine, globToRe, graphSvg, lint, lintApproval, lintThread, loadApprovals, loadLive, loadRegistry, loadThreads, briefToYaml, main, nextSteps, parseBrief, planGraph, procGraph, questionState, renderCase, renderRoom, roleStats, roomData } from '../bin/auto.mjs';
+import { weekStart, claudeEstimate, claudePoints, cronRunsPerDay, tokenBreakdown, tokenBrake, effectiveStance, mergeRows, parseTokenMode, stanceButtonsHtml, tokenSectionHtml, STANCES, minutesFromBilling, minutesFromRuns, parseUsageInput, projectMonth, sessionsFromLog, tilesHtml, usageConfig } from '../bin/usage.mjs';
 import { activeStates as suActive, allowed as suAllowed, answer as suAnswer, loadFlow, loadSetup, localReplies, nextState, placeGraph, placesFor, placeStatus, replyPath, serve as suServe, withDefaults, writeSetup } from '../bin/setup.mjs';
 
 const results = [];
@@ -1121,7 +1122,95 @@ enabled: true
   ok('番人: 知らせ済みの open では起こさない', watchCheck({ open: ['mail/P3/a.md'], replies: 'x' }, { open: ['mail/P3/a.md'], replies: 'x' }).wake === null);
   ok('番人: 受け口の記録が増えたら起こす', watchCheck({ open: [], replies: 'y' }, { open: [], replies: 'x' }).wake === 'replies');
   ok('番人: 記録の先頭が取れない回は起こさない', watchCheck({ open: [], replies: '' }, { open: [], replies: 'x' }).wake === null);
+  { const t = mkdtempSync(join(tmpdir(), 'tpl-')); const d = mkdtempSync(join(tmpdir(), 'hub-')); mkdirSync(join(t, 'ops')); writeFileSync(join(t, 'ops', 'inbox.md'), 'v1');
+    const a = syncHubTemplates(d, t); writeFileSync(join(t, 'ops', 'inbox.md'), 'v2'); const b = syncHubTemplates(d, t); const v2 = readFileSync(join(d, 'ops', 'inbox.md'), 'utf8');
+    writeFileSync(join(d, 'ops', 'inbox.md'), 'mine'); writeFileSync(join(t, 'ops', 'inbox.md'), 'v3'); const c = syncHubTemplates(d, t);
+    ok('ひな形: 無ければ置き、手で変えていなければ新しいひな形にし、手で変えたものは置き換えない', a.length === 1 && v2 === 'v2' && b.length === 1 && readFileSync(join(d, 'ops', 'inbox.md'), 'utf8') === 'mine' && /置き換えない/.test(c.join())); }
+  { const d = mkdtempSync(join(tmpdir(), 'idea-')); const rec = 'docs/reviews/replies/ideas/20261201T143417Z_idea.md'; const txt = '---\nsheet: ideas\nkind: idea\n---\n\n# IDEA: HTML共創レポート\n\n本文\n';
+    const a = importIdeas(d, [rec, 'docs/reviews/replies/x/20261201T143417Z_y.md'], () => txt); const b = importIdeas(d, [rec], () => txt); const l = loadIdeas(d);
+    ok('IDEA: 受け口の記録を ideas/<日付>_<時刻>/ に new で置き、二度は置かない', a.join() === '2026-12-01_143417' && b.length === 0 && l.length === 1 && l[0].status === 'new' && l[0].title === 'HTML共創レポート'); }
+  { const w = (beats, now) => audit({ beats, now, patrol: { last_run: now, records: [] }, approvals: { waiting: [], decided: [] } }).filter((x) => x.kind === 'watch');
+    ok('番人の印: 1 時間前なら止まりにしない', w({ P3: '2026-12-04T00:00:00Z' }, '2026-12-04T01:00:00Z').length === 0);
+    ok('番人の印: 2 時間途切れたら System Issues に出す', w({ P3: '2026-12-04T00:00:00Z' }, '2026-12-04T02:00:00Z').map((x) => x.project).join() === 'P3'); }
+  { const t0 = Date.parse('2026-12-03T00:00:00Z'); const st = { open: ['mail/P3/a.md'], replies: 'x', told: { 'mail/P3/a.md': '2026-12-03T00:00:00Z' } };
+    ok('番人: 知らせて 6 時間未満の open は起こさない', watchCheck({ open: ['mail/P3/a.md'], replies: 'x' }, st, t0 + 5 * 3600e3).wake === null);
+    ok('番人: 知らせて 6 時間たっても open ならもう一度起こす', watchCheck({ open: ['mail/P3/a.md'], replies: 'x' }, st, t0 + 6 * 3600e3).wake === 'remind');
+    ok('番人: told の無い古い記録は at から測る', watchCheck({ open: ['mail/P3/a.md'], replies: 'x' }, { open: ['mail/P3/a.md'], replies: 'x', at: '2026-12-03T00:00:00Z' }, t0 + 7 * 3600e3).wake === 'remind'); }
   ok('起こし方: 書かなければ番人・interval・誤りは null', wakeOf({}).type === 'watcher' && wakeOf({ wake: { type: 'interval', every_min: 30 } }).every_min === 30 && wakeOf({ wake: { type: 'watcher', session: 's1' } }).session === 's1' && wakeOf({ wake: { type: 'bell' } }) === null);
+}
+
+// 使用量メーター（2026-12-01 usage_meter_20261201）
+{
+  const uc = usageConfig({ usage: { full_points: 100 } });
+  ok('使用量: 設定は既定に重ねる', uc.full_points === 100 && uc.weights.opus === 5 && uc.included_minutes === 2000);
+  ok('使用量: 月末見込みは経過日数で伸ばす', projectMonth(100, '2026-12-11T00:00:00Z') === 310);
+  ok('使用量: 請求 API は今月の Actions の分だけ足す', minutesFromBilling([{ product: 'actions', unitType: 'Minutes', date: '2026-12-01T00:00:00Z', quantity: 12.4 }, { product: 'actions', unitType: 'Minutes', date: '2026-11-30T00:00:00Z', quantity: 99 }, { product: 'packages', unitType: 'GigabyteHours', date: '2026-12-01', quantity: 5 }], '2026-12') === 12);
+  ok('使用量: 実行記録は 1 回ごとに分へ切り上げる', minutesFromRuns([{ status: 'completed', conclusion: 'success', run_started_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:01:10Z' }, { status: 'completed', conclusion: 'skipped', run_started_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:01Z' }, { status: 'in_progress', run_started_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:01Z' }], '2026-12') === 2);
+  ok('使用量: cron の 1 日の回数', cronRunsPerDay('56 * * * *') === 24 && cronRunsPerDay('CRON_TZ=Asia/Tokyo 40 7,18 * * *') === 2 && Math.abs(cronRunsPerDay('50 6 * * 1') - 1 / 7) < 1e-9 && cronRunsPerDay('4 9-21/3 * * *') === 5);
+  ok('使用量: 手入力の読み取り（受け口・秘書）', parseUsageInput('claude_week_pct: 42') === 42 && parseUsageInput('Claude 使用量：55%') === 55 && parseUsageInput('なし') === null);
+  const ss = sessionsFromLog('@@ 2026-12-01T00:00:00Z\nx\nClaude-Session: https://a\n@@ 2026-12-01T00:40:00Z\nClaude-Session: https://a\n@@ 2026-12-01T01:00:00Z\nno');
+  ok('使用量: コミットからセッションの時刻', ss['https://a'] && ss['https://a'].length === 2);
+  const t = Date.parse('2026-12-02T00:00:00Z');
+  const pt = claudePoints(ss, [], uc, t - 7 * 864e5, t);
+  ok('使用量: 動いた時間は 30 分の枠の数', pt.hours === 1 && pt.points === 5 && pt.sessions === 1);
+  const e0 = claudeEstimate({ sessions: ss, duties: [], inputs: [], now: '2026-12-02T00:00:00Z', c: uc });
+  ok('使用量: 入力なしは仮の換算', e0.pct === 5 && !e0.calibrated);
+  const e1 = claudeEstimate({ sessions: ss, duties: [], inputs: [{ at: '2026-12-01T12:00:00Z', pct: 40, via: 'ダッシュボード' }], now: '2026-12-02T00:00:00Z', c: uc });
+  ok('使用量: 手入力で倍率を直す', e1.calibrated && e1.pct === 40 && e1.last_days === 0);
+  const cr = usageConfig({ usage: { reset: { dow: 5, hour: 1, tz: 9 }, full_points: 100 } });
+  ok('使用量: 週の始まりは直前の金 1:00 JST', new Date(weekStart(Date.parse('2026-12-01T13:00:00Z'), cr)).toISOString() === '2026-11-26T16:00:00.000Z' && new Date(weekStart(Date.parse('2026-12-03T16:30:00Z'), cr)).toISOString() === '2026-12-03T16:00:00.000Z');
+  const e2 = claudeEstimate({ sessions: ss, duties: [], inputs: [], now: '2026-12-02T00:00:00Z', c: { ...cr, inputs: [{ at: '2026-12-01T12:00:00Z', pct: 88 }] } });
+  ok('使用量: 設定の入力・リセットまでの見込み', e2.calibrated && e2.pct === 88 && e2.reset_at === '2026-12-03T16:00:00.000Z' && e2.projected > 88);
+  const th = tilesHtml({ ar: 2, projects: 1, threads: 3, research: 1, claude: e1, github: { fetched_at: '2026-12-01T00:00:00Z', used_min: 500, projected_min: 1700, included_min: 2000, source: 'billing' } }, '2026-12-02T00:00:00Z');
+  ok('使用量: 数字欄は 7 つ・≡ と入力欄つき', (th.match(/data-tile=/g) || []).length === 7 && th.includes('tilemenu') && th.includes('cu-send') && th.includes('25<span class="pc">%</span>') && th.includes('class="eye"') && th.includes('85%') && th.includes('stat warn" data-tile="github"'));
+}
+
+// トークンの構え（2026-12-04 計画シート token_budget_20261204）
+{
+  const cr = usageConfig({ usage: { reset: { dow: 5, hour: 1, tz: 9 } } });
+  const now = '2026-12-04T10:00:00Z'; // 金 19:00 JST。週の始まりは 12/4 1:00 JST = 12/3 16:00Z
+  const row = (session, at, cost, over = {}) => ({ at, session, label: session, project: 'P1', case: '', thread: '', kind: 'thread', cost, by_model: { 'claude-opus': cost }, context: 1000, ...over });
+  const rows = [
+    row('a', '2026-12-03T10:00:00Z', 100), row('a', '2026-12-04T09:00:00Z', 130, { context: 250000, case: 'case-a' }), // 週の前 100・今 130 → 30
+    row('b', '2026-12-04T05:00:00Z', 50, { project: 'P3' }), // 週の中で始まった → 50
+    row('c', '2026-12-04T09:00:00Z', 20, { project: 'P3', kind: 'duty', case: 'case-a' }),
+  ];
+  const tb = tokenBreakdown(rows, cr, now, 60);
+  ok('トークン: 週の費用は最新 − 週の始まり以前の最後（週内に始まったら 0 を引く）', tb.top.find((x) => x.session === 'a').cost === 30 && tb.top.find((x) => x.session === 'b').cost === 50 && tb.total === 100, JSON.stringify(tb.top.map((x) => [x.session, x.cost])));
+  ok('トークン: プロジェクト別・案件別・上位は多い順', tb.projects[0].key === 'P3' && tb.projects[0].cost === 70 && tb.cases[0].key === 'case-a' && tb.cases[0].cost === 50 && tb.top[0].session === 'b');
+  ok('トークン: 週の % の手入力があれば取り分に掛ける', tb.projects[0].pct === 42 && tokenBreakdown(rows, cr, now).projects[0].pct === null);
+  ok('トークン: 文脈が fat_tokens を超えたものを一覧に', tb.fat.length === 1 && tb.fat[0].session === 'a' && tokenBreakdown(rows, usageConfig({ usage: { fat_tokens: 300000 } }), now).fat.length === 0);
+  ok('トークン: 上位は 10 件まで', tokenBreakdown(Array.from({ length: 15 }, (_, i) => row(`s${i}`, '2026-12-04T09:00:00Z', i + 1)), cr, now).top.length === 10);
+  ok('トークン: 行を足すと同じ session・時刻は 1 件・古い行は落ちる', mergeRows([row('a', '2026-12-04T09:00:00Z', 1), row('z', '2026-10-01T00:00:00Z', 9)], [row('a', '2026-12-04T09:00:00Z', 2)], cr, now).length === 1 && mergeRows([], [row('z', '2026-10-01T00:00:00Z', 9)], cr, now).length === 0);
+  ok('トークン: ブレーキは見込みが brake_pct 以上でオン', tokenBrake({ projected: 80 }, cr).on && !tokenBrake({ projected: 79 }, cr).on && !tokenBrake(null, cr).on && tokenBrake({ projected: 50 }, usageConfig({ usage: { brake_pct: 50 } })).on);
+  ok('トークン: 構えの優先は ブレーキ > ボタン > brief > rules > 既定', effectiveStance({ brake: { mode: 'save' }, button: 'go', brief: 'go', rules: 'go' }).mode === 'save' && effectiveStance({ button: 'go', brief: 'save' }).from === 'button' && effectiveStance({ brief: 'save', rules: 'go' }).from === 'brief' && effectiveStance({ rules: 'go' }).from === 'rules' && effectiveStance({}).mode === 'careful' && effectiveStance({ brief: 'ふつう' }).from === 'default');
+  ok('トークン: ボタンの記録の読み取り', JSON.stringify(parseTokenMode('# x\n\ntarget: case-a\nmode: save\n')) === '{"target":"case-a","mode":"save"}' && parseTokenMode('mode: fast\ntarget: a') === null);
+  ok('トークン: 案件ページのボタンは 3 つ・今の構えは押せない', (stanceButtonsHtml('case-a', { mode: 'careful', from: 'default' }).match(/data-stance=/g) || []).length === 3 && stanceButtonsHtml('case-a', { mode: 'careful', from: 'default' }).includes('data-stance="careful" disabled') && stanceButtonsHtml('case-a', { mode: 'go', from: 'button' }).includes("kind:'token_mode'"));
+  ok('トークン: 節と数字欄', tokenSectionHtml({ ...tb, brake: true }).includes('自動ブレーキ中') && tokenSectionHtml(null).includes('まだ集めていない') && tilesHtml({ ar: 0, projects: 1, threads: 1, research: 0, claude: null, github: null, token: { ...tb, brake: true, stance: 'つかうな' } }, now).includes('stat warn" data-tile="token"'));
+  // ファイルを読む部分
+  const td = mkdtempSync(join(tmpdir(), 'tok-'));
+  try {
+    mkdirSync(join(td, 'case-a')); writeFileSync(join(td, 'case-a', 'brief.yaml'), 'goal: g\ntoken_mode: save\n');
+    mkdirSync(join(td, 'threads'));
+    writeFileSync(join(td, 'registry.json'), JSON.stringify({ projects: [{ id: 'p1', code: 'P1', name: 'x', wake: { type: 'watcher', session: 'session_watcher01' }, threads: [{ role: 'lead', code: 'P1-00', kind: 'role', cases: ['case-a'], session: 'session_lead0001' }, { role: 'duty', code: 'P1-10', kind: 'role', scheduled: '毎時', cases: [], rules: { token_mode: 'go' } }] }] }));
+    writeFileSync(join(td, 'threads', 'p1-10.json'), JSON.stringify({ role: 'duty', updated: '2026-12-04', now: 'x', session: 'session_duty00001' }));
+    writeFileSync(join(td, 'threads', 'x.json'), JSON.stringify({ role: 'other', updated: '2026-12-04', now: 'x', session: 'bad id' }));
+    const ts = tokenSessions(td);
+    ok('トークン: 集めるセッションは registry・番人・ステータスから（同じものは 1 件）', ts.length === 3 && ts.find((x) => x.session === 'session_watcher01').kind === 'watcher' && ts.find((x) => x.session === 'session_lead0001').case === 'case-a' && ts.find((x) => x.session === 'session_duty00001').kind === 'duty', JSON.stringify(ts));
+    ok('トークン: ステータスの session は形を検査する', lintThread({ role: 'r', updated: '2026-12-04', now: 'x', session: 'bad id' }).length === 1 && lintThread({ role: 'r', updated: '2026-12-04', now: 'x', session: 'session_01abcdef' }).length === 0);
+    ok('トークン: 案件の構えは brief・スレッドは rules（案件は brief が先）', tokenStanceOf(td, 'case-a', usageConfig({})).from === 'brief' && tokenStanceOf(td, 'P1-10', usageConfig({})).mode === 'go' && tokenStanceOf(td, 'P1-00', usageConfig({})).mode === 'save' && tokenStanceOf(td, 'P1-99', usageConfig({})).from === 'default');
+    const ap = applyTokenModes(td, [{ path: 'a', at: '2026-12-04T01:00:00Z', text: 'target: case-a\nmode: go\n' }, { path: 'b', at: '2026-12-04T02:00:00Z', text: 'target: nothing\nmode: go\n' }, { path: 'c', at: '2026-12-04T03:00:00Z', text: 'target: P1-10\nmode: save\n' }], (t) => t === 'case-a' || t === 'P1-10');
+    ok('トークン: ボタンの反映は対象を確かめ、同じ記録は二度書かない', ap.done.length === 2 && ap.skipped.length === 1 && tokenStanceOf(td, 'case-a', usageConfig({})).from === 'button' && applyTokenModes(td, [{ path: 'a', at: '2026-12-04T01:00:00Z', text: 'target: case-a\nmode: save\n' }], () => true).done.length === 0);
+    const cfg = usageConfig({});
+    const b1 = tokenBrakeStep(td, { projected: 90 }, cfg, '2026-12-04T10:00:00Z');
+    ok('トークン: ブレーキは入った回だけ知らせ、全案件が つかうな になる', b1.line && existsSync(join(td, 'token_mode.json')) && tokenStanceOf(td, 'case-a', cfg).mode === 'save' && tokenStanceOf(td, 'P1-10', cfg).from === 'brake' && tokenBrakeStep(td, { projected: 95 }, cfg, '2026-12-04T11:00:00Z').line === null);
+    const b2 = tokenBrakeStep(td, { projected: 40 }, cfg, '2026-12-04T12:00:00Z');
+    ok('トークン: 見込みが下がると解け、案件ごとの構えに戻る', b2.line && !existsSync(join(td, 'token_mode.json')) && tokenStanceOf(td, 'P1-10', cfg).mode === 'save');
+    const [code, out] = quiet(() => main(['token-mode', 'P1-99', '--dir', td]));
+    ok('トークン: token-mode は構えと決まりの表を出す', code === 0 && out.includes('だいじに') && out.includes('Sonnet') && out.includes('20 万'), out);
+    const [, out2] = quiet(() => main(['token-sessions', '--dir', td]));
+    ok('トークン: token-sessions は JSON を出す', JSON.parse(out2).length === 3);
+  } finally { rmSync(td, { recursive: true, force: true }); }
 }
 
 const failed = results.filter((x) => !x.pass);

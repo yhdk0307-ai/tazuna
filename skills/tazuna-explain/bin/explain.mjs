@@ -13,7 +13,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync } from
 import { dirname, resolve, join, basename, relative } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { checkReport, buildReport } from './report.mjs';
+import { checkReport, buildReport, applyEdits, parseEdits } from './report.mjs';
 import { writeDeck } from './deck.mjs';
 
 // ---- 5 段（抽象 → 具体）。順番の検査とページの段の表示で使う ----
@@ -328,6 +328,17 @@ if (isMain) {
     if (logf) { saveLog(logf, logPack(loadLog(logf), { id: String(script.id), title: String(script.title), thread: opt('--thread', ''), url: opt('--url', ''), date: new Date().toISOString().slice(0, 10), steps: n, kind: isReport ? 'report' : 'tour', check: { errors: r.errors.length, warnings: r.warnings.length } })); }
     console.log(r.built ? `✓ ${relative(process.cwd(), join(resolve(out), 'index.html'))}` : `不合格 ${r.errors.length} 件（組み立てなかった）`);
     process.exit(r.built ? 0 : 1);
+  } else if (cmd === 'apply-edits') {
+    // 人がページで直した文（返事の「## 直し」）を台本へ入れる。元の文が台本と違うものは入れずに出す。入れた文は script.human に印（ハッシュ）を付ける
+    const f = pos[0]; const r = pos[1]; if (!f || !r) { console.error('usage: explain.mjs apply-edits <台本.json> <返事.md> [--dry-run]'); process.exit(2); }
+    const script = readJson(f); const edits = parseEdits(readFileSync(r, 'utf8'));
+    if (!edits.length) { console.log('「## 直し」の行が無い'); process.exit(0); }
+    const res = applyEdits(script, edits);
+    for (const e of res.applied) console.log(`✓ ${e.p}: ${e.to}`);
+    for (const e of res.already) console.log(`＝ ${e.p}: もう台本にある`);
+    for (const e of res.conflicts) console.log(`✗ ${e.p}: ${e.why}${e.now ? `（いま: ${e.now}）` : ''}`);
+    if (!rest.includes('--dry-run') && (res.applied.length || res.already.length)) writeFileSync(f, JSON.stringify(script, null, 1) + '\n');
+    process.exit(res.conflicts.length ? 1 : 0);
   } else if (cmd === 'deck') {
     // レポート → 資料の正本 deck.json（構成ツリー・ストーリーボード・PPTX は tazuna-docs の build.py で作る）
     const f = pos[0]; const out = opt('--out'); if (!f || !out) { console.error('usage: explain.mjs deck <台本.json> --out <資料のフォルダ> [--force]'); process.exit(2); }
