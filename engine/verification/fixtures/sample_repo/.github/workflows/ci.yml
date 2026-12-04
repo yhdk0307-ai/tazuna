@@ -1,0 +1,12 @@
+# Runs the unit tests of the app and the graph kit on every push.
+name: ci
+on: [push]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node app/tests/core.test.js
+      - run: node tools/graph_kit/verify/check.mjs
+        env:
+          API_TOKEN: ${{ secrets.EXAMPLE_API_TOKEN }}

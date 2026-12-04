@@ -1,0 +1,9 @@
+{
+  "links": [
+    { "name": "base", "meshes": [{ "file": "open_box.stl", "pos": [0, 0, 0], "rot": [0, 0, 0] }] },
+    { "name": "arm", "meshes": [
+      { "file": "cube_10mm.stl", "pos": [5, 0, 5], "rot": [0, 0, 30] },
+      { "file": "cube_10mm.stl", "pos": [30, 0, 10], "rot": [90, 0, 0] }
+    ] }
+  ]
+}

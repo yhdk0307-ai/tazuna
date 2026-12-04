@@ -1,0 +1,38 @@
+# 版の印（タグと Release）を自動で付ける。main に入った VERSION を読み、
+# まだ無い vX.Y.Z のタグを、その版を入れたコミットに付ける（足りない昔の版もさかのぼって付ける）。
+# Release の説明は CHANGELOG.md の同じ版の節。人がタグを書く作業は要らない。
+name: tag-release
+on:
+  push:
+    branches: [main]
+    paths: [VERSION, .github/workflows/tag-release.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tag every version that has no tag yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          git fetch --tags -q
+          # VERSION を変えたコミットを古い順にたどり、版ごとに最後のコミットを選ぶ
+          git log --first-parent --reverse --format=%H -- VERSION | while read -r c; do
+            v="$(git show "$c:VERSION" | tr -d '[:space:]')"
+            echo "$v $c"
+          done | awk '{last[$1]=$2; order[$1]=NR} END {for (v in last) print order[v], v, last[v]}' | sort -n | while read -r _ v c; do
+            case "$v" in ''|*[!0-9.]*) continue ;; esac
+            t="v$v"
+            if git rev-parse -q --verify "refs/tags/$t" >/dev/null; then continue; fi
+            # CHANGELOG の「## vX.Y.Z」の節を説明にする（無ければ版の名前だけ）
+            awk -v h="## $t" 'index($0,h)==1{f=1;next} /^## v/{if(f)exit} f' CHANGELOG.md > notes.md || true
+            [ -s notes.md ] || echo "$t" > notes.md
+            gh release create "$t" --target "$c" --title "$t" --notes-file notes.md
+            echo "付けた: $t → $c"
+          done

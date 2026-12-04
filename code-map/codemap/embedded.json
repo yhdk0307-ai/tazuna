@@ -1,0 +1,412 @@
+{
+  "_comment": "組み込み制御・ロボットの分類の体系と判定の手掛かり。4 つの軸（architecture / function_blocks / execution / platform）。1 つのコードに各軸の値が複数付く。手掛かり: files（ファイル名）・imports（import / #include）・calls（呼び出しの名前）・names（関数・クラスの名前に含まれる語）。値を足すときは 1 行足す。",
+  "axes": {
+    "architecture": {
+      "superloop": {
+        "label": "単一ループ",
+        "labelEn": "Superloop",
+        "names": [
+          "setup",
+          "loop"
+        ],
+        "imports": [
+          "Arduino.h"
+        ]
+      },
+      "rtos_tasks": {
+        "label": "RTOS のタスク・割り込み",
+        "labelEn": "RTOS tasks / interrupts",
+        "imports": [
+          "FreeRTOS.h",
+          "task.h",
+          "cmsis_os.h",
+          "cmsis_os2.h"
+        ],
+        "calls": [
+          "xTaskCreate",
+          "vTaskDelay",
+          "osDelay",
+          "osThreadNew"
+        ],
+        "names": [
+          "_IRQHandler",
+          "_isr"
+        ]
+      },
+      "ros_nodes": {
+        "label": "ROS / ROS2 ノード",
+        "labelEn": "ROS nodes",
+        "files": [
+          "package.xml",
+          "*.launch.py",
+          "*.launch"
+        ],
+        "imports": [
+          "rclpy",
+          "rclcpp",
+          "rospy"
+        ],
+        "calls": [
+          "create_publisher",
+          "create_subscription",
+          "create_service",
+          "create_timer"
+        ]
+      },
+      "state_machine": {
+        "label": "状態機械",
+        "labelEn": "State machine",
+        "names": [
+          "state",
+          "transition",
+          "fsm"
+        ],
+        "imports": [
+          "transitions",
+          "smach"
+        ]
+      },
+      "behavior_tree": {
+        "label": "ビヘイビアツリー",
+        "labelEn": "Behavior tree",
+        "imports": [
+          "py_trees",
+          "behaviortree_cpp"
+        ],
+        "names": [
+          "behaviour",
+          "behavior_tree"
+        ]
+      },
+      "sense_plan_act": {
+        "label": "Sense-Plan-Act の層",
+        "labelEn": "Sense-Plan-Act layers",
+        "names": [
+          "sense",
+          "plan",
+          "act"
+        ]
+      }
+    },
+    "function_blocks": {
+      "perception": {
+        "label": "知覚",
+        "labelEn": "Perception",
+        "imports": [
+          "cv2",
+          "mediapipe",
+          "face_recognition",
+          "dlib",
+          "torchvision",
+          "ultralytics",
+          "vosk",
+          "whisper",
+          "speech_recognition",
+          "open3d"
+        ],
+        "names": [
+          "camera",
+          "image",
+          "detect",
+          "face",
+          "slam",
+          "lidar",
+          "imu"
+        ]
+      },
+      "planning": {
+        "label": "判断・計画",
+        "labelEn": "Planning",
+        "imports": [
+          "openai",
+          "anthropic",
+          "ompl",
+          "networkx"
+        ],
+        "names": [
+          "plan",
+          "decide",
+          "behavior",
+          "path",
+          "track",
+          "target"
+        ]
+      },
+      "control": {
+        "label": "制御",
+        "labelEn": "Control",
+        "imports": [
+          "control",
+          "casadi",
+          "do_mpc"
+        ],
+        "names": [
+          "pid",
+          "kp",
+          "ki",
+          "kd",
+          "mpc",
+          "inverse_kinematics",
+          "trajectory",
+          "controller",
+          "error"
+        ]
+      },
+      "actuation": {
+        "label": "出力",
+        "labelEn": "Actuation",
+        "imports": [
+          "pyttsx3",
+          "gtts",
+          "pigpio",
+          "gpiozero",
+          "adafruit_servokit"
+        ],
+        "names": [
+          "motor",
+          "servo",
+          "pwm",
+          "speak",
+          "tts",
+          "say",
+          "display",
+          "cmd_vel"
+        ]
+      },
+      "communication": {
+        "label": "通信",
+        "labelEn": "Communication",
+        "imports": [
+          "serial",
+          "can",
+          "smbus",
+          "spidev",
+          "socket",
+          "paho",
+          "Wire.h",
+          "SPI.h"
+        ],
+        "names": [
+          "uart",
+          "can_",
+          "i2c",
+          "spi",
+          "serial",
+          "bluetooth"
+        ]
+      },
+      "safety": {
+        "label": "安全",
+        "labelEn": "Safety",
+        "names": [
+          "watchdog",
+          "emergency",
+          "estop",
+          "failsafe",
+          "timeout",
+          "heartbeat"
+        ]
+      },
+      "diagnostics": {
+        "label": "診断・ログ",
+        "labelEn": "Diagnostics / logging",
+        "imports": [
+          "logging",
+          "diagnostic_msgs"
+        ],
+        "calls": [
+          "get_logger"
+        ],
+        "names": [
+          "diag",
+          "log"
+        ]
+      }
+    },
+    "execution": {
+      "periodic": {
+        "label": "周期実行",
+        "labelEn": "Periodic execution",
+        "calls": [
+          "create_timer",
+          "vTaskDelay",
+          "osDelay",
+          "delay",
+          "sleep"
+        ]
+      },
+      "realtime": {
+        "label": "リアルタイム性の指定",
+        "labelEn": "Real-time spec",
+        "calls": [
+          "sched_setscheduler",
+          "vTaskPrioritySet"
+        ],
+        "names": [
+          "realtime",
+          "priority"
+        ]
+      },
+      "hal_drivers": {
+        "label": "HW 抽象層・ドライバ",
+        "labelEn": "HAL / drivers",
+        "imports": [
+          "stm32f4xx_hal.h",
+          "gpiozero",
+          "RPi"
+        ],
+        "calls": [
+          "HAL_GPIO_WritePin",
+          "digitalWrite",
+          "analogWrite"
+        ]
+      },
+      "simulator": {
+        "label": "シミュレータ連携",
+        "labelEn": "Simulator link",
+        "imports": [
+          "gazebo_msgs",
+          "pybullet",
+          "mujoco"
+        ],
+        "files": [
+          "*.world",
+          "*.urdf",
+          "*.sdf"
+        ]
+      }
+    },
+    "platform": {
+      "python_ros": {
+        "label": "Python（ROS）",
+        "labelEn": "Python (ROS)",
+        "imports": [
+          "rclpy",
+          "rospy"
+        ]
+      },
+      "cpp_ros": {
+        "label": "C++（ROS）",
+        "labelEn": "C++ (ROS)",
+        "imports": [
+          "rclcpp",
+          "ros/ros.h"
+        ]
+      },
+      "c_cpp_arduino": {
+        "label": "Arduino",
+        "imports": [
+          "Arduino.h"
+        ]
+      },
+      "stm32_hal": {
+        "label": "STM32 HAL",
+        "imports": [
+          "stm32f4xx_hal.h",
+          "stm32f1xx_hal.h",
+          "main.h"
+        ]
+      },
+      "freertos": {
+        "label": "FreeRTOS",
+        "imports": [
+          "FreeRTOS.h",
+          "task.h"
+        ]
+      },
+      "opencv_mediapipe": {
+        "label": "OpenCV・MediaPipe",
+        "imports": [
+          "cv2",
+          "mediapipe"
+        ]
+      },
+      "simulink_codegen": {
+        "label": "Simulink 生成コード",
+        "imports": [
+          "rtwtypes.h",
+          "rtwtypes"
+        ]
+      }
+    }
+  },
+  "block_order": [
+    "perception",
+    "planning",
+    "control",
+    "actuation"
+  ],
+  "block_side": [
+    "communication",
+    "safety",
+    "diagnostics"
+  ],
+  "_comment_devices": "devices: ハードウェアとの出入り（インターフェース図の入力・出力）。呼び出し（修飾.名前）の末尾で照合する。",
+  "devices": {
+    "VideoCapture": [
+      "sensors_inputs",
+      "カメラ",
+      "Camera"
+    ],
+    "PiCamera": [
+      "sensors_inputs",
+      "カメラ",
+      "Camera"
+    ],
+    "Microphone": [
+      "sensors_inputs",
+      "マイク",
+      "Microphone"
+    ],
+    "InputStream": [
+      "sensors_inputs",
+      "マイク",
+      "Microphone"
+    ],
+    "Serial": [
+      "actuator_outputs",
+      "UART（シリアル）",
+      "UART (serial)"
+    ],
+    "SMBus": [
+      "actuator_outputs",
+      "I2C"
+    ],
+    "SpiDev": [
+      "actuator_outputs",
+      "SPI"
+    ],
+    "Bus": [
+      "actuator_outputs",
+      "CAN"
+    ],
+    "PWMOutputDevice": [
+      "actuator_outputs",
+      "PWM"
+    ],
+    "Servo": [
+      "actuator_outputs",
+      "サーボ",
+      "Servo"
+    ],
+    "digitalWrite": [
+      "actuator_outputs",
+      "GPIO"
+    ],
+    "analogRead": [
+      "sensors_inputs",
+      "アナログ入力",
+      "Analog input"
+    ],
+    "digitalRead": [
+      "sensors_inputs",
+      "GPIO 入力",
+      "GPIO input"
+    ],
+    "say": [
+      "actuator_outputs",
+      "音声合成",
+      "Speech synthesis"
+    ]
+  }
+}

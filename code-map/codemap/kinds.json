@@ -1,0 +1,515 @@
+{
+  "_comment": "コードの種類の表。classify が根拠（import・呼び出し・名前・構造）を数えて得点を出す。種類を足すときは 1 行足す。lenses はその種類で読む観点、views は採ったあとに出す図。",
+  "weights": {
+    "imports": 0.35,
+    "calls": 0.3,
+    "names": 0.2,
+    "structure": 0.15
+  },
+  "kinds": {
+    "numerical_solver": {
+      "label": "数値シミュレーション・ソルバ",
+      "imports": [
+        "numpy",
+        "scipy",
+        "numba",
+        "petsc4py",
+        "fenics",
+        "dolfin",
+        "jax",
+        "sympy",
+        "math.h",
+        "lapacke.h",
+        "cblas.h",
+        "mathjs"
+      ],
+      "calls": [
+        "solve",
+        "lstsq",
+        "spsolve",
+        "cg",
+        "gmres",
+        "roots",
+        "fsolve",
+        "odeint",
+        "solve_ivp",
+        "einsum",
+        "dot",
+        "matmul"
+      ],
+      "names": [
+        "mesh",
+        "grid",
+        "panel",
+        "assembl",
+        "influence",
+        "solve",
+        "residual",
+        "tol",
+        "eps",
+        "iter",
+        "newton",
+        "matrix",
+        "kernel"
+      ],
+      "structure": [
+        "mesh",
+        "discretize",
+        "solve",
+        "convergence"
+      ],
+      "lenses": [
+        "mesh",
+        "discretize",
+        "solve",
+        "convergence"
+      ],
+      "views": [
+        "calls",
+        "flowchart",
+        "interface",
+        "modules"
+      ],
+      "interface": [
+        [
+          "case",
+          "入力（解析ケース）",
+          "left",
+          "Input (case)"
+        ],
+        [
+          "environment",
+          "環境条件",
+          "top",
+          "Environment"
+        ],
+        [
+          "design",
+          "設計パラメータ",
+          "left",
+          "Design parameters"
+        ],
+        [
+          "numerics",
+          "数値パラメータ（ソルバの設定）",
+          "bottom",
+          "Numerical parameters (solver settings)"
+        ],
+        [
+          "outputs",
+          "出力",
+          "right",
+          "Output"
+        ]
+      ]
+    },
+    "control_model": {
+      "label": "制御モデル",
+      "imports": [
+        "control",
+        "slycot",
+        "simulink",
+        "casadi",
+        "do_mpc"
+      ],
+      "calls": [
+        "step",
+        "lsim",
+        "tf",
+        "ss",
+        "c2d",
+        "pid",
+        "update"
+      ],
+      "names": [
+        "pid",
+        "gain",
+        "kp",
+        "ki",
+        "kd",
+        "setpoint",
+        "observer",
+        "state",
+        "controller",
+        "plant",
+        "feedback",
+        "dt"
+      ],
+      "structure": [],
+      "lenses": [],
+      "views": [
+        "calls",
+        "interface",
+        "modules"
+      ],
+      "interface": [
+        [
+          "input_signals",
+          "入力信号",
+          "left",
+          "Input signals"
+        ],
+        [
+          "parameters",
+          "パラメータ",
+          "top",
+          "Parameters"
+        ],
+        [
+          "states",
+          "状態",
+          "bottom",
+          "States"
+        ],
+        [
+          "timing",
+          "刻み・周期",
+          "bottom",
+          "Time step / period"
+        ],
+        [
+          "output_signals",
+          "出力信号",
+          "right",
+          "Output signals"
+        ]
+      ]
+    },
+    "data_pipeline": {
+      "label": "データ処理・解析",
+      "imports": [
+        "pandas",
+        "polars",
+        "csv",
+        "pyarrow",
+        "duckdb",
+        "sqlite3",
+        "openpyxl",
+        "matplotlib"
+      ],
+      "calls": [
+        "read_csv",
+        "to_csv",
+        "groupby",
+        "merge",
+        "agg",
+        "pivot",
+        "read_excel",
+        "plot"
+      ],
+      "names": [
+        "df",
+        "load",
+        "clean",
+        "transform",
+        "aggregate",
+        "report",
+        "etl",
+        "column"
+      ],
+      "structure": [],
+      "lenses": [],
+      "views": [
+        "calls",
+        "interface",
+        "modules"
+      ],
+      "interface": [
+        [
+          "input_files",
+          "入力ファイル・表",
+          "left",
+          "Input files / tables"
+        ],
+        [
+          "parameters",
+          "パラメータ",
+          "top",
+          "Parameters"
+        ],
+        [
+          "outputs",
+          "出力ファイル・レポート",
+          "right",
+          "Output files / reports"
+        ]
+      ]
+    },
+    "web_app": {
+      "label": "Web アプリ・API",
+      "imports": [
+        "flask",
+        "fastapi",
+        "django",
+        "starlette",
+        "express",
+        "react",
+        "vue",
+        "next",
+        "koa",
+        "axios"
+      ],
+      "calls": [
+        "route",
+        "get",
+        "post",
+        "listen",
+        "render",
+        "fetch",
+        "useState",
+        "json"
+      ],
+      "names": [
+        "route",
+        "handler",
+        "request",
+        "response",
+        "view",
+        "controller",
+        "api",
+        "endpoint",
+        "component"
+      ],
+      "structure": [],
+      "lenses": [],
+      "views": [
+        "calls",
+        "interface",
+        "modules"
+      ],
+      "interface": [
+        [
+          "api_requests",
+          "API の要求",
+          "left",
+          "API requests"
+        ],
+        [
+          "screen_inputs",
+          "画面の入力",
+          "left",
+          "Screen inputs"
+        ],
+        [
+          "config",
+          "設定・環境変数",
+          "top",
+          "Config / env vars"
+        ],
+        [
+          "storage",
+          "保存先",
+          "bottom",
+          "Storage"
+        ],
+        [
+          "responses",
+          "応答",
+          "right",
+          "Responses"
+        ]
+      ]
+    },
+    "office_macro": {
+      "label": "業務自動化（Office マクロ）",
+      "langs": [
+        "vba"
+      ],
+      "imports": [],
+      "calls": [
+        "Range",
+        "Cells",
+        "Worksheets",
+        "Workbooks",
+        "MsgBox",
+        "Open"
+      ],
+      "names": [
+        "sheet",
+        "range",
+        "workbook",
+        "cell",
+        "macro",
+        "button"
+      ],
+      "structure": [],
+      "lenses": [],
+      "views": [
+        "calls",
+        "interface",
+        "modules"
+      ],
+      "interface": [
+        [
+          "sheets_read",
+          "読むシート・範囲",
+          "left",
+          "Sheets read"
+        ],
+        [
+          "user_inputs",
+          "利用者の入力",
+          "top",
+          "User inputs"
+        ],
+        [
+          "sheets_written",
+          "書くシート・ファイル",
+          "right",
+          "Sheets / files written"
+        ]
+      ]
+    },
+    "library_tool": {
+      "label": "ライブラリ・ツール",
+      "imports": [
+        "argparse",
+        "click",
+        "typer",
+        "commander",
+        "yargs",
+        "setuptools",
+        "logging"
+      ],
+      "calls": [
+        "parse_args",
+        "main",
+        "add_argument",
+        "command"
+      ],
+      "names": [
+        "cli",
+        "util",
+        "helper",
+        "parse",
+        "config",
+        "main"
+      ],
+      "structure": [],
+      "lenses": [],
+      "views": [
+        "calls",
+        "interface",
+        "modules"
+      ],
+      "interface": [
+        [
+          "cli_args",
+          "コマンドの引数",
+          "left",
+          "Command-line args"
+        ],
+        [
+          "config",
+          "設定",
+          "top",
+          "Config"
+        ],
+        [
+          "outputs",
+          "出力",
+          "right",
+          "Output"
+        ]
+      ]
+    },
+    "embedded_robotics": {
+      "label": "組み込み制御・ロボット",
+      "imports": [
+        "rclpy",
+        "rclcpp",
+        "rospy",
+        "serial",
+        "smbus",
+        "RPi",
+        "gpiozero",
+        "pyfirmata",
+        "cv2",
+        "mediapipe",
+        "FreeRTOS.h",
+        "Arduino.h",
+        "stm32f4xx_hal.h",
+        "cmsis_os.h"
+      ],
+      "calls": [
+        "create_publisher",
+        "create_subscription",
+        "create_timer",
+        "spin",
+        "xTaskCreate",
+        "vTaskDelay",
+        "osDelay",
+        "digitalWrite",
+        "analogWrite",
+        "HAL_GPIO_WritePin"
+      ],
+      "names": [
+        "node",
+        "callback",
+        "pwm",
+        "servo",
+        "motor",
+        "sensor",
+        "imu",
+        "lidar",
+        "pid",
+        "estop",
+        "watchdog",
+        "isr",
+        "irq",
+        "loop",
+        "setup",
+        "cmd_vel"
+      ],
+      "structure": [
+        "control"
+      ],
+      "lenses": [
+        "architecture",
+        "function_blocks",
+        "execution",
+        "platform"
+      ],
+      "views": [
+        "blocks",
+        "ros_graph",
+        "interface",
+        "calls",
+        "modules"
+      ],
+      "interface": [
+        [
+          "sensors_inputs",
+          "入力（センサ・購読）",
+          "left",
+          "Inputs (sensors / subscriptions)"
+        ],
+        [
+          "parameters",
+          "パラメータ",
+          "top",
+          "Parameters"
+        ],
+        [
+          "states",
+          "状態",
+          "bottom",
+          "States"
+        ],
+        [
+          "period",
+          "周期",
+          "bottom",
+          "Period"
+        ],
+        [
+          "actuator_outputs",
+          "出力（アクチュエータ・発行）",
+          "right",
+          "Outputs (actuators / publications)"
+        ]
+      ]
+    }
+  },
+  "_comment_interface": "interface: インターフェース図の区分。side は図の置き場所（left / top / bottom / right）。views に interface を全種類共通で入れる。"
+}

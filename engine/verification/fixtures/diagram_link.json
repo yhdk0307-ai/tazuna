@@ -1,0 +1,9 @@
+{
+  "project": { "id": "DL-TARGET", "title": "リンク先の図 / Linked", "entry": "a",
+    "tours": [{ "id": "t1", "name": "読む / Read", "steps": [{ "view": "a", "focus": "X" }, { "view": "b", "focus": "Y", "note": "2 歩目" }] }] },
+  "graph": { "nodes": [{ "id": "X", "name": "Ex" }, { "id": "Y", "name": "Why" }], "edges": [{ "id": "e1", "rel": "flow", "from": "X", "to": "Y" }] },
+  "diagrams": [
+    { "meta": { "id": "a", "title": "A" }, "select": { "rels": ["flow"] }, "layout": { "algorithm": "layered" }, "nodes": [], "edges": [] },
+    { "meta": { "id": "b", "title": "B" }, "select": { "rels": ["flow"] }, "layout": { "algorithm": "layered" }, "nodes": [], "edges": [] }
+  ]
+}

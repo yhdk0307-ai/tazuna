@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:tazuna:schema:deck",
+  "title": "tazuna deck（正本）",
+  "description": "図エンジンのプロジェクト JSON（graph + diagrams）に、資料の正本としての決まりを足したもの。説明は DECK_FORMAT.md。enum の値は types/tech_talk.json と同じ（テストで突き合わせる）。",
+  "type": "object",
+  "required": ["project", "graph"],
+  "properties": {
+    "project": {
+      "type": "object",
+      "required": ["id", "title", "tazuna"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "minLength": 1 },
+        "entry": { "type": "string", "description": "図ツールで最初に開く図（diagrams[].meta.id）" },
+        "description": { "type": "string" },
+        "tazuna": { "$ref": "#/$defs/tazuna" }
+      }
+    },
+    "graph": {
+      "type": "object",
+      "required": ["nodes", "edges"],
+      "properties": {
+        "nodes": { "type": "array", "items": { "$ref": "#/$defs/node" } },
+        "edges": { "type": "array", "items": { "$ref": "#/$defs/edge" } }
+      }
+    },
+    "diagrams": {
+      "type": "array",
+      "description": "図ツールでの見え方（構成ツリー logic_tree・ストーリーボード storyboard）。箱は entityId で graph を指し、文言は持たない。build.py --sync-views が作る。形は図エンジンの diagram.schema.json"
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$", "description": "一度付けたら変えない。':' は使えない" },
+    "tazuna": {
+      "type": "object",
+      "required": ["format", "version", "doc_type", "chapter_type"],
+      "properties": {
+        "format": { "const": "deck" },
+        "version": { "const": 1 },
+        "doc_type": { "type": "string", "description": "types/<doc_type>.json（tech_talk = 技術プレゼン・consult = コンサル資料）" },
+        "chapter_type": { "enum": ["proposal", "experience", "short_proposal", "project_plan"] },
+        "stage": { "type": "integer", "minimum": 0, "maximum": 6, "description": "いまの作業の段（任意）。0 ブリーフ / 1 構成 / 2 骨子 / 3 本文 / 4 見ながら直す / 5 出力 / 6 戻す・出力済み。段を進めたら（人が了承したら）書き換える" }
+      }
+    },
+    "kind": { "enum": ["deck", "question", "claim", "pillar", "evidence", "point", "chapter", "slide", "text", "figure"] },
+    "layout": { "enum": ["cover", "section", "message", "figure_text", "figure_only", "compare", "summary", "columns3"] },
+    "role": { "enum": ["結論", "内容", "考察", "注釈", "理由", "補足", "別案"] },
+    "figure_type": { "enum": ["グラフ", "ダイアグラム", "写真", "イラスト", "表"] },
+    "node": {
+      "type": "object",
+      "required": ["id", "props"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "description": "文言（主張・根拠の文、章名、アクションタイトル、1 文、図のキャプション）" },
+        "type": { "type": "string", "description": "図エンジンの描画の型。省略してよい（図ツールが保存すると block が入る）" },
+        "props": {
+          "type": "object",
+          "required": ["kind"],
+          "properties": {
+            "kind": { "$ref": "#/$defs/kind" },
+            "hidden": { "type": "boolean", "description": "部品を消す（正本には残し、どのビュー・PPTX にも描かない）" },
+            "proposal": { "type": "boolean", "description": "AI の提案（未採用）。描かない・図では破線" },
+            "proposal_note": { "type": "string" }
+          },
+          "allOf": [
+            { "if": { "properties": { "kind": { "const": "deck" } } }, "then": { "properties": {
+              "audience": { "type": "string" }, "minutes": { "type": "number" }, "change": { "type": "string" },
+              "presenter": { "type": "string" }, "date": { "type": "string" } } } },
+            { "if": { "properties": { "kind": { "const": "chapter" } } }, "then": { "required": ["section"], "properties": {
+              "section": { "type": "string", "description": "軸①（章立ての型の値）" } } } },
+            { "if": { "properties": { "kind": { "const": "slide" } } }, "then": { "required": ["layout"], "properties": {
+              "layout": { "$ref": "#/$defs/layout" }, "minutes": { "type": "number", "minimum": 0 },
+              "notes": { "type": "string" },
+              "lead": { "type": "string", "description": "結論 1 行（型 research）。題の下に置く。目安は型の limits.lead_chars" },
+              "columns": { "type": "array", "items": { "type": "string" }, "description": "列見出し（比較は 2 つ・3 列は 3 つ。左から）" },
+              "column_style": { "enum": ["numbers", "steps"], "description": "比較・3 列の列の書き方。numbers（既定）= 見出しの上に細い数字 01 02 03 ／ steps = 丸 1 2 3 を線でつなぐ（順番があるとき）" },
+              "column_marks": { "type": "boolean", "description": "旧（column_style に置き換え）。true は numbers と同じ" },
+              "next_hint": { "type": "string", "description": "右下の小さな案内（例: 実施例は次ページ）" },
+              "figure_ratio": { "type": "number", "minimum": 0.2, "maximum": 0.9, "description": "図＋説明の図の幅の割合（文の箱は残り）" },
+              "body_size": { "enum": ["body", "caption"], "description": "本体の文の大きさ（caption で小さく）" } } } },
+            { "if": { "properties": { "kind": { "const": "text" } } }, "then": { "required": ["role"], "properties": {
+              "role": { "$ref": "#/$defs/role" }, "mark": { "type": "integer", "minimum": 1, "maximum": 9 },
+              "column": { "enum": [0, 1, 2], "description": "列の番号（左から 0）。3 列では無い文が列の下のまとめの 1 行" },
+              "math": { "type": "string", "description": "式（Word の数式の行形式。例 R = 1/2 ρ C_D S V^2）。Word では段落の後に中央・式番号付き、スライドでは文の下に小さく添える" } } } },
+            { "if": { "properties": { "kind": { "const": "figure" } } }, "then": { "required": ["figure_type"], "properties": {
+              "figure_type": { "$ref": "#/$defs/figure_type" }, "role": { "$ref": "#/$defs/role" },
+              "image": { "type": "string", "description": "図の実体の画像（PNG / JPG）。deck のフォルダからの相対パス。PPTX に縦横比を保って貼る" },
+              "diagram": { "type": "string", "description": "図エンジンの図への参照（'figures/x.json' / 'x.json#図の id' / '#deck.json の図の id'）。export_figures.mjs が figures/<図ノードの id>.png に書き出す" },
+              "source": { "enum": ["screenshot", "photo", "generated", "drawn", "none"], "description": "図の素材（段3の最後の図の素材決め）: 実物のスクショ・写真・画像生成・AI が作図・図なし" },
+              "request": { "type": "string", "description": "素材の依頼文（人に用意してもらうもの）か、画像生成のプロンプト" },
+              "interim": { "type": "boolean", "description": "いまの画像は仮置き（差し替え待ち）。素材リストに「仮の画像」と出る" },
+              "part": { "type": "string", "description": "部品帳（parts/catalog.json）の部品の id。描けない部品（status: registered）は枠に部品名を出す" },
+              "data": { "type": "object", "description": "部品の中身（部品ごとに形が決まる。parts/catalog.json の data に必要なものが書いてある）" },
+              "caption": { "type": "string", "description": "図の下の注釈（無ければ図の名前。\"\" で出さない）" },
+              "below_image": { "type": "string", "description": "図の下に置く画像（deck のフォルダからの相対パス）" },
+              "inset": { "type": "object", "required": ["image"], "properties": { "image": { "type": "string" }, "corner": { "enum": ["br", "bl", "tr", "tl"] }, "size": { "type": "number", "minimum": 0.1, "maximum": 0.6 } }, "description": "図の角に重ねる小さな図" },
+              "reveal": { "type": "array", "items": { "type": "string" }, "description": "クリックで順に重ねる画像" } } } }
+          ]
+        }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "required": ["id", "rel", "from", "to"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "rel": { "enum": ["contains", "traces"], "description": "contains = 親 → 子（兄弟の順番 = 並び順）／ traces = 根拠 → スライド（slide の from）" },
+        "from": { "$ref": "#/$defs/id" },
+        "to": { "$ref": "#/$defs/id" }
+      }
+    }
+  }
+}

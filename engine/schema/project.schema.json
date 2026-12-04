@@ -1,0 +1,207 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:diagram-engine:schema:project",
+  "title": "Diagram Engine Project",
+  "description": "複数ダイアグラム + ナビゲーションの上位モデル。entry の図から開き、nodes[].link で図間をドリルダウンする。単一 diagram JSON も 1 図プロジェクトとして読み込める（後方互換）。",
+  "type": "object",
+  "required": ["project", "diagrams"],
+  "properties": {
+    "project": {
+      "type": "object",
+      "required": ["id", "title"],
+      "properties": {
+        "id": { "type": "string", "description": "プロジェクト一意ID（例: DGP-20260713-01）" },
+        "title": { "type": "string" },
+        "entry": { "type": "string", "description": "最初に開く diagram の meta.id。省略時は先頭の図" },
+        "description": { "type": "string" },
+        "sourceRoot": { "type": "string", "description": "ノードの実体（props.path）がどこで配信されているかの基点 URL（GRAPH_CONTRACT §12.1）。index.html から見た相対でよい（例: リポジトリ直下で http サーバを立てるなら \"../../../\"）。抽出器の rules.sourceRoot から入る**著作データ**＝保存でラウンドトリップする。URL パラメータ ?root= で一時的に上書きできる（上書きは JSON には書かない）" },
+        "theme": { "enum": ["light", "dark"], "description": "プロジェクト単位の既定テーマ（GRAPH_CONTRACT §8）。◐ トグルで書かれ、localStorage の端末既定と合わせてビュー切替・再読込でも保持される。図の meta.theme（mono-light/mono-dark）が明示されていればそちらが優先" },
+        "visibility": { "enum": ["public", "private"], "description": "このプロジェクトの正本が置かれている場所の公開範囲（GRAPH_CONTRACT §13）。private を宣言すると、個別に public と分かるノード以外はすべて 🔒 になり、公開ホストへ配信する CI（§13.5）がこの JSON の送出を拒否する。抽出器の rules.visibility から入る" },
+        "publicOrigins": { "type": "array", "items": { "type": "string" }, "description": "公開だと**宣言済み**のオリジン（GRAPH_CONTRACT §13.1）。props.href の行き先がここにあるノードは public 扱いになる。またページ自身の origin がここに含まれ、かつ visibility が private なら、ツールが露出バナーを出す（§13.2）。抽出器の rules.externals[*].public:true から入る" },
+        "coverage": {
+          "type": "object",
+          "description": "MODEL の木が「リポジトリの全ファイル」ではないことをモデル自身に持たせる（GRAPH_CONTRACT §27）。抽出器が rules.exclude / .gitignore で除外したファイル数を、除外の**理由（パターン名）**ごとに数える。個々の除外ファイル名は持たない（件数とパターン名だけ）。抽出器（bin/extract.mjs）が常に出す（rules の opt-in ではない）",
+          "properties": {
+            "filesScanned": { "type": "integer", "description": "抽出器が実際に walk したファイル数（表示 + 除外。ディレクトリは含まない）" },
+            "filesShown": { "type": "integer", "description": "graph.nodes になったファイル数（= filesScanned - filesExcluded）" },
+            "filesExcluded": { "type": "integer", "description": "rules.exclude または .gitignore に当たって除外されたファイル数" },
+            "excludedByRule": {
+              "type": "array",
+              "description": "除外の内訳。件数の多い順（同数は pattern の辞書順）。ディレクトリごと除外されたときは配下の全ファイルがそのディレクトリを当てたパターンへ計上される（個々のファイルがどの拡張子か等は数えない）",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "pattern": { "type": "string", "description": "当たった rules.exclude / .gitignore のパターン文字列そのもの" },
+                  "count": { "type": "integer" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "diagrams": {
+      "type": "array",
+      "minItems": 1,
+      "description": "view（＝graph に対する select+layout の投影）の配列。diagram.schema.json 準拠＋任意の select/layout。meta.id がプロジェクト内で一意であること",
+      "items": {
+        "allOf": [
+          { "$ref": "./diagram.schema.json" },
+          { "$ref": "#/$defs/viewProjection" }
+        ]
+      }
+    },
+    "graph": {
+      "type": "object",
+      "description": "データそのもの＝単一の真実（GRAPH_CONTRACT §1）。型付きノード＋型付きエッジ。view(diagrams[]) は graph に対する投影＝派生物。保存は常にこのキー（旧 entities/relations はロード時のみ受理）。",
+      "properties": {
+        "nodes": { "type": "array", "items": { "$ref": "#/$defs/graphNode" } },
+        "edges": { "type": "array", "items": { "$ref": "#/$defs/graphEdge" } }
+      }
+    },
+    "entities": {
+      "type": "array",
+      "deprecated": true,
+      "description": "【非推奨・graph.nodes の別名】旧 MBSE グローバル・エンティティ台帳。ロード時に graph.nodes へ畳まれ、保存では graph.nodes として書き出される（形は同一・改名のみ）。図の node は entityId でここを参照＝同一ノードが複数図に出現。",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string", "description": "プロジェクト内で一意なグローバルID（例: E-1a）" },
+          "type": { "enum": ["block", "function", "actor", "db", "server", "device", "note", "pictogram"], "default": "block", "description": "既定の描画タイプ。node が type を持てば node 優先" },
+          "name": { "type": "string", "description": "正式名称。entityId 参照ノードの label へ実体化（node.label があれば node 優先）" },
+          "sublabel": { "type": "string" },
+          "icon": { "type": "string" },
+          "shape3d": { "type": "string" },
+          "parent": { "type": "string", "description": "親エンティティID（階層フォルダ＝entity）。無指定でルート" },
+          "props": {
+            "type": "object",
+            "description": "プロパティDB（node.props と同一スキーマ）。entityId 参照ノードへ実体化（node.props が個別 override）",
+            "properties": {
+              "status": { "type": "string" }, "priority": { "type": "string" },
+              "description": { "type": "string" }, "rationale": { "type": "string" },
+              "verification": { "type": "string" },
+              "tags": { "type": "array", "items": { "type": "string" } },
+              "provenance": { "enum": ["human", "ai-assign", "ai-draft", "doc"] },
+              "refPath": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "relations": {
+      "type": "array",
+      "deprecated": true,
+      "description": "【非推奨・graph.edges の別名】旧 MBSE グローバル関係台帳。ロード時に graph.edges へ畳まれ、保存では graph.edges として書き出される。from/to は graph ノードID。図の edge は relationId でここを参照＝双方向トレースの土台。",
+      "items": {
+        "type": "object",
+        "required": ["id", "from", "to"],
+        "properties": {
+          "id": { "type": "string", "description": "プロジェクト内で一意なグローバルID（例: R-1a）" },
+          "rel": {
+            "enum": ["flow", "realizes", "generalizes", "composes", "aggregates", "associates", "depends", "satisfies", "verifies", "refines", "allocates", "traces", "signal", "bus", "itemFlow"],
+            "description": "型付き意味関係（edge.rel と同一語彙）。relationId 参照エッジへ実体化"
+          },
+          "from": { "type": "string", "description": "始点エンティティID" },
+          "to": { "type": "string", "description": "終点エンティティID" },
+          "props": { "type": "object", "description": "関係のメタ情報（任意）" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "graphNode": {
+      "type": "object",
+      "description": "graph のノード（旧 entity と同形・改名のみ）。",
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "description": "graph 内で一意なグローバルID（例: E-1a / F:tools/x.js）" },
+        "type": { "type": "string", "default": "block", "description": "既定の描画タイプ（block/function/actor/db/server/device/note/pictogram、抽出器は folder/file 等も出す）。view の node が type を持てば node 優先" },
+        "name": { "type": "string", "description": "正式名称＝表示ラベル。参照ノードの label へ実体化（node.label があれば node 優先）" },
+        "sublabel": { "type": "string" },
+        "icon": { "type": "string" },
+        "shape3d": { "type": "string" },
+        "parent": { "type": "string", "description": "親ノードID（階層＝フォルダもノード）。無指定でルート。select.roots/depth はこれを辿る" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "props": {
+          "type": "object",
+          "description": "プロパティDB（view の node.props と同一スキーマ・node 側が個別 override）",
+          "properties": {
+            "status": { "type": "string" }, "priority": { "type": "string" },
+            "description": { "type": "string" }, "rationale": { "type": "string" },
+            "verification": { "type": "string" },
+            "tags": { "type": "array", "items": { "type": "string" } },
+            "provenance": { "enum": ["human", "ai-assign", "ai-draft", "doc"] },
+            "refPath": { "type": "string" },
+            "path": { "type": "string", "description": "リポジトリ root からの相対パス（抽出器が付ける）。project.sourceRoot と結合して「開く」先になる（GRAPH_CONTRACT §12.1 ②）" },
+            "href": { "type": "string", "description": "実体の明示 URL（抽出器の rules.hrefs / rules.externals 由来）。「開く」の最優先（§12.1 ①）。別オリジンなら取得も iframe もせず新しいタブへのリンクだけを出す（§12.4）" },
+            "preview": { "type": "string", "description": "抽出時に埋めた本文の先頭抜粋（`extract.mjs --preview[=bytes]`）。fetch できない／未公開の場所で「開く」の最後の砦になる（§12.1 ③）" },
+            "previewTruncated": { "type": "boolean", "description": "preview が maxBytes で切り詰められた（表示に「(先頭 N バイトの抜粋)」を出す）" },
+            "visibility": { "enum": ["public", "private"], "description": "このノードの実体の公開範囲（GRAPH_CONTRACT §13.1）。明示が最優先で、無ければ href の行き先が project.publicOrigins にあるか → project.visibility の継承、の順で決まる。図では右下に 🌐（public・濃い）/ 🔒（private・淡い）として出る" }
+          }
+        }
+      }
+    },
+    "graphEdge": {
+      "type": "object",
+      "description": "graph のエッジ（旧 relation と同形・改名のみ）。from/to は graph ノードID。",
+      "required": ["id", "from", "to"],
+      "properties": {
+        "id": { "type": "string", "description": "graph 内で一意なグローバルID（例: R-1a）" },
+        "rel": { "type": "string", "description": "型付き意味関係（contains/imports/links/realizes/depends/flow… view の edge.rel と同一語彙）。参照エッジへ実体化" },
+        "from": { "type": "string" },
+        "to": { "type": "string" },
+        "label": { "type": "string" },
+        "props": { "type": "object" }
+      }
+    },
+    "viewProjection": {
+      "type": "object",
+      "description": "view（diagram）が graph から自分の内容を導くための宣言。select も layout も無ければ従来通りの手置き図（完全後方互換）。",
+      "properties": {
+        "select": {
+          "type": "object",
+          "description": "graph からの絞り込み。合成されたノード/エッジは派生物＝保存されない（同 id の手置きノードがあれば手置きが勝つ）。roots も neighborsOf も無ければ graph 全ノードが母集合。参照切れは warning。",
+          "properties": {
+            "roots": { "type": "array", "items": { "type": "string" }, "description": "起点ノードID。parent 階層を depth 段だけ降りる" },
+            "depth": { "type": "integer", "minimum": 0, "description": "roots から降りる段数（省略＝無制限）" },
+            "types": { "type": "array", "items": { "type": "string" }, "description": "この type のノードだけに絞る（最後に適用）" },
+            "rels": { "type": "array", "items": { "type": "string" }, "description": "この rel のエッジだけを採用（neighborsOf の探索にも効く）" },
+            "neighborsOf": { "type": "string", "description": "起点ノードID。エッジを無向に hops 段だけ辿る" },
+            "hops": { "type": "integer", "minimum": 0, "default": 1 },
+            "mode": { "enum": ["flat", "nested"], "default": "flat", "description": "nested（GRAPH_CONTRACT §7.4）… roots ごとに container グループを合成し、その子孫をブロックとして枠の中に置く（FFBD/IBD 風）。子を持つブロックには view~<nodeId> リンクが自動で付き、クリック時に仮想ビューを生成して 1 段潜る。contains 以外のエッジは「異なるブロックの子孫どうし」を 1 本へ集約する（リフティング）" },
+            "connectedOnly": { "type": "boolean", "description": "rels で絞った後、この図でエッジを1本も持たない派生ノードを落とす（手置きノードは落とさない）。関係図の既定" },
+            "expanded": {
+              "type": "array", "items": { "type": "string" },
+              "description": "段階展開（GRAPH_CONTRACT §7.3）。ここに挙げたノードは depth を超えて『その子だけ』を追加で出す（再帰しない＝孫を出すには孫の親の id も足す）。roots を持つ図でのみ有効。キャンバスの ▸/▾ クリックで更新され、保存される（＝再現・共有できる）"
+            },
+            "tags": { "type": "array", "items": { "type": "string" }, "description": "このタグを1つでも持つノードだけ（AND ではなく OR）。types の後に適用" },
+            "layerBy": { "type": "string", "description": "例 'tag:layer:' … `layer:XXX` タグを図の layers[]（iso/webgl の段）へ写像する。合成したレイヤと割当は派生物＝保存されない" }
+          }
+        },
+        "layout": {
+          "type": "object",
+          "description": "自動配置（src/layout_algos.js の layoutGraph(nodes,edges,opts)→Map<id,{x,y}>）。x/y を持たないノードだけに位置を入れる（__autoPos＝保存では剥がす）。エンジン未搭載時は決定的な格子詰めへフォールバック。",
+          "properties": {
+            "algorithm": { "enum": ["tree", "layered", "force", "grid", "radial", "nested", "none"] },
+            "inner": { "enum": ["tree", "layered", "force", "grid", "radial"], "default": "layered", "description": "algorithm:'nested' のとき、各 container の内側を配置するアルゴリズム（§7.4）" },
+            "direction": { "enum": ["TB", "LR"], "default": "TB" },
+            "nodeSep": { "type": "number", "default": 40 },
+            "rankSep": { "type": "number", "default": 90 },
+            "seed": { "type": "number", "default": 1 },
+            "iterations": { "type": "integer", "default": 300 },
+            "hierarchyRel": { "type": "string", "default": "contains", "description": "tree/radial が parent 不在時に木を作るのに使う rel" },
+            "maxRankWidth": { "type": "number", "description": "layered 専用（§3 追補 G10）。1 ランクが cross 方向にこの長さを超えたら複数行へ折り返す。省略＝折り返さない" },
+            "maxBandLength": { "type": "number", "description": "layered 専用（§3 追補 G10）。ランク軸（進行方向）がこの長さを超えたら帯を改行する。長い鎖が一直線に伸びるのを防ぐ。省略＝1 帯" },
+            "packAspect": { "type": "number", "default": 1, "description": "tree/layered/force/radial の連結成分パッキングの目標アスペクト W/H（§3 追補 G10）。Fit の倍率は min(幅比,高さ比) なので、既定は正方形（1）" },
+            "node": {
+              "type": "object",
+              "description": "このビューの派生ノードの既定サイズ（省略時 140x60）。抽出器の既定ビューはコンパクト（h 44）",
+              "properties": { "w": { "type": "number" }, "h": { "type": "number" } }
+            }
+          }
+        }
+      }
+    }
+  }
+}

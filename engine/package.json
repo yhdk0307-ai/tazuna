@@ -1,0 +1,6 @@
+{
+  "_comment": "Marks every .js file in this folder as an ES module, so Node stops guessing (MODULE_TYPELESS_PACKAGE_JSON) when the host repository has its own package.json without \"type\": \"module\". No dependencies: the engine uses only the Node standard library.",
+  "name": "diagram-engine",
+  "private": true,
+  "type": "module"
+}

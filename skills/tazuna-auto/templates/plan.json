@@ -1,0 +1,6 @@
+{
+  "questions": [
+    { "id": "Q1", "title": "最初の問い", "ask": "最初の問いを書く", "status": "todo", "after": [], "next": [{ "who": "研究", "do": "何をするか" }] }
+  ],
+  "forks": []
+}

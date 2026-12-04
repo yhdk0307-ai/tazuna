@@ -1,0 +1,1433 @@
+{
+  "project": {
+    "id": "DECK-sample-paper",
+    "title": "小型ボートの抵抗を少ない試験点で推定する",
+    "entry": "logic_tree",
+    "description": "tazuna docs の見本（架空の研究報告・論文型）。build.py --docx で論文調の Word になる",
+    "tazuna": {
+      "format": "deck",
+      "version": 1,
+      "doc_type": "research",
+      "chapter_type": "paper",
+      "stage": 5
+    }
+  },
+  "graph": {
+    "nodes": [
+      {
+        "id": "deck",
+        "name": "小型ボートの抵抗を少ない試験点で推定する",
+        "props": {
+          "kind": "deck",
+          "audience": "設計チーム（架空）",
+          "minutes": 8,
+          "change": "2 項式で抵抗を推定する方法を設計の標準にしてもらう",
+          "presenter": "解析グループ（架空）",
+          "date": "2026-12-01"
+        }
+      },
+      {
+        "id": "question",
+        "name": "少ない試験点で抵抗を十分な精度で推定できるか",
+        "props": {
+          "kind": "question"
+        }
+      },
+      {
+        "id": "claim",
+        "name": "摩擦と造波の 2 項式なら、12 点の試験で誤差 5% 以内に推定できる",
+        "props": {
+          "kind": "claim"
+        }
+      },
+      {
+        "id": "p1",
+        "name": "2 項に分けると係数が安定する",
+        "props": {
+          "kind": "pillar"
+        }
+      },
+      {
+        "id": "e1",
+        "name": "12 点で係数のばらつきが 3% 以内",
+        "props": {
+          "kind": "evidence"
+        }
+      },
+      {
+        "id": "p2",
+        "name": "速度の全域で誤差が小さい",
+        "props": {
+          "kind": "pillar"
+        }
+      },
+      {
+        "id": "e2",
+        "name": "全 12 点で誤差が 5% 以内",
+        "props": {
+          "kind": "evidence"
+        }
+      },
+      {
+        "id": "ch_cover",
+        "name": "表紙",
+        "props": {
+          "kind": "chapter",
+          "section": "表紙"
+        }
+      },
+      {
+        "id": "s_cover",
+        "name": "小型ボートの抵抗を少ない試験点で推定する",
+        "props": {
+          "kind": "slide",
+          "layout": "cover",
+          "minutes": 0.5
+        }
+      },
+      {
+        "id": "t_cover",
+        "name": "2 項式による推定の検証（架空の例）",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "ch_abs",
+        "name": "要旨",
+        "props": {
+          "kind": "chapter",
+          "section": "要旨"
+        }
+      },
+      {
+        "id": "s_abs",
+        "name": "要旨",
+        "props": {
+          "kind": "slide",
+          "layout": "message",
+          "minutes": 1,
+          "lead": "2 項式なら 12 点の試験で誤差 5% 以内に推定できる",
+          "notes": "小型ボートの抵抗を、摩擦の項と造波の項に分けた式で推定した。水槽試験 12 点から係数を決めると、速度の全域で誤差が 5% 以内に収まった。試験点を半分にしても係数のばらつきは 3% 以内だった。"
+        }
+      },
+      {
+        "id": "t_abs",
+        "name": "試験の点数を減らしても設計に使える精度が出る",
+        "props": {
+          "kind": "text",
+          "role": "結論"
+        }
+      },
+      {
+        "id": "ch_bg",
+        "name": "背景",
+        "props": {
+          "kind": "chapter",
+          "section": "背景"
+        }
+      },
+      {
+        "id": "s_bg1",
+        "name": "試験の点数が設計の日程を決めている",
+        "props": {
+          "kind": "slide",
+          "layout": "figure_text",
+          "minutes": 1,
+          "lead": "抵抗の試験に設計期間の 3 割を使っている",
+          "notes": "1 隻の設計で水槽試験を 24 点行っている。試験の予約待ちを含めると、抵抗の見積もりが設計日程のいちばん長い工程になる。"
+        }
+      },
+      {
+        "id": "t_bg1",
+        "name": "1 隻あたり 24 点の試験を行っている",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "mark": 1
+        }
+      },
+      {
+        "id": "t_bg2",
+        "name": "予約待ちで 1 か月かかる",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "mark": 2
+        }
+      },
+      {
+        "id": "f_bg",
+        "name": "設計期間の内訳（週）",
+        "props": {
+          "kind": "figure",
+          "figure_type": "グラフ",
+          "part": "stacked_bar",
+          "source": "drawn",
+          "data": {
+            "unit": "週",
+            "categories": [
+              "A 艇",
+              "B 艇",
+              "C 艇"
+            ],
+            "series": [
+              {
+                "label": "抵抗の試験",
+                "values": [
+                  6,
+                  5,
+                  7
+                ]
+              },
+              {
+                "label": "構造",
+                "values": [
+                  8,
+                  9,
+                  8
+                ]
+              },
+              {
+                "label": "そのほか",
+                "values": [
+                  6,
+                  6,
+                  5
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "ch_me",
+        "name": "方法",
+        "props": {
+          "kind": "chapter",
+          "section": "方法"
+        }
+      },
+      {
+        "id": "s_me1",
+        "name": "抵抗を 2 項に分ける",
+        "props": {
+          "kind": "slide",
+          "layout": "message",
+          "minutes": 1,
+          "lead": "摩擦の項と造波の項の和で抵抗を表す",
+          "notes": "摩擦の項は速度の 2 乗に比例し、造波の項はフルード数の関数として扱う。"
+        }
+      },
+      {
+        "id": "t_me1",
+        "name": "抵抗は摩擦と造波の和とする",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "math": "R = 1/2 ρ S V^2 (C_F + C_W(F_n))"
+        }
+      },
+      {
+        "id": "s_me2",
+        "name": "係数は最小二乗で決める",
+        "props": {
+          "kind": "slide",
+          "layout": "figure_text",
+          "minutes": 1,
+          "lead": "12 点の試験値から 2 つの係数を決める",
+          "notes": "試験値と式の差の 2 乗和が最小になるように係数を決めた。"
+        }
+      },
+      {
+        "id": "t_me2",
+        "name": "差の 2 乗和を最小にする",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "math": "min Σ (R_i - R(V_i))^2"
+        }
+      },
+      {
+        "id": "f_me",
+        "name": "決め方の比較",
+        "props": {
+          "kind": "figure",
+          "figure_type": "表",
+          "part": "comparison_table",
+          "source": "drawn",
+          "data": {
+            "label_head": "観点",
+            "cols": [
+              "2 項式",
+              "多項式"
+            ],
+            "note_head": "含意",
+            "rows": [
+              {
+                "label": "必要な点数",
+                "cells": [
+                  "12 点",
+                  "24 点"
+                ],
+                "win": 0,
+                "note": "試験を半分にできる"
+              },
+              {
+                "label": "外挿",
+                "cells": [
+                  "安定",
+                  "不安定"
+                ],
+                "win": 0,
+                "note": "範囲外も使える"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "ch_re",
+        "name": "結果",
+        "props": {
+          "kind": "chapter",
+          "section": "結果"
+        }
+      },
+      {
+        "id": "s_re1",
+        "name": "全域で誤差が 5% 以内",
+        "props": {
+          "kind": "slide",
+          "layout": "figure_text",
+          "minutes": 1,
+          "lead": "速度の全域で推定の誤差は 5% 以内に収まった",
+          "notes": "低速では摩擦の項が支配的で、誤差は 2% 以内だった。高速域でも 5% を超えなかった。"
+        }
+      },
+      {
+        "id": "t_re1",
+        "name": "低速域の誤差は 2% 以内",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "mark": 1
+        }
+      },
+      {
+        "id": "t_re2",
+        "name": "高速域でも 5% 以内",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "mark": 2
+        }
+      },
+      {
+        "id": "f_re",
+        "name": "速度ごとの誤差（%）",
+        "props": {
+          "kind": "figure",
+          "figure_type": "グラフ",
+          "part": "scenario_lines_cagr",
+          "source": "drawn",
+          "data": {
+            "periods": [
+              "2 kn",
+              "4 kn",
+              "6 kn",
+              "8 kn"
+            ],
+            "unit": "%",
+            "series": [
+              {
+                "label": "2 項式",
+                "values": [
+                  1.5,
+                  2.0,
+                  3.8,
+                  4.6
+                ],
+                "focus": true
+              },
+              {
+                "label": "多項式",
+                "values": [
+                  2.0,
+                  3.5,
+                  6.0,
+                  9.0
+                ]
+              }
+            ],
+            "ref": {
+              "value": 5,
+              "label": "許容"
+            }
+          }
+        }
+      },
+      {
+        "id": "ch_di",
+        "name": "考察",
+        "props": {
+          "kind": "chapter",
+          "section": "考察"
+        }
+      },
+      {
+        "id": "s_di1",
+        "name": "試験を半分にできる",
+        "props": {
+          "kind": "slide",
+          "layout": "summary",
+          "minutes": 1,
+          "lead": "12 点で足りるので、設計期間を 2 週短くできる",
+          "notes": "ただし、船型が大きく違うときは造波の項の形を見直す必要がある。"
+        }
+      },
+      {
+        "id": "t_di1",
+        "name": "試験の点数を 24 点から 12 点に減らせる",
+        "props": {
+          "kind": "text",
+          "role": "結論"
+        }
+      },
+      {
+        "id": "t_di2",
+        "name": "船型が大きく違うときは式を見直す",
+        "props": {
+          "kind": "text",
+          "role": "考察"
+        }
+      },
+      {
+        "id": "t_di3",
+        "name": "別の船型での確認は次の課題",
+        "props": {
+          "kind": "text",
+          "role": "補足"
+        }
+      },
+      {
+        "id": "ch_ap",
+        "name": "付録",
+        "props": {
+          "kind": "chapter",
+          "section": "付録"
+        }
+      },
+      {
+        "id": "s_ap1",
+        "name": "試験の条件",
+        "props": {
+          "kind": "slide",
+          "layout": "summary",
+          "minutes": 1,
+          "notes": "水温 15 度・模型の長さ 2 m で行った（架空）。"
+        }
+      },
+      {
+        "id": "t_ap1",
+        "name": "模型の長さは 2 m",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "c_question_claim",
+        "rel": "contains",
+        "from": "question",
+        "to": "claim"
+      },
+      {
+        "id": "c_claim_p1",
+        "rel": "contains",
+        "from": "claim",
+        "to": "p1"
+      },
+      {
+        "id": "c_p1_e1",
+        "rel": "contains",
+        "from": "p1",
+        "to": "e1"
+      },
+      {
+        "id": "c_claim_p2",
+        "rel": "contains",
+        "from": "claim",
+        "to": "p2"
+      },
+      {
+        "id": "c_p2_e2",
+        "rel": "contains",
+        "from": "p2",
+        "to": "e2"
+      },
+      {
+        "id": "c_deck_ch_cover",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch_cover"
+      },
+      {
+        "id": "c_ch_cover_s_cover",
+        "rel": "contains",
+        "from": "ch_cover",
+        "to": "s_cover"
+      },
+      {
+        "id": "c_s_cover_t_cover",
+        "rel": "contains",
+        "from": "s_cover",
+        "to": "t_cover"
+      },
+      {
+        "id": "c_deck_ch_abs",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch_abs"
+      },
+      {
+        "id": "c_ch_abs_s_abs",
+        "rel": "contains",
+        "from": "ch_abs",
+        "to": "s_abs"
+      },
+      {
+        "id": "c_s_abs_t_abs",
+        "rel": "contains",
+        "from": "s_abs",
+        "to": "t_abs"
+      },
+      {
+        "id": "c_deck_ch_bg",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch_bg"
+      },
+      {
+        "id": "c_ch_bg_s_bg1",
+        "rel": "contains",
+        "from": "ch_bg",
+        "to": "s_bg1"
+      },
+      {
+        "id": "c_s_bg1_t_bg1",
+        "rel": "contains",
+        "from": "s_bg1",
+        "to": "t_bg1"
+      },
+      {
+        "id": "c_s_bg1_t_bg2",
+        "rel": "contains",
+        "from": "s_bg1",
+        "to": "t_bg2"
+      },
+      {
+        "id": "c_s_bg1_f_bg",
+        "rel": "contains",
+        "from": "s_bg1",
+        "to": "f_bg"
+      },
+      {
+        "id": "f_e1_s_bg1",
+        "rel": "traces",
+        "from": "e1",
+        "to": "s_bg1"
+      },
+      {
+        "id": "c_deck_ch_me",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch_me"
+      },
+      {
+        "id": "c_ch_me_s_me1",
+        "rel": "contains",
+        "from": "ch_me",
+        "to": "s_me1"
+      },
+      {
+        "id": "c_s_me1_t_me1",
+        "rel": "contains",
+        "from": "s_me1",
+        "to": "t_me1"
+      },
+      {
+        "id": "f_e1_s_me1",
+        "rel": "traces",
+        "from": "e1",
+        "to": "s_me1"
+      },
+      {
+        "id": "c_ch_me_s_me2",
+        "rel": "contains",
+        "from": "ch_me",
+        "to": "s_me2"
+      },
+      {
+        "id": "c_s_me2_t_me2",
+        "rel": "contains",
+        "from": "s_me2",
+        "to": "t_me2"
+      },
+      {
+        "id": "c_s_me2_f_me",
+        "rel": "contains",
+        "from": "s_me2",
+        "to": "f_me"
+      },
+      {
+        "id": "f_e1_s_me2",
+        "rel": "traces",
+        "from": "e1",
+        "to": "s_me2"
+      },
+      {
+        "id": "c_deck_ch_re",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch_re"
+      },
+      {
+        "id": "c_ch_re_s_re1",
+        "rel": "contains",
+        "from": "ch_re",
+        "to": "s_re1"
+      },
+      {
+        "id": "c_s_re1_t_re1",
+        "rel": "contains",
+        "from": "s_re1",
+        "to": "t_re1"
+      },
+      {
+        "id": "c_s_re1_t_re2",
+        "rel": "contains",
+        "from": "s_re1",
+        "to": "t_re2"
+      },
+      {
+        "id": "c_s_re1_f_re",
+        "rel": "contains",
+        "from": "s_re1",
+        "to": "f_re"
+      },
+      {
+        "id": "f_e2_s_re1",
+        "rel": "traces",
+        "from": "e2",
+        "to": "s_re1"
+      },
+      {
+        "id": "c_deck_ch_di",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch_di"
+      },
+      {
+        "id": "c_ch_di_s_di1",
+        "rel": "contains",
+        "from": "ch_di",
+        "to": "s_di1"
+      },
+      {
+        "id": "c_s_di1_t_di1",
+        "rel": "contains",
+        "from": "s_di1",
+        "to": "t_di1"
+      },
+      {
+        "id": "c_s_di1_t_di2",
+        "rel": "contains",
+        "from": "s_di1",
+        "to": "t_di2"
+      },
+      {
+        "id": "c_s_di1_t_di3",
+        "rel": "contains",
+        "from": "s_di1",
+        "to": "t_di3"
+      },
+      {
+        "id": "f_e2_s_di1",
+        "rel": "traces",
+        "from": "e2",
+        "to": "s_di1"
+      },
+      {
+        "id": "c_deck_ch_ap",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch_ap"
+      },
+      {
+        "id": "c_ch_ap_s_ap1",
+        "rel": "contains",
+        "from": "ch_ap",
+        "to": "s_ap1"
+      },
+      {
+        "id": "c_s_ap1_t_ap1",
+        "rel": "contains",
+        "from": "s_ap1",
+        "to": "t_ap1"
+      }
+    ]
+  },
+  "diagrams": [
+    {
+      "meta": {
+        "id": "logic_tree",
+        "title": "構成ツリー",
+        "caption": "主張 → 柱 → 根拠 → 要素（段1）。要素は ▸ で開く。破線の箱は AI の提案（残せば採用・消せば却下）。副ラベルは使っているスライドの番号",
+        "projection": "flat",
+        "theme": "mono-light",
+        "grid": 20
+      },
+      "layers": [
+        {
+          "id": "main",
+          "label": "Main",
+          "z": 0,
+          "elevation": 0
+        }
+      ],
+      "groups": [],
+      "nodes": [
+        {
+          "id": "question",
+          "entityId": "question",
+          "sublabel": "問い（主張はこの問いへの答え）"
+        },
+        {
+          "id": "claim",
+          "entityId": "claim",
+          "style": {
+            "bold": true
+          }
+        },
+        {
+          "id": "p1",
+          "entityId": "p1",
+          "style": {
+            "bold": true
+          }
+        },
+        {
+          "id": "e1",
+          "entityId": "e1",
+          "sublabel": "→ #3 #4 #5"
+        },
+        {
+          "id": "p2",
+          "entityId": "p2",
+          "style": {
+            "bold": true
+          }
+        },
+        {
+          "id": "e2",
+          "entityId": "e2",
+          "sublabel": "→ #6 #7"
+        }
+      ],
+      "edges": [],
+      "select": {
+        "roots": [
+          "question"
+        ],
+        "rels": [
+          "contains"
+        ],
+        "depth": 3,
+        "expanded": []
+      },
+      "layout": {
+        "algorithm": "tree",
+        "direction": "TB",
+        "hierarchyRel": "contains",
+        "node": {
+          "w": 300,
+          "h": 50,
+          "wrap": true
+        }
+      }
+    },
+    {
+      "meta": {
+        "id": "storyboard",
+        "title": "ストーリーボード",
+        "caption": "章を縦・スライドを横（段2）。1 枚 = 16:9 の縮小図（上の帯がアクションタイトル、中が言うこと・図）。枠の左上は番号・レイアウト・時間。［写真］［図］［グラフ］［表］は図の箱",
+        "projection": "flat",
+        "theme": "mono-light",
+        "grid": 20
+      },
+      "layers": [
+        {
+          "id": "main",
+          "label": "Main",
+          "z": 0,
+          "elevation": 0
+        }
+      ],
+      "groups": [
+        {
+          "id": "sb_s_cover",
+          "label": "#1 ①表紙 ・ 0.5 分",
+          "kind": "container",
+          "x": 300,
+          "y": 0,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s_cover_bg",
+            "sb_s_cover_t",
+            "t_cover"
+          ]
+        },
+        {
+          "id": "sb_s_abs",
+          "label": "#2 ③メッセージ ・ 1 分",
+          "kind": "container",
+          "x": 300,
+          "y": 420,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s_abs_bg",
+            "sb_s_abs_t",
+            "t_abs"
+          ]
+        },
+        {
+          "id": "sb_s_bg1",
+          "label": "#3 ④図＋説明 ・ 1 分",
+          "kind": "container",
+          "x": 300,
+          "y": 840,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s_bg1_bg",
+            "sb_s_bg1_t",
+            "f_bg",
+            "t_bg1",
+            "t_bg2"
+          ]
+        },
+        {
+          "id": "sb_s_me1",
+          "label": "#4 ③メッセージ ・ 1 分",
+          "kind": "container",
+          "x": 300,
+          "y": 1260,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s_me1_bg",
+            "sb_s_me1_t",
+            "t_me1"
+          ]
+        },
+        {
+          "id": "sb_s_me2",
+          "label": "#5 ④図＋説明 ・ 1 分",
+          "kind": "container",
+          "x": 980,
+          "y": 1260,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s_me2_bg",
+            "sb_s_me2_t",
+            "f_me",
+            "t_me2"
+          ]
+        },
+        {
+          "id": "sb_s_re1",
+          "label": "#6 ④図＋説明 ・ 1 分",
+          "kind": "container",
+          "x": 300,
+          "y": 1680,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s_re1_bg",
+            "sb_s_re1_t",
+            "f_re",
+            "t_re1",
+            "t_re2"
+          ]
+        },
+        {
+          "id": "sb_s_di1",
+          "label": "#7 ⑦まとめ・行動喚起 ・ 1 分",
+          "kind": "container",
+          "x": 300,
+          "y": 2100,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s_di1_bg",
+            "sb_s_di1_t",
+            "t_di1",
+            "t_di2"
+          ]
+        },
+        {
+          "id": "sb_s_ap1",
+          "label": "#8 ⑦まとめ・行動喚起 ・ 1 分",
+          "kind": "container",
+          "x": 300,
+          "y": 2520,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s_ap1_bg",
+            "sb_s_ap1_t",
+            "t_ap1"
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "id": "ch_cover",
+          "entityId": "ch_cover",
+          "type": "text",
+          "x": 0,
+          "y": 0,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "表紙 ・ 0.5 分"
+        },
+        {
+          "id": "sb_s_cover_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 1,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s_cover_t",
+          "type": "text",
+          "x": 316,
+          "y": 110,
+          "w": 608,
+          "h": 72,
+          "layer": "main",
+          "style": {
+            "fontSize": 30,
+            "bold": true
+          },
+          "entityId": "s_cover"
+        },
+        {
+          "id": "t_cover",
+          "type": "text",
+          "x": 316,
+          "y": 200,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t_cover"
+        },
+        {
+          "id": "ch_abs",
+          "entityId": "ch_abs",
+          "type": "text",
+          "x": 0,
+          "y": 420,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "要旨 ・ 1 分"
+        },
+        {
+          "id": "sb_s_abs_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 421,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s_abs_t",
+          "type": "text",
+          "x": 316,
+          "y": 444,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s_abs"
+        },
+        {
+          "id": "t_abs",
+          "type": "text",
+          "x": 336,
+          "y": 530,
+          "w": 568,
+          "h": 214,
+          "layer": "main",
+          "style": {
+            "fontSize": 30
+          },
+          "entityId": "t_abs"
+        },
+        {
+          "id": "ch_bg",
+          "entityId": "ch_bg",
+          "type": "text",
+          "x": 0,
+          "y": 840,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "背景 ・ 1 分"
+        },
+        {
+          "id": "sb_s_bg1_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 841,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s_bg1_t",
+          "type": "text",
+          "x": 316,
+          "y": 864,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s_bg1"
+        },
+        {
+          "id": "f_bg",
+          "type": "rect",
+          "x": 316,
+          "y": 930,
+          "w": 413,
+          "h": 254,
+          "layer": "main",
+          "style": {
+            "fontSize": 16,
+            "dash": "6 4",
+            "fill": "#eef1f5"
+          },
+          "entityId": "f_bg",
+          "sublabel": "［グラフ］"
+        },
+        {
+          "id": "t_bg1",
+          "type": "text",
+          "x": 745,
+          "y": 930,
+          "w": 178,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t_bg1"
+        },
+        {
+          "id": "t_bg2",
+          "type": "text",
+          "x": 745,
+          "y": 1002,
+          "w": 178,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t_bg2"
+        },
+        {
+          "id": "ch_me",
+          "entityId": "ch_me",
+          "type": "text",
+          "x": 0,
+          "y": 1260,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "方法 ・ 2 分"
+        },
+        {
+          "id": "sb_s_me1_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 1261,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s_me1_t",
+          "type": "text",
+          "x": 316,
+          "y": 1284,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s_me1"
+        },
+        {
+          "id": "t_me1",
+          "type": "text",
+          "x": 336,
+          "y": 1370,
+          "w": 568,
+          "h": 214,
+          "layer": "main",
+          "style": {
+            "fontSize": 30
+          },
+          "entityId": "t_me1"
+        },
+        {
+          "id": "sb_s_me2_bg",
+          "type": "rect",
+          "x": 981,
+          "y": 1261,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s_me2_t",
+          "type": "text",
+          "x": 996,
+          "y": 1284,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s_me2"
+        },
+        {
+          "id": "f_me",
+          "type": "rect",
+          "x": 996,
+          "y": 1350,
+          "w": 413,
+          "h": 254,
+          "layer": "main",
+          "style": {
+            "fontSize": 16,
+            "dash": "6 4",
+            "fill": "#eef1f5"
+          },
+          "entityId": "f_me",
+          "sublabel": "［表］"
+        },
+        {
+          "id": "t_me2",
+          "type": "text",
+          "x": 1425,
+          "y": 1350,
+          "w": 178,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t_me2"
+        },
+        {
+          "id": "ch_re",
+          "entityId": "ch_re",
+          "type": "text",
+          "x": 0,
+          "y": 1680,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "結果 ・ 1 分"
+        },
+        {
+          "id": "sb_s_re1_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 1681,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s_re1_t",
+          "type": "text",
+          "x": 316,
+          "y": 1704,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s_re1"
+        },
+        {
+          "id": "f_re",
+          "type": "rect",
+          "x": 316,
+          "y": 1770,
+          "w": 413,
+          "h": 254,
+          "layer": "main",
+          "style": {
+            "fontSize": 16,
+            "dash": "6 4",
+            "fill": "#eef1f5"
+          },
+          "entityId": "f_re",
+          "sublabel": "［グラフ］"
+        },
+        {
+          "id": "t_re1",
+          "type": "text",
+          "x": 745,
+          "y": 1770,
+          "w": 178,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t_re1"
+        },
+        {
+          "id": "t_re2",
+          "type": "text",
+          "x": 745,
+          "y": 1842,
+          "w": 178,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t_re2"
+        },
+        {
+          "id": "ch_di",
+          "entityId": "ch_di",
+          "type": "text",
+          "x": 0,
+          "y": 2100,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "考察 ・ 1 分"
+        },
+        {
+          "id": "sb_s_di1_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 2101,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s_di1_t",
+          "type": "text",
+          "x": 316,
+          "y": 2124,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s_di1"
+        },
+        {
+          "id": "t_di1",
+          "type": "text",
+          "x": 316,
+          "y": 2190,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t_di1"
+        },
+        {
+          "id": "t_di2",
+          "type": "text",
+          "x": 316,
+          "y": 2262,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t_di2"
+        },
+        {
+          "id": "ch_ap",
+          "entityId": "ch_ap",
+          "type": "text",
+          "x": 0,
+          "y": 2520,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "付録 ・ 1 分"
+        },
+        {
+          "id": "sb_s_ap1_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 2521,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s_ap1_t",
+          "type": "text",
+          "x": 316,
+          "y": 2544,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s_ap1"
+        },
+        {
+          "id": "t_ap1",
+          "type": "text",
+          "x": 316,
+          "y": 2610,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t_ap1"
+        }
+      ],
+      "edges": []
+    }
+  ]
+}

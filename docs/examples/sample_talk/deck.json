@@ -1,0 +1,2658 @@
+{
+  "project": {
+    "id": "DECK-sample-talk",
+    "title": "定型レポート作成を半自動化する提案",
+    "entry": "logic_tree",
+    "description": "tazuna docs の見本（架空の講演）。正本 deck.json。図ツールで開くと構成ツリーとストーリーボードが見える",
+    "tazuna": {
+      "format": "deck",
+      "version": 1,
+      "doc_type": "tech_talk",
+      "chapter_type": "proposal",
+      "stage": 5
+    }
+  },
+  "graph": {
+    "nodes": [
+      {
+        "id": "deck",
+        "name": "定型レポート作成を半自動化する提案",
+        "props": {
+          "kind": "deck",
+          "audience": "同じ部門のメンバーと課長（10 名ほど）",
+          "minutes": 15,
+          "change": "来月から 2 本のレポートで半自動化を試すことに賛成してもらう",
+          "presenter": "業務企画グループ",
+          "date": "2026-11-20"
+        }
+      },
+      {
+        "id": "claim",
+        "name": "月次の定型レポートは、半自動化で作成時間を 4 分の 1 にできる",
+        "props": {
+          "kind": "claim"
+        }
+      },
+      {
+        "id": "p1",
+        "name": "いまの作成は、転記と体裁調整に時間を取られている",
+        "props": {
+          "kind": "pillar"
+        }
+      },
+      {
+        "id": "e1",
+        "name": "月 20 時間のうち 14 時間が転記と体裁調整（作業記録 3 か月分）",
+        "props": {
+          "kind": "evidence"
+        }
+      },
+      {
+        "id": "e2",
+        "name": "転記ミスによる手戻りが毎月 2〜3 件ある",
+        "props": {
+          "kind": "evidence"
+        }
+      },
+      {
+        "id": "p2",
+        "name": "集計と定型文はスクリプトで作れる",
+        "props": {
+          "kind": "pillar"
+        }
+      },
+      {
+        "id": "e3",
+        "name": "入力は 3 つの表計算ファイルに、決まった形で揃っている",
+        "props": {
+          "kind": "evidence"
+        }
+      },
+      {
+        "id": "e4",
+        "name": "定型文の 8 割は、前月の文の数字を差し替えたもの",
+        "props": {
+          "kind": "evidence"
+        }
+      },
+      {
+        "id": "p3",
+        "name": "試行で効果と限界を確かめた",
+        "props": {
+          "kind": "pillar"
+        }
+      },
+      {
+        "id": "e5",
+        "name": "2 か月の試行で、作成時間は 20 時間から 5 時間に減った",
+        "props": {
+          "kind": "evidence"
+        }
+      },
+      {
+        "id": "e6",
+        "name": "判断を含む所見の欄は、人が書く必要が残った",
+        "props": {
+          "kind": "evidence"
+        }
+      },
+      {
+        "id": "e7",
+        "name": "他の部署の週次レポートにも同じ形が使えるかを調べる",
+        "props": {
+          "kind": "evidence",
+          "proposal": true,
+          "proposal_note": "根拠が 1 部署分だけなので、横展開の見込みを足す案（AI の提案）"
+        }
+      },
+      {
+        "id": "ch_cover",
+        "name": "表紙",
+        "props": {
+          "kind": "chapter",
+          "section": "表紙"
+        }
+      },
+      {
+        "id": "ch_overview",
+        "name": "概要",
+        "props": {
+          "kind": "chapter",
+          "section": "概要"
+        }
+      },
+      {
+        "id": "ch_background",
+        "name": "背景：いまの作り方の課題",
+        "props": {
+          "kind": "chapter",
+          "section": "背景（課題）"
+        }
+      },
+      {
+        "id": "ch_purpose",
+        "name": "目的",
+        "props": {
+          "kind": "chapter",
+          "section": "目的"
+        }
+      },
+      {
+        "id": "ch_method",
+        "name": "方法：半自動化の仕組み",
+        "props": {
+          "kind": "chapter",
+          "section": "方法"
+        }
+      },
+      {
+        "id": "ch_result",
+        "name": "結果：2 か月の試行",
+        "props": {
+          "kind": "chapter",
+          "section": "結果"
+        }
+      },
+      {
+        "id": "ch_discussion",
+        "name": "考察",
+        "props": {
+          "kind": "chapter",
+          "section": "考察"
+        }
+      },
+      {
+        "id": "ch_next",
+        "name": "結論と次の一手",
+        "props": {
+          "kind": "chapter",
+          "section": "結論・次の一手"
+        }
+      },
+      {
+        "id": "s01",
+        "name": "定型レポート作成を半自動化する提案",
+        "props": {
+          "kind": "slide",
+          "layout": "cover",
+          "minutes": 0.5,
+          "notes": "業務企画グループから、月次レポートの作り方を変える提案をします。"
+        }
+      },
+      {
+        "id": "t01",
+        "name": "月次レポートの作成時間を 4 分の 1 に",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "s02",
+        "name": "今日の話の流れ",
+        "props": {
+          "kind": "slide",
+          "layout": "section",
+          "minutes": 0.5,
+          "notes": "課題、仕組み、試行の結果、次の一手の順に話します。"
+        }
+      },
+      {
+        "id": "s03",
+        "name": "月 20 時間の作成作業を 5 時間に減らせる",
+        "props": {
+          "kind": "slide",
+          "layout": "message",
+          "minutes": 1,
+          "notes": "結論から言います。2 か月試した結果、作成時間は 4 分の 1 になりました。"
+        }
+      },
+      {
+        "id": "t03",
+        "name": "2 か月の試行で実際に測った値です",
+        "props": {
+          "kind": "text",
+          "role": "結論"
+        }
+      },
+      {
+        "id": "s04",
+        "name": "作成時間の 7 割は転記と体裁調整に消えている",
+        "props": {
+          "kind": "slide",
+          "layout": "figure_text",
+          "minutes": 1.5,
+          "notes": "いまの作り方を 3 つの工程に分けて、それぞれにかかった時間を測りました。"
+        }
+      },
+      {
+        "id": "f_flow",
+        "name": "いまの作成手順（3 工程）",
+        "props": {
+          "kind": "figure",
+          "figure_type": "ダイアグラム",
+          "diagram": "figures/flow.json",
+          "source": "drawn"
+        }
+      },
+      {
+        "id": "t04a",
+        "name": "3 つの表から数字を手で写す",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "mark": 1
+        }
+      },
+      {
+        "id": "t04b",
+        "name": "グラフと表の体裁を毎月整える",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "mark": 2
+        }
+      },
+      {
+        "id": "t04c",
+        "name": "頭を使うのは最後の所見だけ",
+        "props": {
+          "kind": "text",
+          "role": "考察",
+          "mark": 3
+        }
+      },
+      {
+        "id": "t04d",
+        "name": "作業記録 3 か月分を工程ごとに集計した結果による。",
+        "props": {
+          "kind": "text",
+          "role": "理由"
+        }
+      },
+      {
+        "id": "s05",
+        "name": "転記ミスの手戻りが毎月続いている",
+        "props": {
+          "kind": "slide",
+          "layout": "figure_only",
+          "minutes": 1.5,
+          "notes": "手戻りは毎月 2〜3 件。1 件あたり半日ほどかかっています。"
+        }
+      },
+      {
+        "id": "f_hours",
+        "name": "月別の作業時間と手戻り件数（直近 6 か月）",
+        "props": {
+          "kind": "figure",
+          "figure_type": "グラフ",
+          "source": "screenshot",
+          "request": "集計表から月別の作業時間と手戻り件数のグラフを書き出して貼る"
+        }
+      },
+      {
+        "id": "t05",
+        "name": "手戻りは提出した後に見つかったものだけを数えている。",
+        "props": {
+          "kind": "text",
+          "role": "注釈"
+        }
+      },
+      {
+        "id": "s06",
+        "name": "人は所見を書くことだけに時間を使う",
+        "props": {
+          "kind": "slide",
+          "layout": "message",
+          "minutes": 1,
+          "notes": "目的は時間を減らすことそのものではなく、考える仕事に時間を回すことです。"
+        }
+      },
+      {
+        "id": "t06",
+        "name": "転記と体裁はスクリプトに任せる",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "s07",
+        "name": "集計から下書きまでをスクリプトで作る",
+        "props": {
+          "kind": "slide",
+          "layout": "figure_text",
+          "minutes": 2,
+          "notes": "仕組みは 3 段です。読み込み、下書き、人の仕上げ。"
+        }
+      },
+      {
+        "id": "f_arch",
+        "name": "半自動化の流れ（読み込み → 下書き → 人の仕上げ）",
+        "props": {
+          "kind": "figure",
+          "figure_type": "ダイアグラム",
+          "diagram": "figures/arch.json",
+          "source": "drawn"
+        }
+      },
+      {
+        "id": "t07a",
+        "name": "3 つの表を読み込んで集計する",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "mark": 1
+        }
+      },
+      {
+        "id": "t07b",
+        "name": "前月の文の数字を差し替えて下書きにする",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "mark": 2
+        }
+      },
+      {
+        "id": "t07c",
+        "name": "人は下書きを読み、所見を書き足す",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "mark": 3
+        }
+      },
+      {
+        "id": "t07d",
+        "name": "表計算のマクロだけで作る案も比べた。直せる人が限られるので見送った",
+        "props": {
+          "kind": "text",
+          "role": "別案"
+        }
+      },
+      {
+        "id": "s08",
+        "name": "手作業の工程は 4 つから 2 つに減る",
+        "props": {
+          "kind": "slide",
+          "layout": "compare",
+          "minutes": 1.5,
+          "notes": "左がいま、右が半自動化の後です。人に残るのは確認と所見だけです。",
+          "columns": [
+            "いま",
+            "半自動化の後"
+          ]
+        }
+      },
+      {
+        "id": "t08a",
+        "name": "転記と集計",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "column": 0
+        }
+      },
+      {
+        "id": "t08b",
+        "name": "グラフと表の体裁調整",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "column": 0
+        }
+      },
+      {
+        "id": "t08c",
+        "name": "所見の執筆と見直し",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "column": 0
+        }
+      },
+      {
+        "id": "t08d",
+        "name": "下書きの確認",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "column": 1
+        }
+      },
+      {
+        "id": "t08e",
+        "name": "所見の執筆",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "column": 1
+        }
+      },
+      {
+        "id": "s09",
+        "name": "試行 2 か月で作成時間は 4 分の 1 になった",
+        "props": {
+          "kind": "slide",
+          "layout": "figure_text",
+          "minutes": 1.5,
+          "notes": "試行は 9 月と 10 月の 2 回。どちらも 5 時間前後で収まりました。"
+        }
+      },
+      {
+        "id": "f_trial",
+        "name": "試行前後の作成時間（時間 / 月）",
+        "props": {
+          "kind": "figure",
+          "figure_type": "表",
+          "source": "screenshot",
+          "request": "試行前後の作成時間の表（集計表から）"
+        }
+      },
+      {
+        "id": "t09a",
+        "name": "20 時間から 5 時間に減った",
+        "props": {
+          "kind": "text",
+          "role": "結論",
+          "mark": 1
+        }
+      },
+      {
+        "id": "t09b",
+        "name": "転記ミスによる手戻りは 0 件",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "mark": 2
+        }
+      },
+      {
+        "id": "t09c",
+        "name": "数字を写す工程がなくなったので、写し間違いが起きようがない。",
+        "props": {
+          "kind": "text",
+          "role": "理由"
+        }
+      },
+      {
+        "id": "f_screen",
+        "name": "下書き画面の例",
+        "props": {
+          "kind": "figure",
+          "figure_type": "写真",
+          "role": "補足"
+        }
+      },
+      {
+        "id": "t09d",
+        "name": "試行の対象は月次レポート 2 本だけ",
+        "props": {
+          "kind": "text",
+          "role": "補足"
+        }
+      },
+      {
+        "id": "s10",
+        "name": "判断を含む所見の欄は自動化せず、人が書く部分としてはっきり残すべきだ",
+        "props": {
+          "kind": "slide",
+          "layout": "message",
+          "minutes": 1,
+          "notes": "所見まで自動で書くと、読む人が中身を信用しなくなります。"
+        }
+      },
+      {
+        "id": "t10",
+        "name": "自動で書いた所見は、読み手の信頼を下げる",
+        "props": {
+          "kind": "text",
+          "role": "考察"
+        }
+      },
+      {
+        "id": "s12",
+        "name": "本運用では対象・分担・確認の 3 点を先に決める",
+        "props": {
+          "kind": "slide",
+          "layout": "columns3",
+          "minutes": 1,
+          "columns": [
+            "対象を絞る",
+            "分担を決める",
+            "確認を残す"
+          ],
+          "notes": "本運用に入る前に、決めておくことが 3 つあります。どれも試行の 2 か月で、決めておかないと迷った所です。"
+        }
+      },
+      {
+        "id": "t12a",
+        "name": "入力の形が決まった 2 本だけ",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "column": 0
+        }
+      },
+      {
+        "id": "t12b",
+        "name": "形が変わる表は対象にしない",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "column": 0
+        }
+      },
+      {
+        "id": "t12c",
+        "name": "数字と体裁はスクリプトが作る",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "column": 1
+        }
+      },
+      {
+        "id": "t12d",
+        "name": "所見は担当者が書く",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "column": 1
+        }
+      },
+      {
+        "id": "t12e",
+        "name": "提出前に下書きを読み合わせる",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "column": 2
+        }
+      },
+      {
+        "id": "t12f",
+        "name": "差し替えた数字を元の表と照合",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "column": 2
+        }
+      },
+      {
+        "id": "t12g",
+        "name": "決めた範囲の外は、これまでどおり手で作る",
+        "props": {
+          "kind": "text",
+          "role": "結論"
+        }
+      },
+      {
+        "id": "t12h",
+        "name": "読み合わせは試行中に 2 回、数字の取り違えを見つけている。",
+        "props": {
+          "kind": "text",
+          "role": "注釈"
+        }
+      },
+      {
+        "id": "s13",
+        "name": "本運用は 3 か月で、始める・測る・決めるの順に進める",
+        "props": {
+          "kind": "slide",
+          "layout": "columns3",
+          "minutes": 1,
+          "column_style": "steps",
+          "columns": [
+            "2 本で始める",
+            "毎月測る",
+            "報告して決める"
+          ],
+          "notes": "本運用は 3 段階で進めます。順番に意味があるので、前の段が終わってから次へ進みます。"
+        }
+      },
+      {
+        "id": "t13a",
+        "name": "来月から月次レポート 2 本で使う",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "column": 0
+        }
+      },
+      {
+        "id": "t13b",
+        "name": "作成時間と手戻りを毎月記録する",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "column": 1
+        }
+      },
+      {
+        "id": "t13c",
+        "name": "3 か月後に結果を部内で報告する",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "column": 2
+        }
+      },
+      {
+        "id": "t13d",
+        "name": "対象を広げるかはそこで決める",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "column": 2
+        }
+      },
+      {
+        "id": "t13e",
+        "name": "うまくいかなければ、手作業にいつでも戻せる",
+        "props": {
+          "kind": "text",
+          "role": "結論"
+        }
+      },
+      {
+        "id": "s11",
+        "name": "来月から 2 本で本運用を始めたい",
+        "props": {
+          "kind": "slide",
+          "layout": "summary",
+          "minutes": 1,
+          "notes": "お願いは 1 つです。来月から 2 本で本運用を始めさせてください。"
+        }
+      },
+      {
+        "id": "t11a",
+        "name": "作成時間は 4 分の 1 にできる",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "t11b",
+        "name": "所見は人が書く形を残す",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "t11c",
+        "name": "来月から 2 本で本運用し、3 か月後に報告する",
+        "props": {
+          "kind": "text",
+          "role": "結論"
+        }
+      },
+      {
+        "id": "t11p",
+        "name": "他の部署向けの説明会を開く",
+        "props": {
+          "kind": "text",
+          "role": "内容",
+          "proposal": true,
+          "proposal_note": "横展開まで一言入れると、次の一手がはっきりする（AI の提案）"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "c_p1",
+        "rel": "contains",
+        "from": "claim",
+        "to": "p1"
+      },
+      {
+        "id": "c_e1",
+        "rel": "contains",
+        "from": "p1",
+        "to": "e1"
+      },
+      {
+        "id": "c_e2",
+        "rel": "contains",
+        "from": "p1",
+        "to": "e2"
+      },
+      {
+        "id": "c_p2",
+        "rel": "contains",
+        "from": "claim",
+        "to": "p2"
+      },
+      {
+        "id": "c_e3",
+        "rel": "contains",
+        "from": "p2",
+        "to": "e3"
+      },
+      {
+        "id": "c_e4",
+        "rel": "contains",
+        "from": "p2",
+        "to": "e4"
+      },
+      {
+        "id": "c_p3",
+        "rel": "contains",
+        "from": "claim",
+        "to": "p3"
+      },
+      {
+        "id": "c_e5",
+        "rel": "contains",
+        "from": "p3",
+        "to": "e5"
+      },
+      {
+        "id": "c_e6",
+        "rel": "contains",
+        "from": "p3",
+        "to": "e6"
+      },
+      {
+        "id": "c_e7",
+        "rel": "contains",
+        "from": "p3",
+        "to": "e7"
+      },
+      {
+        "id": "c_ch_cover",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch_cover"
+      },
+      {
+        "id": "c_ch_overview",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch_overview"
+      },
+      {
+        "id": "c_ch_background",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch_background"
+      },
+      {
+        "id": "c_ch_purpose",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch_purpose"
+      },
+      {
+        "id": "c_ch_method",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch_method"
+      },
+      {
+        "id": "c_ch_result",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch_result"
+      },
+      {
+        "id": "c_ch_discussion",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch_discussion"
+      },
+      {
+        "id": "c_ch_next",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch_next"
+      },
+      {
+        "id": "c_s01",
+        "rel": "contains",
+        "from": "ch_cover",
+        "to": "s01"
+      },
+      {
+        "id": "c_t01",
+        "rel": "contains",
+        "from": "s01",
+        "to": "t01"
+      },
+      {
+        "id": "c_s02",
+        "rel": "contains",
+        "from": "ch_overview",
+        "to": "s02"
+      },
+      {
+        "id": "c_s03",
+        "rel": "contains",
+        "from": "ch_overview",
+        "to": "s03"
+      },
+      {
+        "id": "f_e5_s03",
+        "rel": "traces",
+        "from": "e5",
+        "to": "s03"
+      },
+      {
+        "id": "c_t03",
+        "rel": "contains",
+        "from": "s03",
+        "to": "t03"
+      },
+      {
+        "id": "c_s04",
+        "rel": "contains",
+        "from": "ch_background",
+        "to": "s04"
+      },
+      {
+        "id": "f_e1_s04",
+        "rel": "traces",
+        "from": "e1",
+        "to": "s04"
+      },
+      {
+        "id": "c_f_flow",
+        "rel": "contains",
+        "from": "s04",
+        "to": "f_flow"
+      },
+      {
+        "id": "c_t04a",
+        "rel": "contains",
+        "from": "s04",
+        "to": "t04a"
+      },
+      {
+        "id": "c_t04b",
+        "rel": "contains",
+        "from": "s04",
+        "to": "t04b"
+      },
+      {
+        "id": "c_t04c",
+        "rel": "contains",
+        "from": "s04",
+        "to": "t04c"
+      },
+      {
+        "id": "c_t04d",
+        "rel": "contains",
+        "from": "s04",
+        "to": "t04d"
+      },
+      {
+        "id": "c_s05",
+        "rel": "contains",
+        "from": "ch_background",
+        "to": "s05"
+      },
+      {
+        "id": "f_e2_s05",
+        "rel": "traces",
+        "from": "e2",
+        "to": "s05"
+      },
+      {
+        "id": "c_f_hours",
+        "rel": "contains",
+        "from": "s05",
+        "to": "f_hours"
+      },
+      {
+        "id": "c_t05",
+        "rel": "contains",
+        "from": "s05",
+        "to": "t05"
+      },
+      {
+        "id": "c_s06",
+        "rel": "contains",
+        "from": "ch_purpose",
+        "to": "s06"
+      },
+      {
+        "id": "c_t06",
+        "rel": "contains",
+        "from": "s06",
+        "to": "t06"
+      },
+      {
+        "id": "c_s07",
+        "rel": "contains",
+        "from": "ch_method",
+        "to": "s07"
+      },
+      {
+        "id": "f_e3_s07",
+        "rel": "traces",
+        "from": "e3",
+        "to": "s07"
+      },
+      {
+        "id": "f_e4_s07",
+        "rel": "traces",
+        "from": "e4",
+        "to": "s07"
+      },
+      {
+        "id": "c_f_arch",
+        "rel": "contains",
+        "from": "s07",
+        "to": "f_arch"
+      },
+      {
+        "id": "c_t07a",
+        "rel": "contains",
+        "from": "s07",
+        "to": "t07a"
+      },
+      {
+        "id": "c_t07b",
+        "rel": "contains",
+        "from": "s07",
+        "to": "t07b"
+      },
+      {
+        "id": "c_t07c",
+        "rel": "contains",
+        "from": "s07",
+        "to": "t07c"
+      },
+      {
+        "id": "c_t07d",
+        "rel": "contains",
+        "from": "s07",
+        "to": "t07d"
+      },
+      {
+        "id": "c_s08",
+        "rel": "contains",
+        "from": "ch_method",
+        "to": "s08"
+      },
+      {
+        "id": "f_e3_s08",
+        "rel": "traces",
+        "from": "e3",
+        "to": "s08"
+      },
+      {
+        "id": "c_t08a",
+        "rel": "contains",
+        "from": "s08",
+        "to": "t08a"
+      },
+      {
+        "id": "c_t08b",
+        "rel": "contains",
+        "from": "s08",
+        "to": "t08b"
+      },
+      {
+        "id": "c_t08c",
+        "rel": "contains",
+        "from": "s08",
+        "to": "t08c"
+      },
+      {
+        "id": "c_t08d",
+        "rel": "contains",
+        "from": "s08",
+        "to": "t08d"
+      },
+      {
+        "id": "c_t08e",
+        "rel": "contains",
+        "from": "s08",
+        "to": "t08e"
+      },
+      {
+        "id": "c_s09",
+        "rel": "contains",
+        "from": "ch_result",
+        "to": "s09"
+      },
+      {
+        "id": "f_e5_s09",
+        "rel": "traces",
+        "from": "e5",
+        "to": "s09"
+      },
+      {
+        "id": "c_f_trial",
+        "rel": "contains",
+        "from": "s09",
+        "to": "f_trial"
+      },
+      {
+        "id": "c_t09a",
+        "rel": "contains",
+        "from": "s09",
+        "to": "t09a"
+      },
+      {
+        "id": "c_t09b",
+        "rel": "contains",
+        "from": "s09",
+        "to": "t09b"
+      },
+      {
+        "id": "c_t09c",
+        "rel": "contains",
+        "from": "s09",
+        "to": "t09c"
+      },
+      {
+        "id": "c_f_screen",
+        "rel": "contains",
+        "from": "s09",
+        "to": "f_screen"
+      },
+      {
+        "id": "c_t09d",
+        "rel": "contains",
+        "from": "s09",
+        "to": "t09d"
+      },
+      {
+        "id": "c_s10",
+        "rel": "contains",
+        "from": "ch_discussion",
+        "to": "s10"
+      },
+      {
+        "id": "f_e6_s10",
+        "rel": "traces",
+        "from": "e6",
+        "to": "s10"
+      },
+      {
+        "id": "c_t10",
+        "rel": "contains",
+        "from": "s10",
+        "to": "t10"
+      },
+      {
+        "id": "c_s12",
+        "rel": "contains",
+        "from": "ch_discussion",
+        "to": "s12"
+      },
+      {
+        "id": "f_e6_s12",
+        "rel": "traces",
+        "from": "e6",
+        "to": "s12"
+      },
+      {
+        "id": "f_e3_s12",
+        "rel": "traces",
+        "from": "e3",
+        "to": "s12"
+      },
+      {
+        "id": "c_t12a",
+        "rel": "contains",
+        "from": "s12",
+        "to": "t12a"
+      },
+      {
+        "id": "c_t12b",
+        "rel": "contains",
+        "from": "s12",
+        "to": "t12b"
+      },
+      {
+        "id": "c_t12c",
+        "rel": "contains",
+        "from": "s12",
+        "to": "t12c"
+      },
+      {
+        "id": "c_t12d",
+        "rel": "contains",
+        "from": "s12",
+        "to": "t12d"
+      },
+      {
+        "id": "c_t12e",
+        "rel": "contains",
+        "from": "s12",
+        "to": "t12e"
+      },
+      {
+        "id": "c_t12f",
+        "rel": "contains",
+        "from": "s12",
+        "to": "t12f"
+      },
+      {
+        "id": "c_t12g",
+        "rel": "contains",
+        "from": "s12",
+        "to": "t12g"
+      },
+      {
+        "id": "c_t12h",
+        "rel": "contains",
+        "from": "s12",
+        "to": "t12h"
+      },
+      {
+        "id": "c_s13",
+        "rel": "contains",
+        "from": "ch_next",
+        "to": "s13"
+      },
+      {
+        "id": "f_e5_s13",
+        "rel": "traces",
+        "from": "e5",
+        "to": "s13"
+      },
+      {
+        "id": "c_t13a",
+        "rel": "contains",
+        "from": "s13",
+        "to": "t13a"
+      },
+      {
+        "id": "c_t13b",
+        "rel": "contains",
+        "from": "s13",
+        "to": "t13b"
+      },
+      {
+        "id": "c_t13c",
+        "rel": "contains",
+        "from": "s13",
+        "to": "t13c"
+      },
+      {
+        "id": "c_t13d",
+        "rel": "contains",
+        "from": "s13",
+        "to": "t13d"
+      },
+      {
+        "id": "c_t13e",
+        "rel": "contains",
+        "from": "s13",
+        "to": "t13e"
+      },
+      {
+        "id": "c_s11",
+        "rel": "contains",
+        "from": "ch_next",
+        "to": "s11"
+      },
+      {
+        "id": "c_t11a",
+        "rel": "contains",
+        "from": "s11",
+        "to": "t11a"
+      },
+      {
+        "id": "c_t11b",
+        "rel": "contains",
+        "from": "s11",
+        "to": "t11b"
+      },
+      {
+        "id": "c_t11c",
+        "rel": "contains",
+        "from": "s11",
+        "to": "t11c"
+      },
+      {
+        "id": "c_t11p",
+        "rel": "contains",
+        "from": "s11",
+        "to": "t11p"
+      }
+    ]
+  },
+  "diagrams": [
+    {
+      "meta": {
+        "id": "logic_tree",
+        "title": "構成ツリー",
+        "caption": "主張 → 柱 → 根拠 → 要素（段1）。要素は ▸ で開く。破線の箱は AI の提案（残せば採用・消せば却下）。副ラベルは使っているスライドの番号",
+        "projection": "flat",
+        "theme": "mono-light",
+        "grid": 20
+      },
+      "layers": [
+        {
+          "id": "main",
+          "label": "Main",
+          "z": 0,
+          "elevation": 0
+        }
+      ],
+      "groups": [],
+      "nodes": [
+        {
+          "id": "claim",
+          "entityId": "claim",
+          "style": {
+            "bold": true
+          }
+        },
+        {
+          "id": "p1",
+          "entityId": "p1",
+          "style": {
+            "bold": true
+          }
+        },
+        {
+          "id": "e1",
+          "entityId": "e1",
+          "sublabel": "→ #4"
+        },
+        {
+          "id": "e2",
+          "entityId": "e2",
+          "sublabel": "→ #5"
+        },
+        {
+          "id": "p2",
+          "entityId": "p2",
+          "style": {
+            "bold": true
+          }
+        },
+        {
+          "id": "e3",
+          "entityId": "e3",
+          "sublabel": "→ #7 #8 #11"
+        },
+        {
+          "id": "e4",
+          "entityId": "e4",
+          "sublabel": "→ #7"
+        },
+        {
+          "id": "p3",
+          "entityId": "p3",
+          "style": {
+            "bold": true
+          }
+        },
+        {
+          "id": "e5",
+          "entityId": "e5",
+          "sublabel": "→ #3 #9 #12"
+        },
+        {
+          "id": "e6",
+          "entityId": "e6",
+          "sublabel": "→ #10 #11"
+        },
+        {
+          "id": "e7",
+          "entityId": "e7",
+          "style": {
+            "dash": "6 4"
+          },
+          "sublabel": "提案 ・ 未使用"
+        }
+      ],
+      "edges": [],
+      "select": {
+        "roots": [
+          "claim"
+        ],
+        "rels": [
+          "contains"
+        ],
+        "depth": 2,
+        "expanded": []
+      },
+      "layout": {
+        "algorithm": "tree",
+        "direction": "TB",
+        "hierarchyRel": "contains",
+        "node": {
+          "w": 300,
+          "h": 50,
+          "wrap": true
+        }
+      }
+    },
+    {
+      "meta": {
+        "id": "storyboard",
+        "title": "ストーリーボード",
+        "caption": "章を縦・スライドを横（段2）。1 枚 = 16:9 の縮小図（上の帯がアクションタイトル、中が言うこと・図）。枠の左上は番号・レイアウト・時間。［写真］［図］［グラフ］［表］は図の箱",
+        "projection": "flat",
+        "theme": "mono-light",
+        "grid": 20
+      },
+      "layers": [
+        {
+          "id": "main",
+          "label": "Main",
+          "z": 0,
+          "elevation": 0
+        }
+      ],
+      "groups": [
+        {
+          "id": "sb_s01",
+          "label": "#1 ①表紙 ・ 0.5 分",
+          "kind": "container",
+          "x": 300,
+          "y": 0,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s01_bg",
+            "sb_s01_t",
+            "t01"
+          ]
+        },
+        {
+          "id": "sb_s02",
+          "label": "#2 ②章扉・目次 ・ 0.5 分",
+          "kind": "container",
+          "x": 300,
+          "y": 420,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s02_bg",
+            "sb_s02_t"
+          ]
+        },
+        {
+          "id": "sb_s03",
+          "label": "#3 ③メッセージ ・ 1 分",
+          "kind": "container",
+          "x": 980,
+          "y": 420,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s03_bg",
+            "sb_s03_t",
+            "t03"
+          ]
+        },
+        {
+          "id": "sb_s04",
+          "label": "#4 ④図＋説明 ・ 1.5 分",
+          "kind": "container",
+          "x": 300,
+          "y": 840,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s04_bg",
+            "sb_s04_t",
+            "f_flow",
+            "t04a",
+            "t04b",
+            "t04c"
+          ]
+        },
+        {
+          "id": "sb_s05",
+          "label": "#5 ⑤図のみ ・ 1.5 分",
+          "kind": "container",
+          "x": 980,
+          "y": 840,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s05_bg",
+            "sb_s05_t",
+            "f_hours"
+          ]
+        },
+        {
+          "id": "sb_s06",
+          "label": "#6 ③メッセージ ・ 1 分",
+          "kind": "container",
+          "x": 300,
+          "y": 1260,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s06_bg",
+            "sb_s06_t",
+            "t06"
+          ]
+        },
+        {
+          "id": "sb_s07",
+          "label": "#7 ④図＋説明 ・ 2 分",
+          "kind": "container",
+          "x": 300,
+          "y": 1680,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s07_bg",
+            "sb_s07_t",
+            "f_arch",
+            "t07a",
+            "t07b",
+            "t07c"
+          ]
+        },
+        {
+          "id": "sb_s08",
+          "label": "#8 ⑥比較（2 列） ・ 1.5 分",
+          "kind": "container",
+          "x": 980,
+          "y": 1680,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s08_bg",
+            "sb_s08_t",
+            "sb_s08_h0",
+            "t08a",
+            "t08b",
+            "t08c",
+            "sb_s08_h1",
+            "t08d",
+            "t08e"
+          ]
+        },
+        {
+          "id": "sb_s09",
+          "label": "#9 ④図＋説明 ・ 1.5 分",
+          "kind": "container",
+          "x": 300,
+          "y": 2100,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s09_bg",
+            "sb_s09_t",
+            "f_trial",
+            "t09a",
+            "t09b"
+          ]
+        },
+        {
+          "id": "sb_s10",
+          "label": "#10 ③メッセージ ・ 1 分",
+          "kind": "container",
+          "x": 300,
+          "y": 2520,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s10_bg",
+            "sb_s10_t",
+            "t10"
+          ]
+        },
+        {
+          "id": "sb_s12",
+          "label": "#11 ⑧3 列 ・ 1 分",
+          "kind": "container",
+          "x": 980,
+          "y": 2520,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s12_bg",
+            "sb_s12_t",
+            "sb_s12_h0",
+            "t12a",
+            "t12b",
+            "sb_s12_h1",
+            "t12c",
+            "t12d",
+            "sb_s12_h2",
+            "t12e",
+            "t12f",
+            "t12g"
+          ]
+        },
+        {
+          "id": "sb_s13",
+          "label": "#12 ⑧3 列 ・ 1 分",
+          "kind": "container",
+          "x": 300,
+          "y": 2940,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s13_bg",
+            "sb_s13_t",
+            "sb_s13_h0",
+            "t13a",
+            "sb_s13_h1",
+            "t13b",
+            "sb_s13_h2",
+            "t13c",
+            "t13d",
+            "t13e"
+          ]
+        },
+        {
+          "id": "sb_s11",
+          "label": "#13 ⑦まとめ・行動喚起 ・ 1 分",
+          "kind": "container",
+          "x": 980,
+          "y": 2940,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s11_bg",
+            "sb_s11_t",
+            "t11a",
+            "t11b",
+            "t11c"
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "id": "ch_cover",
+          "entityId": "ch_cover",
+          "type": "text",
+          "x": 0,
+          "y": 0,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "表紙 ・ 0.5 分"
+        },
+        {
+          "id": "sb_s01_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 1,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s01_t",
+          "type": "text",
+          "x": 316,
+          "y": 110,
+          "w": 608,
+          "h": 72,
+          "layer": "main",
+          "style": {
+            "fontSize": 30,
+            "bold": true
+          },
+          "entityId": "s01"
+        },
+        {
+          "id": "t01",
+          "type": "text",
+          "x": 316,
+          "y": 200,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t01"
+        },
+        {
+          "id": "ch_overview",
+          "entityId": "ch_overview",
+          "type": "text",
+          "x": 0,
+          "y": 420,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "概要 ・ 1.5 分"
+        },
+        {
+          "id": "sb_s02_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 421,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s02_t",
+          "type": "text",
+          "x": 316,
+          "y": 444,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s02"
+        },
+        {
+          "id": "sb_s03_bg",
+          "type": "rect",
+          "x": 981,
+          "y": 421,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s03_t",
+          "type": "text",
+          "x": 996,
+          "y": 444,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s03"
+        },
+        {
+          "id": "t03",
+          "type": "text",
+          "x": 1016,
+          "y": 530,
+          "w": 568,
+          "h": 214,
+          "layer": "main",
+          "style": {
+            "fontSize": 30
+          },
+          "entityId": "t03"
+        },
+        {
+          "id": "ch_background",
+          "entityId": "ch_background",
+          "type": "text",
+          "x": 0,
+          "y": 840,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "背景（課題） ・ 3 分"
+        },
+        {
+          "id": "sb_s04_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 841,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s04_t",
+          "type": "text",
+          "x": 316,
+          "y": 864,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s04"
+        },
+        {
+          "id": "f_flow",
+          "type": "rect",
+          "x": 316,
+          "y": 930,
+          "w": 413,
+          "h": 254,
+          "layer": "main",
+          "style": {
+            "fontSize": 16,
+            "dash": "6 4",
+            "fill": "#eef1f5"
+          },
+          "entityId": "f_flow",
+          "sublabel": "［図］"
+        },
+        {
+          "id": "t04a",
+          "type": "text",
+          "x": 745,
+          "y": 930,
+          "w": 178,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t04a"
+        },
+        {
+          "id": "t04b",
+          "type": "text",
+          "x": 745,
+          "y": 1002,
+          "w": 178,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t04b"
+        },
+        {
+          "id": "t04c",
+          "type": "text",
+          "x": 745,
+          "y": 1074,
+          "w": 178,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t04c"
+        },
+        {
+          "id": "sb_s05_bg",
+          "type": "rect",
+          "x": 981,
+          "y": 841,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s05_t",
+          "type": "text",
+          "x": 996,
+          "y": 864,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s05"
+        },
+        {
+          "id": "f_hours",
+          "type": "rect",
+          "x": 996,
+          "y": 930,
+          "w": 608,
+          "h": 254,
+          "layer": "main",
+          "style": {
+            "fontSize": 16,
+            "dash": "6 4",
+            "fill": "#eef1f5"
+          },
+          "entityId": "f_hours",
+          "sublabel": "［グラフ］"
+        },
+        {
+          "id": "ch_purpose",
+          "entityId": "ch_purpose",
+          "type": "text",
+          "x": 0,
+          "y": 1260,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "目的 ・ 1 分"
+        },
+        {
+          "id": "sb_s06_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 1261,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s06_t",
+          "type": "text",
+          "x": 316,
+          "y": 1284,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s06"
+        },
+        {
+          "id": "t06",
+          "type": "text",
+          "x": 336,
+          "y": 1370,
+          "w": 568,
+          "h": 214,
+          "layer": "main",
+          "style": {
+            "fontSize": 30
+          },
+          "entityId": "t06"
+        },
+        {
+          "id": "ch_method",
+          "entityId": "ch_method",
+          "type": "text",
+          "x": 0,
+          "y": 1680,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "方法 ・ 3.5 分"
+        },
+        {
+          "id": "sb_s07_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 1681,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s07_t",
+          "type": "text",
+          "x": 316,
+          "y": 1704,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s07"
+        },
+        {
+          "id": "f_arch",
+          "type": "rect",
+          "x": 316,
+          "y": 1770,
+          "w": 413,
+          "h": 254,
+          "layer": "main",
+          "style": {
+            "fontSize": 16,
+            "dash": "6 4",
+            "fill": "#eef1f5"
+          },
+          "entityId": "f_arch",
+          "sublabel": "［図］"
+        },
+        {
+          "id": "t07a",
+          "type": "text",
+          "x": 745,
+          "y": 1770,
+          "w": 178,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t07a"
+        },
+        {
+          "id": "t07b",
+          "type": "text",
+          "x": 745,
+          "y": 1842,
+          "w": 178,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t07b"
+        },
+        {
+          "id": "t07c",
+          "type": "text",
+          "x": 745,
+          "y": 1914,
+          "w": 178,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t07c"
+        },
+        {
+          "id": "sb_s08_bg",
+          "type": "rect",
+          "x": 981,
+          "y": 1681,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s08_t",
+          "type": "text",
+          "x": 996,
+          "y": 1704,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s08"
+        },
+        {
+          "id": "sb_s08_h0",
+          "type": "text",
+          "x": 996,
+          "y": 1770,
+          "w": 294,
+          "h": 30,
+          "layer": "main",
+          "style": {
+            "fontSize": 18,
+            "bold": true
+          },
+          "label": "いま"
+        },
+        {
+          "id": "t08a",
+          "type": "text",
+          "x": 996,
+          "y": 1806,
+          "w": 294,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t08a"
+        },
+        {
+          "id": "t08b",
+          "type": "text",
+          "x": 996,
+          "y": 1878,
+          "w": 294,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t08b"
+        },
+        {
+          "id": "t08c",
+          "type": "text",
+          "x": 996,
+          "y": 1950,
+          "w": 294,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t08c"
+        },
+        {
+          "id": "sb_s08_h1",
+          "type": "text",
+          "x": 1310,
+          "y": 1770,
+          "w": 294,
+          "h": 30,
+          "layer": "main",
+          "style": {
+            "fontSize": 18,
+            "bold": true
+          },
+          "label": "半自動化の後"
+        },
+        {
+          "id": "t08d",
+          "type": "text",
+          "x": 1310,
+          "y": 1806,
+          "w": 294,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t08d"
+        },
+        {
+          "id": "t08e",
+          "type": "text",
+          "x": 1310,
+          "y": 1878,
+          "w": 294,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t08e"
+        },
+        {
+          "id": "ch_result",
+          "entityId": "ch_result",
+          "type": "text",
+          "x": 0,
+          "y": 2100,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "結果 ・ 1.5 分"
+        },
+        {
+          "id": "sb_s09_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 2101,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s09_t",
+          "type": "text",
+          "x": 316,
+          "y": 2124,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s09"
+        },
+        {
+          "id": "f_trial",
+          "type": "rect",
+          "x": 316,
+          "y": 2190,
+          "w": 413,
+          "h": 254,
+          "layer": "main",
+          "style": {
+            "fontSize": 16,
+            "dash": "6 4",
+            "fill": "#eef1f5"
+          },
+          "entityId": "f_trial",
+          "sublabel": "［表］"
+        },
+        {
+          "id": "t09a",
+          "type": "text",
+          "x": 745,
+          "y": 2190,
+          "w": 178,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t09a"
+        },
+        {
+          "id": "t09b",
+          "type": "text",
+          "x": 745,
+          "y": 2262,
+          "w": 178,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t09b"
+        },
+        {
+          "id": "ch_discussion",
+          "entityId": "ch_discussion",
+          "type": "text",
+          "x": 0,
+          "y": 2520,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "考察 ・ 2 分"
+        },
+        {
+          "id": "sb_s10_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 2521,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s10_t",
+          "type": "text",
+          "x": 316,
+          "y": 2544,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s10"
+        },
+        {
+          "id": "t10",
+          "type": "text",
+          "x": 336,
+          "y": 2630,
+          "w": 568,
+          "h": 214,
+          "layer": "main",
+          "style": {
+            "fontSize": 30
+          },
+          "entityId": "t10"
+        },
+        {
+          "id": "sb_s12_bg",
+          "type": "rect",
+          "x": 981,
+          "y": 2521,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s12_t",
+          "type": "text",
+          "x": 996,
+          "y": 2544,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s12"
+        },
+        {
+          "id": "sb_s12_h0",
+          "type": "text",
+          "x": 996,
+          "y": 2610,
+          "w": 189,
+          "h": 30,
+          "layer": "main",
+          "style": {
+            "fontSize": 18,
+            "bold": true
+          },
+          "label": "対象を絞る"
+        },
+        {
+          "id": "t12a",
+          "type": "text",
+          "x": 996,
+          "y": 2646,
+          "w": 189,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t12a"
+        },
+        {
+          "id": "t12b",
+          "type": "text",
+          "x": 996,
+          "y": 2718,
+          "w": 189,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t12b"
+        },
+        {
+          "id": "sb_s12_h1",
+          "type": "text",
+          "x": 1205,
+          "y": 2610,
+          "w": 189,
+          "h": 30,
+          "layer": "main",
+          "style": {
+            "fontSize": 18,
+            "bold": true
+          },
+          "label": "分担を決める"
+        },
+        {
+          "id": "t12c",
+          "type": "text",
+          "x": 1205,
+          "y": 2646,
+          "w": 189,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t12c"
+        },
+        {
+          "id": "t12d",
+          "type": "text",
+          "x": 1205,
+          "y": 2718,
+          "w": 189,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t12d"
+        },
+        {
+          "id": "sb_s12_h2",
+          "type": "text",
+          "x": 1414,
+          "y": 2610,
+          "w": 189,
+          "h": 30,
+          "layer": "main",
+          "style": {
+            "fontSize": 18,
+            "bold": true
+          },
+          "label": "確認を残す"
+        },
+        {
+          "id": "t12e",
+          "type": "text",
+          "x": 1414,
+          "y": 2646,
+          "w": 189,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t12e"
+        },
+        {
+          "id": "t12f",
+          "type": "text",
+          "x": 1414,
+          "y": 2718,
+          "w": 189,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t12f"
+        },
+        {
+          "id": "t12g",
+          "type": "text",
+          "x": 996,
+          "y": 2832,
+          "w": 608,
+          "h": 32,
+          "layer": "main",
+          "style": {
+            "fontSize": 18
+          },
+          "entityId": "t12g"
+        },
+        {
+          "id": "ch_next",
+          "entityId": "ch_next",
+          "type": "text",
+          "x": 0,
+          "y": 2940,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "結論・次の一手 ・ 2 分"
+        },
+        {
+          "id": "sb_s13_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 2941,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s13_t",
+          "type": "text",
+          "x": 316,
+          "y": 2964,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s13"
+        },
+        {
+          "id": "sb_s13_h0",
+          "type": "text",
+          "x": 316,
+          "y": 3030,
+          "w": 189,
+          "h": 30,
+          "layer": "main",
+          "style": {
+            "fontSize": 18,
+            "bold": true
+          },
+          "label": "2 本で始める"
+        },
+        {
+          "id": "t13a",
+          "type": "text",
+          "x": 316,
+          "y": 3066,
+          "w": 189,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t13a"
+        },
+        {
+          "id": "sb_s13_h1",
+          "type": "text",
+          "x": 525,
+          "y": 3030,
+          "w": 189,
+          "h": 30,
+          "layer": "main",
+          "style": {
+            "fontSize": 18,
+            "bold": true
+          },
+          "label": "毎月測る"
+        },
+        {
+          "id": "t13b",
+          "type": "text",
+          "x": 525,
+          "y": 3066,
+          "w": 189,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t13b"
+        },
+        {
+          "id": "sb_s13_h2",
+          "type": "text",
+          "x": 734,
+          "y": 3030,
+          "w": 189,
+          "h": 30,
+          "layer": "main",
+          "style": {
+            "fontSize": 18,
+            "bold": true
+          },
+          "label": "報告して決める"
+        },
+        {
+          "id": "t13c",
+          "type": "text",
+          "x": 734,
+          "y": 3066,
+          "w": 189,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t13c"
+        },
+        {
+          "id": "t13d",
+          "type": "text",
+          "x": 734,
+          "y": 3138,
+          "w": 189,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t13d"
+        },
+        {
+          "id": "t13e",
+          "type": "text",
+          "x": 316,
+          "y": 3252,
+          "w": 608,
+          "h": 32,
+          "layer": "main",
+          "style": {
+            "fontSize": 18
+          },
+          "entityId": "t13e"
+        },
+        {
+          "id": "sb_s11_bg",
+          "type": "rect",
+          "x": 981,
+          "y": 2941,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s11_t",
+          "type": "text",
+          "x": 996,
+          "y": 2964,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s11"
+        },
+        {
+          "id": "t11a",
+          "type": "text",
+          "x": 996,
+          "y": 3030,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t11a"
+        },
+        {
+          "id": "t11b",
+          "type": "text",
+          "x": 996,
+          "y": 3102,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t11b"
+        },
+        {
+          "id": "t11c",
+          "type": "text",
+          "x": 996,
+          "y": 3174,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t11c"
+        }
+      ],
+      "edges": []
+    }
+  ]
+}

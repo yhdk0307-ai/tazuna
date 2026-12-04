@@ -1,0 +1,936 @@
+{
+ "project": {
+  "id": "DGP-SAMPLE-STRUCTURE",
+  "title": "サンプル リポジトリ構造マップ",
+  "entry": "overview",
+  "description": "架空のリポジトリ（ノート・成果物・ツール・公開サイト）の構造を手で描いた MBSE 例。検査用の見本で、実在のリポジトリとは無関係。"
+ },
+ "diagrams": [
+  {
+   "meta": {
+    "id": "overview",
+    "title": "System Overview (3 layers)",
+    "caption": "GOVERNANCE が土台、DEVELOPMENT が本体、PUBLISH は成果スライスの公開先。クリック: artifacts → 詳細 / rules・skills → サブシステム / workflows → 公開パイプライン",
+    "projection": "iso",
+    "theme": "mono-light",
+    "grid": 20,
+    "render3d": "shape"
+   },
+   "layers": [
+    {
+     "id": "gov",
+     "label": "Governance",
+     "z": 0,
+     "elevation": 0
+    },
+    {
+     "id": "dev",
+     "label": "Development (home)",
+     "z": 1,
+     "elevation": 300
+    },
+    {
+     "id": "pub",
+     "label": "Publish",
+     "z": 2,
+     "elevation": 600
+    }
+   ],
+   "groups": [
+    {
+     "id": "plate_gov",
+     "label": "Governance",
+     "kind": "platform",
+     "layer": "gov",
+     "x": 20,
+     "y": 80,
+     "w": 960,
+     "h": 340
+    },
+    {
+     "id": "plate_dev",
+     "label": "Development",
+     "kind": "platform",
+     "layer": "dev",
+     "x": 20,
+     "y": 80,
+     "w": 960,
+     "h": 420
+    },
+    {
+     "id": "plate_pub",
+     "label": "Publish",
+     "kind": "platform",
+     "layer": "pub",
+     "x": 260,
+     "y": 160,
+     "w": 480,
+     "h": 240
+    }
+   ],
+   "nodes": [
+    {
+     "id": "claude_md",
+     "type": "block",
+     "label": "README.md",
+     "icon": "book",
+     "x": 120,
+     "y": 160,
+     "w": 160,
+     "h": 80,
+     "layer": "gov",
+     "style": {
+      "accent": true
+     }
+    },
+    {
+     "id": "claude_dir",
+     "entityId": "E-claude",
+     "type": "block",
+     "label": ".config/ rules+skills",
+     "icon": "shield-check",
+     "x": 420,
+     "y": 160,
+     "w": 180,
+     "h": 80,
+     "layer": "gov",
+     "link": "subsystems"
+    },
+    {
+     "id": "gh_workflows",
+     "entityId": "E-github",
+     "type": "block",
+     "label": ".ci/ workflows",
+     "icon": "gear",
+     "x": 720,
+     "y": 160,
+     "w": 180,
+     "h": 80,
+     "layer": "gov",
+     "link": "publish_flow"
+    },
+    {
+     "id": "knowledge",
+     "entityId": "E-knowledge",
+     "type": "block",
+     "label": "notes/",
+     "icon": "book",
+     "x": 80,
+     "y": 140,
+     "w": 150,
+     "h": 80,
+     "layer": "dev"
+    },
+    {
+     "id": "ideas",
+     "entityId": "E-ideas",
+     "type": "block",
+     "label": "ideas/",
+     "icon": "bulb",
+     "x": 80,
+     "y": 320,
+     "w": 150,
+     "h": 80,
+     "layer": "dev"
+    },
+    {
+     "id": "outputs",
+     "entityId": "E-outputs",
+     "type": "block",
+     "label": "artifacts/",
+     "icon": "folder",
+     "x": 330,
+     "y": 200,
+     "w": 170,
+     "h": 90,
+     "layer": "dev",
+     "link": "outputs_detail",
+     "style": {
+      "accent": true
+     }
+    },
+    {
+     "id": "tools",
+     "entityId": "E-tools",
+     "type": "block",
+     "label": "tools/ diagram_engine",
+     "icon": "hierarchy",
+     "x": 620,
+     "y": 140,
+     "w": 190,
+     "h": 80,
+     "layer": "dev"
+    },
+    {
+     "id": "docs",
+     "entityId": "E-docs",
+     "type": "block",
+     "label": "docs/ guides",
+     "icon": "notebook",
+     "x": 620,
+     "y": 320,
+     "w": 190,
+     "h": 80,
+     "layer": "dev"
+    },
+    {
+     "id": "viewer",
+     "entityId": "E-viewer",
+     "type": "pictogram",
+     "label": "site (static hosting)",
+     "icon": "world",
+     "x": 440,
+     "y": 230,
+     "w": 120,
+     "h": 100,
+     "layer": "pub",
+     "link": "publish_flow",
+     "style": {
+      "accent": true
+     }
+    }
+   ],
+   "edges": [
+    {
+     "id": "o1",
+     "from": "claude_md",
+     "to": "outputs",
+     "label": "governs",
+     "kind": "orthogonal"
+    },
+    {
+     "id": "o2",
+     "from": "claude_dir",
+     "to": "tools",
+     "label": "/diagram skill",
+     "kind": "orthogonal"
+    },
+    {
+     "id": "o3",
+     "from": "outputs",
+     "to": "viewer",
+     "label": "interactive/",
+     "kind": "orthogonal",
+     "style": {
+      "accent": true
+     }
+    },
+    {
+     "id": "o4",
+     "from": "tools",
+     "to": "viewer",
+     "label": "interactive/",
+     "kind": "orthogonal"
+    },
+    {
+     "id": "o5",
+     "from": "gh_workflows",
+     "to": "viewer",
+     "label": "publish.yml",
+     "kind": "orthogonal",
+     "style": {
+      "accent": true
+     }
+    }
+   ]
+  },
+  {
+   "meta": {
+    "id": "outputs_detail",
+    "title": "artifacts/ Detail",
+    "caption": "各サブシステムの成果物 home。books/ 配下の各巻と diagrams/ は自分の interactive/（公開スライス）を持つ。← で全体へ戻る",
+    "projection": "flat",
+    "theme": "mono-light",
+    "grid": 20,
+    "size": {
+     "w": 1120,
+     "h": 640
+    }
+   },
+   "groups": [
+    {
+     "id": "g_outputs",
+     "label": "artifacts/",
+     "kind": "container",
+     "x": 40,
+     "y": 40,
+     "w": 1040,
+     "h": 644
+    },
+    {
+     "id": "g_learning",
+     "label": "books/（巻ごとの制作）",
+     "kind": "container",
+     "x": 320,
+     "y": 100,
+     "w": 460,
+     "h": 460,
+     "style": {
+      "fill": "var(--de-fill-alt)",
+      "opacity": 0.55
+     }
+    }
+   ],
+   "nodes": [
+    {
+     "id": "research",
+     "type": "block",
+     "label": "research/",
+     "sublabel": "RA リサーチ",
+     "icon": "search",
+     "x": 80,
+     "y": 110,
+     "w": 190,
+     "h": 74
+    },
+    {
+     "id": "speeches",
+     "type": "block",
+     "label": "talks/",
+     "sublabel": "SW 講演原稿",
+     "icon": "microphone",
+     "x": 80,
+     "y": 230,
+     "w": 190,
+     "h": 74
+    },
+    {
+     "id": "dev_plans",
+     "type": "block",
+     "label": "plans/",
+     "sublabel": "DP 開発プラン",
+     "icon": "presentation",
+     "x": 80,
+     "y": 350,
+     "w": 190,
+     "h": 74
+    },
+    {
+     "id": "portfolio",
+     "type": "block",
+     "label": "portfolio/",
+     "sublabel": "KP ポートフォリオ",
+     "icon": "chart",
+     "x": 80,
+     "y": 470,
+     "w": 190,
+     "h": 74
+    },
+    {
+     "id": "reports",
+     "type": "block",
+     "label": "reports/",
+     "sublabel": "技術レポート → site /pub/reports/",
+     "icon": "chart",
+     "x": 80,
+     "y": 590,
+     "w": 190,
+     "h": 74
+    },
+    {
+     "id": "book_vol1",
+     "type": "block",
+     "label": "vol1/",
+     "icon": "book",
+     "x": 360,
+     "y": 160,
+     "w": 180,
+     "h": 64
+    },
+    {
+     "id": "book_vol2",
+     "type": "block",
+     "label": "vol2/",
+     "icon": "book",
+     "x": 570,
+     "y": 160,
+     "w": 180,
+     "h": 64
+    },
+    {
+     "id": "comic_studio",
+     "entityId": "E-ms",
+     "type": "block",
+     "label": "studio/",
+     "sublabel": "MS 素材制作",
+     "icon": "notebook",
+     "x": 360,
+     "y": 270,
+     "w": 180,
+     "h": 74,
+     "style": {
+      "accent": true
+     }
+    },
+    {
+     "id": "exam_notes",
+     "type": "block",
+     "label": "exam_notes/",
+     "icon": "book",
+     "x": 570,
+     "y": 270,
+     "w": 180,
+     "h": 64
+    },
+    {
+     "id": "field_robots",
+     "type": "block",
+     "label": "field_robots/",
+     "icon": "book",
+     "x": 360,
+     "y": 380,
+     "w": 180,
+     "h": 64
+    },
+    {
+     "id": "l_interactive",
+     "type": "note",
+     "label": "各巻の interactive/ が公開スライス → <site>/<volume>/",
+     "x": 360,
+     "y": 480,
+     "w": 390,
+     "h": 56
+    },
+    {
+     "id": "diagrams",
+     "entityId": "E-dg",
+     "type": "block",
+     "label": "diagrams/",
+     "sublabel": "DG ダイアグラム",
+     "icon": "hierarchy",
+     "x": 850,
+     "y": 110,
+     "w": 200,
+     "h": 80,
+     "style": {
+      "accent": true
+     }
+    },
+    {
+     "id": "sample_json",
+     "type": "block",
+     "label": "interactive/ sample_structure.json",
+     "sublabel": "この図（単一の正本）",
+     "icon": "sitemap",
+     "x": 850,
+     "y": 250,
+     "w": 200,
+     "h": 90,
+     "style": {
+      "accent": true
+     }
+    }
+   ],
+   "edges": [
+    {
+     "id": "d1",
+     "from": "diagrams",
+     "to": "sample_json",
+     "label": "公開スライス",
+     "kind": "orthogonal",
+     "style": {
+      "accent": true
+     }
+    }
+   ]
+  },
+  {
+   "meta": {
+    "id": "publish_flow",
+    "title": "Publish Pipeline (publish)",
+    "caption": "main へ push → publish.yml が各 home の公開スライスを site リポジトリへ転送 → 静的ホスティング。← で全体へ戻る",
+    "projection": "flat",
+    "theme": "mono-light",
+    "grid": 20,
+    "size": {
+     "w": 1140,
+     "h": 640
+    }
+   },
+   "groups": [
+    {
+     "id": "g_home",
+     "label": "sample リポジトリ（home の公開スライス）",
+     "kind": "container",
+     "x": 40,
+     "y": 60,
+     "w": 330,
+     "h": 520
+    },
+    {
+     "id": "g_site",
+     "label": "site（静的ホスティング）",
+     "kind": "container",
+     "x": 830,
+     "y": 60,
+     "w": 280,
+     "h": 520
+    }
+   ],
+   "nodes": [
+    {
+     "id": "s_learning",
+     "type": "block",
+     "label": "artifacts/books/*/interactive/",
+     "x": 70,
+     "y": 120,
+     "w": 270,
+     "h": 64,
+     "icon": "book"
+    },
+    {
+     "id": "s_diagrams",
+     "type": "block",
+     "label": "artifacts/diagrams/interactive/",
+     "x": 70,
+     "y": 220,
+     "w": 270,
+     "h": 64,
+     "icon": "sitemap",
+     "style": {
+      "accent": true
+     }
+    },
+    {
+     "id": "s_tool",
+     "entityId": "E-tools",
+     "type": "block",
+     "label": "tools/*/interactive/",
+     "x": 70,
+     "y": 320,
+     "w": 270,
+     "h": 64,
+     "icon": "hierarchy",
+     "sublabel": "diagram_engine ・ calc_model"
+    },
+    {
+     "id": "s_lp",
+     "type": "block",
+     "label": "artifacts/landing/interactive/（LP）",
+     "x": 70,
+     "y": 420,
+     "w": 270,
+     "h": 64,
+     "icon": "world"
+    },
+    {
+     "id": "sync",
+     "type": "function",
+     "label": "publish.yml",
+     "sublabel": "on: push(main)",
+     "icon": "gear",
+     "x": 460,
+     "y": 250,
+     "w": 220,
+     "h": 110,
+     "style": {
+      "accent": true
+     }
+    },
+    {
+     "id": "u_goal",
+     "type": "block",
+     "label": "/pub/<project>/ ・ /review/<project>/",
+     "x": 870,
+     "y": 120,
+     "w": 200,
+     "h": 60
+    },
+    {
+     "id": "u_diagrams",
+     "type": "block",
+     "label": "/data/diagrams/",
+     "x": 870,
+     "y": 220,
+     "w": 200,
+     "h": 60,
+     "style": {
+      "accent": true
+     }
+    },
+    {
+     "id": "u_drawer",
+     "type": "block",
+     "label": "/tools/<tool>/",
+     "x": 870,
+     "y": 320,
+     "w": 200,
+     "h": 60,
+     "sublabel": "diagram_drawer ・ calc_model"
+    },
+    {
+     "id": "u_root",
+     "type": "block",
+     "label": "/（サイト root）",
+     "x": 870,
+     "y": 420,
+     "w": 200,
+     "h": 60
+    }
+   ],
+   "edges": [
+    {
+     "id": "p1",
+     "from": "s_learning",
+     "to": "sync",
+     "kind": "orthogonal"
+    },
+    {
+     "id": "p2",
+     "from": "s_diagrams",
+     "to": "sync",
+     "kind": "orthogonal",
+     "style": {
+      "accent": true
+     }
+    },
+    {
+     "id": "p3",
+     "from": "s_tool",
+     "to": "sync",
+     "kind": "orthogonal"
+    },
+    {
+     "id": "p4",
+     "from": "s_lp",
+     "to": "sync",
+     "kind": "orthogonal"
+    },
+    {
+     "id": "p5",
+     "from": "sync",
+     "to": "u_goal",
+     "kind": "orthogonal"
+    },
+    {
+     "id": "p6",
+     "from": "sync",
+     "to": "u_diagrams",
+     "kind": "orthogonal",
+     "style": {
+      "accent": true
+     }
+    },
+    {
+     "id": "p7",
+     "from": "sync",
+     "to": "u_drawer",
+     "kind": "orthogonal"
+    },
+    {
+     "id": "p8",
+     "from": "sync",
+     "to": "u_root",
+     "kind": "orthogonal"
+    }
+   ]
+  },
+  {
+   "meta": {
+    "id": "subsystems",
+    "title": "Subsystems & Skills",
+    "caption": "README.md 登録の 8 サブシステム。スキルは .config/skills/。← で全体へ戻る",
+    "projection": "flat",
+    "theme": "mono-light",
+    "grid": 20,
+    "size": {
+     "w": 1120,
+     "h": 560
+    }
+   },
+   "groups": [],
+   "nodes": [
+    {
+     "id": "kas",
+     "type": "block",
+     "label": "KAS",
+     "sublabel": "ノート蓄積基盤",
+     "icon": "book",
+     "x": 80,
+     "y": 100,
+     "w": 220,
+     "h": 84
+    },
+    {
+     "id": "ra",
+     "type": "block",
+     "label": "RA /research",
+     "sublabel": "リサーチ",
+     "icon": "search",
+     "x": 380,
+     "y": 100,
+     "w": 220,
+     "h": 84
+    },
+    {
+     "id": "kp",
+     "type": "block",
+     "label": "KP",
+     "sublabel": "ポートフォリオ",
+     "icon": "chart",
+     "x": 680,
+     "y": 100,
+     "w": 220,
+     "h": 84
+    },
+    {
+     "id": "sw",
+     "type": "block",
+     "label": "SW /talk",
+     "sublabel": "講演原稿",
+     "icon": "microphone",
+     "x": 80,
+     "y": 240,
+     "w": 220,
+     "h": 84
+    },
+    {
+     "id": "dp",
+     "type": "block",
+     "label": "DP /plan",
+     "sublabel": "開発プラン",
+     "icon": "presentation",
+     "x": 380,
+     "y": 240,
+     "w": 220,
+     "h": 84
+    },
+    {
+     "id": "ls",
+     "type": "block",
+     "label": "LS /learn",
+     "sublabel": "学習メモ",
+     "icon": "bulb",
+     "x": 680,
+     "y": 240,
+     "w": 220,
+     "h": 84
+    },
+    {
+     "id": "ms",
+     "entityId": "E-ms",
+     "type": "block",
+     "label": "MS /media",
+     "sublabel": "素材制作",
+     "icon": "notebook",
+     "x": 80,
+     "y": 380,
+     "w": 220,
+     "h": 84
+    },
+    {
+     "id": "dg",
+     "entityId": "E-dg",
+     "type": "block",
+     "label": "DG /diagram",
+     "sublabel": "ダイアグラム生成（この図）",
+     "icon": "hierarchy",
+     "x": 380,
+     "y": 380,
+     "w": 220,
+     "h": 84,
+     "style": {
+      "accent": true
+     }
+    }
+   ],
+   "edges": [
+    {
+     "id": "s1",
+     "from": "ra",
+     "to": "kas",
+     "label": "蓄積",
+     "kind": "orthogonal"
+    },
+    {
+     "id": "s2",
+     "from": "kas",
+     "to": "kp",
+     "label": "可視化",
+     "kind": "orthogonal"
+    }
+   ]
+  }
+ ],
+ "entities": [
+  {
+   "id": "E-repo",
+   "type": "block",
+   "name": "sample リポジトリ",
+   "props": {
+    "provenance": "human",
+    "description": "架空の見本リポジトリ（ノート・成果物・ツール・公開サイト）"
+   }
+  },
+  {
+   "id": "E-outputs",
+   "type": "block",
+   "name": "artifacts/（成果物 home）",
+   "parent": "E-repo",
+   "props": {
+    "provenance": "doc",
+    "description": "各サブシステムの成果物 home。books/・diagrams/・research/ が公開スライスを持つ"
+   }
+  },
+  {
+   "id": "E-tools",
+   "type": "block",
+   "name": "diagram_engine（図解エンジン本体）",
+   "parent": "E-repo",
+   "props": {
+    "provenance": "human",
+    "status": "active",
+    "description": "tools/diagram_engine。JSON 宣言 ⇄ 2D/2.5D/3D の自己完結インタラクティブ図解＋MBSE 台帳"
+   }
+  },
+  {
+   "id": "E-dg",
+   "type": "block",
+   "name": "DG ダイアグラム生成",
+   "parent": "E-outputs",
+   "props": {
+    "provenance": "human",
+    "status": "active",
+    "description": "/diagram スキル。この見本図の生成系。diagram_engine が実現する"
+   }
+  },
+  {
+   "id": "E-ms",
+   "type": "block",
+   "name": "MS 素材制作",
+   "parent": "E-outputs",
+   "props": {
+    "provenance": "human",
+    "status": "active",
+    "description": "/media スキル。図版・挿絵の制作"
+   }
+  },
+  {
+   "id": "E-ra",
+   "type": "block",
+   "name": "RA リサーチ成果",
+   "parent": "E-outputs",
+   "props": {
+    "provenance": "human",
+    "status": "active",
+    "description": "/research スキル。artifacts/research/。interactive/ を公開スライスとして持つ"
+   }
+  },
+  {
+   "id": "E-viewer",
+   "type": "pictogram",
+   "name": "site 公開サイト",
+   "parent": "E-repo",
+   "props": {
+    "provenance": "human",
+    "description": "静的ホスティングの公開先。publish.yml が各 home の公開スライスを転送"
+   }
+  },
+  {
+   "id": "E-ideas",
+   "type": "block",
+   "name": "ideas/",
+   "parent": "E-repo",
+   "props": {
+    "provenance": "doc",
+    "description": "アイデアメモ（YAML frontmatter）"
+   }
+  },
+  {
+   "id": "E-knowledge",
+   "type": "block",
+   "name": "notes/",
+   "parent": "E-repo",
+   "props": {
+    "provenance": "doc",
+    "description": "ノート（分野別・調査・学習）"
+   }
+  },
+  {
+   "id": "E-docs",
+   "type": "block",
+   "name": "docs/",
+   "parent": "E-repo",
+   "props": {
+    "provenance": "doc",
+    "description": "手引き・参考資料"
+   }
+  },
+  {
+   "id": "E-github",
+   "type": "block",
+   "name": ".ci/",
+   "parent": "E-repo",
+   "props": {
+    "provenance": "doc",
+    "description": "CI 設定（publish.yml 含む）"
+   }
+  },
+  {
+   "id": "E-claude",
+   "type": "block",
+   "name": ".config/",
+   "parent": "E-repo",
+   "props": {
+    "provenance": "doc",
+    "description": "rules/・skills/・agents/"
+   }
+  },
+  {
+   "id": "E-sim",
+   "type": "block",
+   "name": "calc_model（0 次元計算モデル）",
+   "props": {
+    "provenance": "ai",
+    "description": "成立性を見積もる 0D シミュレータ（tools/calc_model/）"
+   }
+  }
+ ],
+ "relations": [
+  {
+   "id": "R-tool-dg",
+   "rel": "realizes",
+   "from": "E-tools",
+   "to": "E-dg",
+   "props": {
+    "note": "diagram_engine が DG サブシステムを実現する"
+   }
+  },
+  {
+   "id": "R-dg-viewer",
+   "rel": "flow",
+   "from": "E-dg",
+   "to": "E-viewer",
+   "props": {
+    "note": "diagrams/interactive/ を site /data/diagrams/ へ公開"
+   }
+  },
+  {
+   "id": "R-ms-viewer",
+   "rel": "flow",
+   "from": "E-ms",
+   "to": "E-viewer",
+   "props": {
+    "note": "studio/interactive/ を site へ公開"
+   }
+  },
+  {
+   "id": "R-ra-viewer",
+   "rel": "flow",
+   "from": "E-ra",
+   "to": "E-viewer",
+   "props": {
+    "note": "research/interactive/ を site /pub/research/ へ公開"
+   }
+  },
+  {
+   "id": "R-sim-viewer",
+   "rel": "flow",
+   "from": "E-sim",
+   "to": "E-viewer",
+   "props": {
+    "note": "tools/calc_model/interactive → site /tools/calc_model/"
+   }
+  }
+ ]
+}

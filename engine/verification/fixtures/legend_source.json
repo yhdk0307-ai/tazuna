@@ -1,0 +1,48 @@
+{
+ "project": {
+  "id": "legend-source",
+  "title": "凡例とソース行の見本（架空）",
+  "entry": "flow",
+  "sourceUrl": "https://example.com/acme/sim/blob/main/${path}#L${line}",
+  "tagStyles": {
+   "key:load": { "label": "読み込み", "style": { "stroke": "#c2410c", "strokeWidth": 2 } },
+   "key:solve": { "label": "解く", "style": { "stroke": "#c2410c", "strokeWidth": 3.5, "bold": true } },
+   "key:check": { "label": "収束判定", "style": { "stroke": "#c2410c", "dash": "6 3" } },
+   "key:unused": { "label": "図に出ない", "style": { "stroke": "#c2410c" } }
+  }
+ },
+ "graph": {
+  "nodes": [
+   { "id": "start", "type": "ellipse", "name": "Start" },
+   { "id": "load", "name": "Load input", "tags": ["key:load"], "props": { "path": "src/run.py", "line": 12 } },
+   { "id": "update", "name": "Update estimate", "tags": ["key:solve"], "props": { "path": "src/run.py", "line": 30 } },
+   { "id": "check", "type": "diamond", "name": "Converged?", "tags": ["key:check"], "props": { "path": "src/run.py", "line": 41 } },
+   { "id": "log", "name": "Write log", "tags": ["key:load"], "props": { "path": "app/src/core/index.js", "line": 3 } },
+   { "id": "done", "type": "ellipse", "name": "End" }
+  ],
+  "edges": [
+   { "id": "f1", "rel": "flow", "from": "start", "to": "load" },
+   { "id": "f2", "rel": "flow", "from": "load", "to": "update" },
+   { "id": "f3", "rel": "flow", "from": "update", "to": "check" },
+   { "id": "f4", "rel": "flow", "from": "check", "to": "log" },
+   { "id": "f5", "rel": "flow", "from": "log", "to": "done" }
+  ]
+ },
+ "diagrams": [
+  {
+   "meta": { "id": "flow", "title": "流れ（凡例あり）", "projection": "flat" },
+   "select": { "rels": ["flow"] },
+   "layout": { "algorithm": "layered", "direction": "TB" },
+   "nodes": [ { "id": "log", "style": { "stroke": "#2563eb", "strokeWidth": 2 } }, { "id": "check" } ],
+   "edges": []
+  },
+  {
+   "meta": { "id": "quiet", "title": "凡例なし・表を上書き", "projection": "flat", "legend": false,
+             "tagStyles": { "key:solve": { "label": "解く（上書き）", "style": { "fill": "#ffedd5" } } } },
+   "select": { "rels": ["flow"] },
+   "layout": { "algorithm": "layered", "direction": "LR" },
+   "nodes": [],
+   "edges": []
+  }
+ ]
+}

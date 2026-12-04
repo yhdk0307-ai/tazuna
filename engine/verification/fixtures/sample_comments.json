@@ -1,0 +1,5 @@
+{
+  "comments": [
+    { "id": "C-fixture1", "kind": "node", "target": "any-box", "diagram": "v", "text": "見本のコメント", "author": "human", "createdAt": "2026-10-27T09:00:00+09:00", "resolved": false }
+  ]
+}

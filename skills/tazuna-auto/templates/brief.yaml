@@ -1,0 +1,23 @@
+# 条件ファイル — 人だけが変える。AI は読むだけ。
+goal: ここに「何が分かれば終わりか」を 1〜3 文で書く
+out_of_scope: []
+good_answer:
+  - 出典がある
+  - 計算は再現できる
+budget: { plans: 3, rounds: 2, days: 3 }
+merge_without_asking: []
+always_ask: [tools/**, .github/**]
+report: { entry: docs/research/THEME/index.html, forms: [doc] }
+# 推進計画（案件を始める札で人が 1 回決める。範囲の内は AI が決めて進む。SKILL.md §3「推進計画」）
+#   targets = 目標（数と日付）・steps = ステップの順と推進項目（plan.json の問いの id）・ai_decides = AI が決めてよいこと
+targets: []
+steps: []
+#  - { id: S1, title: 最初のステップ, items: [Q1, Q2] }
+ai_decides:
+  - 項目の順番・分け方・やり直し
+  - 回避案の選び方（good_answer の範囲内）
+# 大分岐 — 人が答えるまで止まる所（任意）。ここに無い「戻す手間 大」は予告の札を出して進む
+wait_for_human: []
+# 止まらずに進む（任意）: 1 時間おき・1 日 8 回まで起き、予告は 2 時間待つ。説明者は own（案件ごとに常駐）／shared／researcher
+keep_going: { every_hours: 1, per_day: 8, notice_hours: 2, explainer: own }
+enabled: true

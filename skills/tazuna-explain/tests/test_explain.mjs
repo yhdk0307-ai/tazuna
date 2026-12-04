@@ -1,0 +1,173 @@
+// node .claude/skills/tazuna-explain/tests/test_explain.mjs
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { check, build, planDiagram, parseReply, parseEdit, stats, logPack, mdLite } from '../bin/explain.mjs';
+import { checkReport, buildReport, treeDiagram, chartSvg, circled, cardStamps } from '../bin/report.mjs';
+import { reportToDeck } from '../bin/deck.mjs';
+
+const dir = mkdtempSync(join(tmpdir(), 'explain-'));
+mkdirSync(join(dir, 'box', 'inner'), { recursive: true });
+writeFileSync(join(dir, 'box', 'inner', 'a.txt'), 'x');
+writeFileSync(join(dir, 'map.json'), JSON.stringify({ project: { id: 'm', entry: 'tree' }, graph: { nodes: [{ id: 'box' }, { id: 'box/inner', parent: 'box' }] }, diagrams: [{ meta: { id: 'tree' }, select: { roots: ['.'], expanded: [] } }] }));
+writeFileSync(join(dir, 'shot0.png'), 'x');
+writeFileSync(join(dir, 'idea.json'), JSON.stringify({ meta: { id: 'idea' }, nodes: [{ id: 'flow' }] }));
+const good = () => ({
+  id: 't1', title: '題', plan: { stages: ['一', '二'], now: 1 },
+  maps: { repo: { file: 'map.json' }, idea: { file: 'idea.json' } },
+  steps: [
+    { stage: 'plan', map: 'plan', focus: 's2', text: '今は二つ目です。' },
+    { stage: 'map', map: 'repo', view: 'tree', focus: 'box', text: '地図では box です。' },
+    { stage: 'abstract', map: 'idea', focus: 'flow', text: '流れはこうです。' },
+    { stage: 'concrete', map: 'repo', view: 'tree', focus: 'box/inner', path: 'box/inner/a.txt:1', text: '実物はここです。' },
+    { stage: 'summary', map: 'repo', view: 'tree', focus: 'box', text: 'まとめです。' },
+  ],
+});
+const opt = { base: dir, root: dir };
+const errs = (s) => check(s, opt).errors;
+
+assert.deepEqual(errs(good()), [], '良い台本は合格');
+{ const s = good(); s.steps.splice(3, 1); assert.ok(errs(s).some((e) => /抽象の歩には具体の歩を対で/.test(e)), '抽象の後に具体が無いと落ちる'); }
+{ const s = good(); s.steps[3].path = 'box/none'; assert.ok(errs(s).some((e) => /リポジトリに無い/.test(e)), '無いパスは落ちる'); }
+{ const s = good(); delete s.steps[3].path; assert.ok(errs(s).some((e) => /path/.test(e)), '具体に path が要る'); }
+{ const s = good(); s.steps[1].focus = 'nope'; assert.ok(errs(s).some((e) => /地図 repo に無い/.test(e)), '地図に無い箱は落ちる'); }
+{ const s = good(); s.steps.reverse(); assert.ok(errs(s).some((e) => /最初の歩/.test(e)), '最初は plan'); }
+{ const s = good(); [s.steps[1], s.steps[2]] = [s.steps[2], s.steps[1]]; assert.ok(errs(s).some((e) => /順番が戻っている|抽象の歩には/.test(e)), '順番が戻ると落ちる'); }
+{ const s = good(); s.steps[0].text = 'あ'.repeat(81); assert.ok(errs(s).some((e) => /80 字/.test(e)), '読み上げは 80 字まで'); }
+{ const s = good(); s.steps.splice(4, 0, { stage: 'abstract', map: 'idea', focus: 'flow', text: 'もう一つ。' }, { stage: 'concrete', map: 'repo', view: 'tree', focus: 'box', path: 'box', text: '実物。' }); assert.ok(!errs(s).some((e) => /順番|対で/.test(e)), '具体 → 次の抽象は順番としては可'); }
+
+{ const s = good(); s.steps.splice(2, 2, { stage: 'abstract', map: 'idea', focus: 'flow', pair: 'a', text: '一つ目。' }, { stage: 'abstract', map: 'idea', focus: 'flow', pair: 'b', text: '二つ目。' }, { stage: 'concrete', map: 'repo', view: 'tree', focus: 'box', pair: 'a', path: 'box', text: '実物一。' }, { stage: 'concrete', map: 'repo', view: 'tree', focus: 'box/inner', pair: 'b', path: 'box/inner', text: '実物二。' }); assert.deepEqual(errs(s), [], '抽象をまとめ、pair で具体をまとめてよい'); s.steps[4].pair = 'x'; assert.ok(errs(s).some((e) => /対で/.test(e)), 'pair の相手が無いと落ちる'); }
+{ const s = good(); const ab = (k) => [{ stage: 'abstract', map: 'idea', focus: 'flow', text: '抽象。' }, { stage: 'concrete', map: 'repo', view: 'tree', focus: 'box', path: 'box', text: '具体。' }]; s.steps.splice(4, 0, ...ab(1), ...ab(2)); assert.ok(errs(s).some((e) => /切り替え/.test(e)), '地図の切り替えが多いと落ちる'); }
+
+// 工程線: now より前は done
+const pd = planDiagram({ stages: ['a', 'b', 'c'], now: 1 });
+assert.deepEqual(pd.nodes.map((n) => n.props.state), ['done', 'now', 'todo']);
+
+// 組み立て: ページ・工程線・写した地図
+const out = join(dir, 'out');
+const r = build(good(), { ...opt, out, tool: '../tool/index.html' });
+assert.equal(r.built, true);
+const html = readFileSync(join(out, 'index.html'), 'utf8');
+assert.ok(html.includes('explain-data') && html.includes('../tool/index.html') && html.includes('box/inner/a.txt:1'));
+assert.ok(existsSync(join(out, 'plan.json')) && existsSync(join(out, 'map_repo.json')));
+{ const s = good(); s.steps.pop(); assert.equal(build(s, { ...opt, out: join(dir, 'bad') }).built, false, '不合格なら組み立てない'); }
+
+// 返事と集計
+const rep = parseReply('---\nexplain: t1\nkind: explain\n---\nrating: unclear\nstage: concrete\nheard: 3/5\nseconds: 90\n\n## 赤ペン\n- [4 concrete] 行が欲しい\n\n## ひとこと\nなし');
+assert.deepEqual([rep.id, rep.rating, rep.stage, rep.pens, rep.seconds], ['t1', 'unclear', 'concrete', 1, 90]);
+let log = logPack({ packs: [], ratings: [] }, { id: 't1', check: { errors: 0 } });
+log.ratings.push({ ...rep, date: '2026-11-22' });
+assert.equal(stats(log).card, false, '1 回では札を出さない');
+log.ratings.push({ ...rep, date: '2026-11-23' });
+const st = stats(log);
+assert.equal(st.card, true, '同じ段に 2 回で札'); assert.equal(st.byStage.concrete, 2); assert.equal(st.passed, 1);
+log.last_card = '2026-11-23'; assert.equal(stats(log).card, false, '札を出した日より前は数えない');
+
+// ---- 静的なカード型レポート（① 概要 → ② 前提 → ③-1 研究内容 → ③-2 成果物）----
+const rpt = () => ({
+  id: 'r1', title: '題', plan: { stages: ['一', '二'], now: 0 },
+  overview: { background: ['**散っていた**'], purpose: ['1 か所にする'], done: ['作った'] },
+  maps: { repo: { file: 'map.json' }, idea: { file: 'idea.json' } },
+  premise: [{ title: '構成', figure: { tree: { map: 'repo', root: '.', open: ['box'] }, focus: ['box/inner'] } }],
+  findings: [{ title: '流れ', figure: { map: 'idea', focus: ['flow'] } }, { title: '実物', path: 'box/inner/', images: [{ file: 'shot0.png', caption: '実物の画面' }] }],
+  results: [{ title: '成果', path: 'box/inner/a.txt', images: [{ file: 'shot0.png', caption: '成果の画面' }] }],
+});
+const rerr = (s) => checkReport(s, opt).errors;
+assert.deepEqual(rerr(rpt()), [], '良いレポートは合格');
+{ const s = rpt(); s.overview.background = ['散っていた']; assert.ok(rerr(s).some((e) => /ハイライト/.test(e)), '概要に重要語のハイライトが要る'); }
+{ const s = rpt(); s.overview.purpose = ['あ'.repeat(61)]; assert.ok(rerr(s).some((e) => /60 字/.test(e)), '概要は 1 行 60 字まで'); }
+{ const s = rpt(); delete s.overview.done; assert.ok(rerr(s).some((e) => /実施内容/.test(e)), '概要は 背景・目的・実施内容の 3 つ'); }
+{ const s = rpt(); s.findings.pop(); assert.ok(rerr(s).some((e) => /具体/.test(e)), '抽象の図の後に具体（path）が要る'); }
+{ const s = rpt(); s.premise[0].figure.focus = ['nope']; assert.ok(rerr(s).some((e) => /地図 repo に無い/.test(e)), '地図に無い箱は落ちる'); }
+{ const s = rpt(); delete s.premise[0].figure; assert.ok(rerr(s).some((e) => /全体像の図/.test(e)), '前提に全体像の図が要る'); }
+{ const s = rpt(); s.results[0].path = 'none'; assert.ok(rerr(s).some((e) => /リポジトリに無い/.test(e)), '無いパスは落ちる'); }
+{ const t = treeDiagram({ graph: { nodes: [{ id: 'box', parent: '.' }, { id: 'box/inner', parent: 'box' }, { id: 'box/inner/a.txt', parent: 'box/inner' }] } }, { root: '.', open: ['box'] }); assert.deepEqual(t.nodes.map((n) => n.id), ['.', 'box', 'box/inner'], '木はフォルダだけ・開いた所の子まで'); assert.equal(t.edges.length, 2); }
+{
+  const out2 = join(dir, 'rout');
+  const r = await buildReport(rpt(), { ...opt, out: out2, engineDir: join(dir, 'no-engine'), mdLite, planDiagram });
+  assert.ok(r.built, '図エンジンが無くても組み立てる'); assert.ok(r.warnings.some((w) => /図エンジン/.test(w)));
+  const h = readFileSync(join(out2, 'index.html'), 'utf8');
+  assert.ok(h.includes('<b>散っていた</b>') && h.includes('③-1') && h.includes('box/inner/') && h.includes('class="card'), 'カードとハイライトが出る');
+  const bad = rpt(); bad.findings = []; assert.equal((await buildReport(bad, { ...opt, out: join(dir, 'rbad'), mdLite, planDiagram })).built, false, '不合格なら組み立てない');
+}
+
+// レポートへの赤ペン（ページの「AI に送る」）
+{
+  const e = parseEdit('---\nexplain: r1\nkind: explain-edit\n---\n\n# レポートへの赤ペン: 題\n\n## 並び\n- overview:0 概要\n- premise:1 プロセス\n- premise:0 構成\n\n## 質問\n- [findings:1 ① 依頼の実物] 「宛先ごとのフォルダ」 誰ごと？\n\n## メモ\n- [results:0 地図] 表も見せたい\n\n## 新しいカード\n- [mine:1 after:premise:1] README の例 — 表の 1 行を見せたい\n');
+  assert.equal(e.id, 'r1'); assert.deepEqual(e.order, ['overview:0', 'premise:1', 'premise:0']);
+  assert.deepEqual(e.asks, [{ key: 'findings:1', title: '① 依頼の実物', quote: '宛先ごとのフォルダ', q: '誰ごと？' }]);
+  assert.deepEqual(e.memos, [{ key: 'results:0', title: '地図', text: '表も見せたい' }]);
+  assert.deepEqual(e.added, [{ key: 'mine:1', after: 'premise:1', title: 'README の例', text: '表の 1 行を見せたい' }], '足したカード');
+}
+// グラフ（chart）: ❶ の印を点に付け、説明文で引く（2026-11-30）
+{
+  const s = rpt(); delete s.results[0].images; s.results[0].chart = { kind: 'line', x: [1, 2, 3], series: [{ name: '差', y: [3, 1, 0.5] }], ylabel: '差 mm', marks: [{ n: 1, x: 2 }] }; s.results[0].points = ['❶ で 1 mm を切る'];
+  assert.deepEqual(rerr(s), [], 'グラフに ❶ を付けて文で引けば合格');
+  { const t = JSON.parse(JSON.stringify(s)); t.results[0].points = ['下がる']; assert.ok(rerr(t).some((e) => /❶ を説明文/.test(e)), '印を文で引かないと不合格'); }
+  { const t = JSON.parse(JSON.stringify(s)); t.results[0].chart.marks = []; assert.ok(rerr(t).some((e) => /❶ の印（marks）が無い/.test(e)), '印の無いグラフは不合格'); }
+  { const t = JSON.parse(JSON.stringify(s)); t.results[0].chart.series[0].y = [1, 2]; assert.ok(rerr(t).some((e) => /y の数/.test(e)), 'x と y の数が違うと不合格'); }
+  const svg = chartSvg(s.results[0].chart); assert.ok(svg.startsWith('<svg') && svg.includes('❶') && svg.includes('polyline'), 'グラフは SVG で ❶ が載る');
+  assert.ok(chartSvg({ kind: 'bar', x: ['A', 'B'], series: [{ y: [1, 2] }], marks: [{ n: 2, x: 'B' }] }).includes('<rect') , '棒グラフ');
+  assert.equal(circled(1) + circled(3) + circled(11), '❶❸⓫');
+}
+// 画像のカード（images）: 台本のフォルダから見た場所・拡張子・組むと img/ に写る・無ければ警告
+{
+  writeFileSync(join(dir, 'shot.png'), 'x');
+  const s = rpt(); s.results[0].images = [{ file: 'shot.png', caption: 'できた所' }];
+  { const t = rpt(); delete t.results[0].images; assert.ok(rerr(t).some((e) => /③-2 成果物 1 枚目.*図（figure）・グラフ（chart）・画像（images）のどれも無い/.test(e)), '③ のカードは図か画像が要る（2026-11-30）'); }
+  assert.deepEqual(rerr(s), [], 'images は合格');
+  const r = await buildReport(s, { ...opt, out: join(dir, 'rimg'), engineDir: join(dir, 'no-engine'), mdLite, planDiagram });
+  assert.ok(r.built && existsSync(join(dir, 'rimg', 'img', 'shot.png')), '画像が img/ に写る');
+  assert.ok(readFileSync(join(dir, 'rimg', 'index.html'), 'utf8').includes('src="img/shot.png"'), '画像がカードに出る');
+  assert.ok(!r.warnings.some((w) => /images/.test(w)), '画像があれば警告なし');
+  const b = rpt(); b.results[0].images = [{ file: 'nope.png', caption: 'x' }, { file: 'a.txt' }];
+  assert.ok(rerr(b).some((e) => /nope\.png.*無い/.test(e)) && rerr(b).some((e) => /png・jpg/.test(e)), '無い画像・画像でないものは落ちる');
+  { const t = rpt(); delete t.findings[1].images; delete t.results[0].images; t.findings[1].figure = { map: 'idea', focus: ['flow'] }; t.results[0].figure = { map: 'idea', focus: ['flow'] }; assert.ok(checkReport(t, opt).warnings.some((w) => /images/.test(w)), '画像のカードが無いと警告'); }
+}
+// カードの中のアニメ（anim）: 図のあるカードだけ・箱は図に在るもの・読み上げ 80 字
+{ const s = rpt(); s.findings[0].anim = [{ focus: ['flow'], say: '流れです。' }]; assert.deepEqual(rerr(s), [], 'anim は合格'); }
+{ const s = rpt(); s.findings[0].anim = [{ focus: ['nope'], say: 'x' }]; assert.ok(rerr(s).some((e) => /図に無い/.test(e)), 'anim の箱は図に在るもの'); }
+{ const s = rpt(); s.findings[1].anim = [{ focus: [], say: 'x' }]; assert.ok(rerr(s).some((e) => /図（figure）のあるカード/.test(e)), 'anim は図のあるカードだけ'); }
+{ const s = rpt(); s.findings[0].anim = [{ focus: ['flow'], say: 'あ'.repeat(81) }]; assert.ok(rerr(s).some((e) => /80 字/.test(e)), 'anim の読み上げは 80 字まで'); }
+{ const h = readFileSync(join(dir, 'rout', 'index.html'), 'utf8'); assert.ok(h.includes('data-key="premise:0"') && h.includes('id="tray"') && h.includes('report-meta') && h.includes('class="grip"') && h.includes('id="addcard"'), '並べ替え・赤ペン・送る・カードを足す が入る'); }
+{ const h = readFileSync(join(dir, 'rout', 'index.html'), 'utf8'); assert.ok(h.includes('id="todeck"') && h.includes('id="deckbox"'), '資料にする が入る'); }
+{ const e = parseEdit('---\nexplain: r1\nkind: explain-edit\n---\n\n## 資料にする\n- 社内プレゼン PPTX\n- 論文調 Word\n'); assert.deepEqual(e.deck, ['社内プレゼン PPTX', '論文調 Word'], '資料にするを読む'); }
+{ // レポート → deck.json: 主張・柱・根拠・章・スライド・traces
+  const { deck, cards } = await reportToDeck(rpt(), { base: dir, root: dir, engineDir: '/nonexistent', planDiagram });
+  const ns = deck.graph.nodes; const kinds = (k) => ns.filter((n) => n.props.kind === k);
+  assert.equal(deck.project.tazuna.doc_type, 'research'); assert.equal(deck.project.tazuna.stage, 2);
+  assert.equal(kinds('claim').length, 1); assert.equal(kinds('pillar').length, cards, 'カード 1 枚 = 柱 1 つ');
+  assert.equal(kinds('slide').length, cards + 2, '表紙・概要 ＋ カードごとに 1 枚');
+  assert.ok(ns.every((n) => !/\*\*/.test(n.name)), '太字の印は外す');
+  const ids = new Set(ns.map((n) => n.id)); assert.equal(ids.size, ns.length, 'id は重ならない');
+  assert.ok(deck.graph.edges.every((e) => ids.has(e.from) && ids.has(e.to)), '線の両端がある');
+  assert.ok(deck.graph.edges.some((e) => e.rel === 'traces'), '根拠 → スライドの traces');
+}
+{ // 論文型: 要旨・背景・方法・結果・考察。読み上げ（話し言葉）はノートに入れない
+  const s = rpt(); s.findings[0].anim = [{ focus: ['flow'], say: 'ここが流れです。' }];
+  const { deck } = await reportToDeck(s, { base: dir, root: dir, engineDir: '/nonexistent', planDiagram, chapter: 'paper' });
+  const secs = deck.graph.nodes.filter((n) => n.props.kind === 'chapter').map((n) => n.props.section);
+  assert.deepEqual(secs, ['表紙', '要旨', '背景', '方法', '結果', '考察'].filter((x) => secs.includes(x)), '論文の章の順');
+  assert.equal(deck.project.tazuna.chapter_type, 'paper');
+  assert.ok(!deck.graph.nodes.some((n) => /ここが流れ/.test(n.props.notes || '')), '論文に読み上げを入れない');
+  await assert.rejects(reportToDeck(rpt(), { base: dir, root: dir, engineDir: '/nonexistent', planDiagram, chapter: 'x' }));
+}
+// カードの右上（2026-11-30 人）: 更新日時と 🔗（path・links を畳む）。変わったカードだけ日時が進み、最新に印
+{
+  const out = join(dir, 'rfoot'); const s = rpt(); s.results[0].links = [{ label: '確認ページ', href: 'https://example.com/' }];
+  const t0 = new Date('2026-11-30T03:00:00Z'), t1 = new Date('2026-12-01T03:00:00Z');
+  mkdirSync(out, { recursive: true }); const a = cardStamps(s, out, t0);
+  assert.equal(a.stamps['results:0'], '2026-11-30 12:00', '日本時間');
+  writeFileSync(join(out, 'cards.json'), JSON.stringify(a.stampFile));
+  const s2 = rpt(); s2.results[0].links = s.results[0].links; s2.results[0].points = ['変えた'];
+  const b = cardStamps(s2, out, t1);
+  assert.equal(b.stamps['findings:0'], '2026-11-30 12:00', '変わらないカードは前の日時');
+  assert.equal(b.stamps['results:0'], '2026-12-01 12:00', '変えたカードは今の日時'); assert.equal(b.newest, '2026-12-01 12:00');
+  const r = await buildReport(s, { ...opt, out, engineDir: join(dir, 'no-engine'), mdLite, planDiagram });
+  const html = readFileSync(join(out, 'index.html'), 'utf8');
+  assert.ok(r.built && /class="cmeta"/.test(html) && /更新 \d\d-\d\d \d\d:\d\d/.test(html) && !/cfoot/.test(html), '右上に更新日時（足は無い）');
+  assert.ok(html.includes('href="https://example.com/"') && /<details class="lk"><summary[^>]*>🔗<\/summary><div class="pop">[^]*📁 <code>box\/inner\/a\.txt/.test(html), '🔗 を押すとリンクと場所');
+  assert.ok(existsSync(join(out, 'cards.json')), 'cards.json を書く');
+}
+console.log('ok tazuna-explain');

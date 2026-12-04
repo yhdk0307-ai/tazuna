@@ -1,0 +1,20 @@
+# Copies the publish slices to the two hosts. One row per slice: src|dest.
+name: publish
+on:
+  push:
+    branches: [main]
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      PUBLISH_PUBLIC: |
+        site/interactive|site
+      PUBLISH_PRIVATE: |
+        app/interactive|review/app
+        reports/perf_2026/interactive|pub/reports/perf_2026
+        tools/graph_kit/interactive|tools/graph_kit
+    steps:
+      - uses: actions/checkout@v4
+      - run: node .github/scripts/guard.mjs
+        env:
+          HOST_TOKEN: ${{ secrets.EXAMPLE_HOST_TOKEN }}

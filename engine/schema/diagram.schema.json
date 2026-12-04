@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:diagram-engine:schema:diagram",
+  "title": "Diagram Engine Model",
+  "description": "宣言的ダイアグラムモデル。JSON が単一の真実であり、flat(2D SVG) / iso(2.5D SVG) / webgl(Three.js 3D) の3投影で同一モデルを描画する。座標はすべて論理座標（flat 平面上の px 相当）で、投影の詳細をモデルは知らない。",
+  "type": "object",
+  "required": ["meta", "nodes"],
+  "properties": {
+    "meta": {
+      "type": "object",
+      "required": ["id", "title"],
+      "properties": {
+        "id": { "type": "string", "description": "図の一意ID（例: DG-20260712-01）" },
+        "title": { "type": "string" },
+        "caption": { "type": "string", "description": "図の下に表示する説明文（任意）" },
+        "projection": { "enum": ["flat", "iso", "webgl"], "default": "flat", "description": "初期投影。UIでいつでも切替可" },
+        "theme": { "enum": ["mono-light", "mono-dark"], "default": "mono-light" },
+        "grid": { "type": "number", "default": 20, "description": "スナップグリッド幅（論理px）。0でスナップ無効" },
+        "size": {
+          "type": "object",
+          "properties": { "w": { "type": "number" }, "h": { "type": "number" } },
+          "description": "論理キャンバスサイズ。省略時は内容から自動算出"
+        }
+      }
+    },
+    "layers": {
+      "type": "array",
+      "description": "レイヤ定義。flat では z-order、iso/webgl では標高（積層プラットフォーム）として解釈される。省略時は単一レイヤ 'base' (z=0)。",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "z": { "type": "integer", "default": 0, "description": "積層順。大きいほど上段" },
+          "elevation": { "type": "number", "description": "iso/webgl での標高（論理px）。省略時は z * 240" }
+        }
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "x", "y"],
+        "properties": {
+          "id": { "type": "string", "description": "図内で一意。英数と - _ のみ" },
+          "type": {
+            "enum": ["block", "function", "actor", "db", "server", "device", "note", "pictogram", "circle", "rect", "rounded", "ellipse", "diamond", "triangle", "text",
+              "folder", "file", "doc", "module", "test", "config", "ci", "tool", "output", "knowledge", "idea", "skill", "rule", "bootstrap", "external"],
+            "default": "block",
+            "description": "block=SysMLブロック(角丸矩形) / function=機能(丸み強) / actor=アクター / db=データストア / server=サーバ / device=デバイス / note=注記 / pictogram=アイコンのみ大表示。folder 以降は抽出器（bin/extract.mjs + rules.roles）が付ける型で、描画は block と同じ（意味づけと select.types 用）"
+          },
+          "label": { "type": "string" },
+          "sublabel": { "type": "string", "description": "型名やステレオタイプなど小さめの副ラベル" },
+          "icon": { "type": "string", "description": "icons.js のレジストリ名（例: cpu, database, sensor）" },
+          "shape3d": {
+            "type": "string",
+            "description": "webgl 投影でのプロシージャル 3D 形状名（shapes3d.js）。省略時、pictogram/actor は icon から自動対応（robot→robot_arm 等）。例: server_rack, database, tank, pump, valve, robot_arm, factory, warehouse, building, truck, car, antenna, chip, plc, motor, conveyor, battery, sensor, turbine, cloud, satellite, crane, ship, person"
+          },
+          "x": { "type": "number" }, "y": { "type": "number" },
+          "w": { "type": "number", "default": 140 }, "h": { "type": "number", "default": 60 },
+          "layer": { "type": "string", "description": "所属レイヤID。省略時 'base'" },
+          "ports": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "side"],
+              "properties": {
+                "id": { "type": "string", "description": "ノード内で一意" },
+                "side": { "enum": ["top", "right", "bottom", "left"] },
+                "offset": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.5, "description": "辺上の位置 0..1" },
+                "label": { "type": "string" },
+                "kind": { "enum": ["in", "out", "inout"], "default": "inout" }
+              }
+            }
+          },
+          "collapsed": { "type": "boolean", "default": false },
+          "pinned": { "type": "boolean", "default": false, "description": "true のノードは View ▸ Layout の選択・Re-layout で再配置されない（GRAPH_CONTRACT §7.1）。他のノードは明示操作のたびに全部置き直される" },
+          "entityId": { "type": "string", "description": "MBSE グローバル台帳（project.entities）のエンティティID。指定時、label/type/sublabel/icon/shape3d/props を台帳から実体化（node 側の明示値が個別 override として優先）。無指定なら図ローカル要素（後方互換）" },
+          "props": {
+            "type": "object",
+            "description": "MBSE プロパティ（任意・全 optional・後方互換）。Stage 4 の entity.props と同一スキーマ＝Promote 時に 1:1 で台帳へ移せる。",
+            "properties": {
+              "status": { "type": "string", "description": "状態（例: draft/reviewed/verified/deprecated）" },
+              "priority": { "type": "string", "description": "優先度（例: low/mid/high/critical）" },
+              "description": { "type": "string", "description": "説明" },
+              "rationale": { "type": "string", "description": "設計根拠・意思決定理由" },
+              "verification": { "type": "string", "description": "検証方法・検証状態" },
+              "tags": { "type": "array", "items": { "type": "string" }, "description": "タグ" },
+              "provenance": {
+                "enum": ["human", "ai-assign", "ai-draft", "doc"],
+                "description": "来歴。human=人手 / ai-assign=AI割当 / ai-draft=AI起草 / doc=文書根拠。renderer が小バッジ表示（✓=doc / ▲=ai-assign / ✎=ai-draft）"
+              },
+              "refPath": { "type": "string", "description": "根拠文書・ソースへの参照パス" }
+            }
+          },
+          "link": { "type": "string", "description": "同一プロジェクト内の diagram ID。クリック（編集モードは Alt+クリック）でその図へドリルダウン" },
+          "href": { "type": "string", "description": "外部 URL リンク（任意）" },
+          "style": {
+            "type": "object",
+            "description": "個別スタイル上書き。fill/stroke/strokeWidth/dash/textColor/opacity",
+            "properties": {
+              "fill": { "type": "string" }, "stroke": { "type": "string" },
+              "strokeWidth": { "type": "number" }, "dash": { "type": "string" },
+              "textColor": { "type": "string" }, "opacity": { "type": "number" },
+              "accent": { "type": "boolean", "description": "true でアクセント色（抑えたミント）を適用" }
+            }
+          }
+        }
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "from", "to"],
+        "properties": {
+          "id": { "type": "string" },
+          "from": { "type": "string", "description": "'nodeId' または 'nodeId:portId'" },
+          "to": { "type": "string", "description": "'nodeId' または 'nodeId:portId'" },
+          "relationId": { "type": "string", "description": "MBSE グローバル関係台帳（project.relations）の関係ID。指定時、rel と見た目を台帳から実体化（edge 側の明示 rel/preset が優先）。from/to は node ローカル参照のまま" },
+          "label": { "type": "string" },
+          "kind": { "enum": ["orthogonal", "elbow", "straight", "curve"], "default": "orthogonal", "description": "経路の描き方（orthogonal=角丸カギ線 / elbow=角のあるカギ線）" },
+          "rel": {
+            "enum": ["flow", "realizes", "generalizes", "composes", "aggregates", "associates", "depends", "satisfies", "verifies", "refines", "allocates", "traces", "signal", "bus", "itemFlow"],
+            "description": "型付き意味関係（MBSE/SysML）。意味データとして保持し、見た目は REL_PRESETS で EDGE_PRESETS へ写像される（明示 preset/arrow が優先）。Stage 4 の relation.rel と同一語彙。satisfies/verifies/refines/allocates/traces は破線矢印を共有し区別は rel 名が担う。"
+          },
+          "preset": {
+            "enum": ["flow", "dependency", "generalization", "realization", "composition", "aggregation", "association", "signal", "bus", "item-flow"],
+            "description": "SysML/UML 意味プリセット。arrowStart/arrowEnd/line へ展開される（明示指定が優先）。composition/aggregation は from 側=全体（菱形が from に付く）"
+          },
+          "arrowStart": {
+            "enum": ["none", "arrow", "arrow-open", "triangle", "triangle-open", "diamond", "diamond-open", "circle", "circle-open", "tee"],
+            "description": "始端の矢印頭。triangle-open=汎化 / diamond=コンポジション / diamond-open=集約"
+          },
+          "arrowEnd": {
+            "enum": ["none", "arrow", "arrow-open", "triangle", "triangle-open", "diamond", "diamond-open", "circle", "circle-open", "tee"],
+            "description": "終端の矢印頭"
+          },
+          "line": { "enum": ["solid", "dashed", "dotted", "thick", "thin", "longdash"], "default": "solid", "description": "線種。dashed=依存/実現、thick=バス" },
+          "arrow": { "enum": ["end", "start", "both", "none"], "description": "旧形式（後方互換）。arrowStart/arrowEnd 未指定時のみ解釈される" },
+          "waypoints": {
+            "type": "array",
+            "description": "手動経由点（論理座標）。指定時は自動ルーティングよりこちらを優先",
+            "items": {
+              "type": "object",
+              "required": ["x", "y"],
+              "properties": { "x": { "type": "number" }, "y": { "type": "number" } }
+            }
+          },
+          "style": {
+            "type": "object",
+            "properties": {
+              "stroke": { "type": "string" }, "strokeWidth": { "type": "number" },
+              "dash": { "type": "string" }, "opacity": { "type": "number" },
+              "accent": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "groups": {
+      "type": "array",
+      "description": "囲みコンテナ。platform は iso/webgl で積層プレートとして描画される",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "kind": { "enum": ["container", "swimlane", "platform"], "default": "container" },
+          "members": { "type": "array", "items": { "type": "string" } },
+          "pad": { "type": "number", "description": "members から矩形を計算するときの余白（省略時はレンダラ既定 24／iso 40）。GRAPH_CONTRACT §7.4 の入れ子コンテナは外側ほど大きい pad を持つ" },
+          "layer": { "type": "string" },
+          "x": { "type": "number" }, "y": { "type": "number" },
+          "w": { "type": "number" }, "h": { "type": "number" },
+          "style": {
+            "type": "object",
+            "properties": {
+              "fill": { "type": "string" }, "stroke": { "type": "string" },
+              "dash": { "type": "string" }, "opacity": { "type": "number" },
+              "hatch": { "type": "boolean", "description": "platform 縁の細ハッチ装飾" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

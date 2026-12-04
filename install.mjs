@@ -1,0 +1,250 @@
+#!/usr/bin/env node
+// install.mjs — tazuna を使う側のリポジトリへ入れる・更新する。ネットワークには触れない。
+//
+//   cd <使うリポジトリ>
+//   node <パッケージ>/install.mjs                 # 初めて入れる（差分を見せて書く）
+//   node <パッケージ>/install.mjs --update        # 何が変わるかを見せるだけ
+//   node <パッケージ>/install.mjs --update --yes  # 置き換える
+//   node <パッケージ>/install.mjs --update --yes --force  # 手で変えたファイルがあっても置き換える
+//   オプション: --target <リポジトリ>（既定: いまの場所） --parts engine,repo-map,code-map,docs,skills（既定: 全部）
+//             --no-claude-md（CLAUDE.md に確認ゲートの節を書かない）
+//
+// 入る場所:
+//   engine/            → tools/tazuna/engine/
+//   repo-map/          → tools/tazuna/repo-map/
+//   code-map/          → tools/tazuna/code-map/
+//   docs/              → tools/tazuna/docs/
+//   skills/<name>/     → .claude/skills/<name>/
+//   VERSION README.md LICENSE → tools/tazuna/
+//   skills/tazuna-gate/CLAUDE_SECTION.md → CLAUDE.md の印（tazuna:gate:start〜end）の間（無ければ末尾に足す）
+// 決まり:
+//   - tazuna.config.json（そのリポジトリ専用の設定）は作らない・上書きしない・消さない
+//   - 作業用の一時物（scratchpad/ dist/ node_modules/ __pycache__/）は触らない
+//   - 入れた先にあってパッケージに無いファイルは、更新のときに消す（配ったフォルダは直接いじらない決まりのため）
+//   - 入れたファイルのハッシュを tools/tazuna/.installed.json に残す。更新のとき、手で変えた・足したファイルを
+//     名指しで出し、--force が無ければ書かずに止める（更新で黙って消えないように）
+//   - CLAUDE.md は印の間だけ書く。印の外は触らない。印の間を手で変えていたら、ほかのファイルと同じく --force が無ければ止まる
+// 依存ゼロ（Node 18+ の標準モジュールのみ）。
+
+import { createHash } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const PKG = dirname(fileURLToPath(import.meta.url));
+const CONFIG = 'tazuna.config.json';
+const RECORD = 'tools/tazuna/.installed.json';
+const KEEP_DIRS = ['scratchpad', 'dist', 'node_modules', '__pycache__', '.git'];
+const toPosix = (p) => p.split(sep).join('/');
+const hash = (p) => createHash('sha256').update(readFileSync(p)).digest('hex');
+const hashText = (t) => createHash('sha256').update(t).digest('hex');
+const CLAUDE_MD = 'CLAUDE.md';
+const SECTION_SRC = join(PKG, 'skills', 'tazuna-gate', 'CLAUDE_SECTION.md');
+const MARK_START = '<!-- tazuna:gate:start（install.mjs が書く。印の間は更新で置き換わる。変えたいことは印の外に書く） -->';
+const MARK_END = '<!-- tazuna:gate:end -->';
+const MARK_RE = /<!-- tazuna:gate:start[^>]*-->\n?([\s\S]*?)<!-- tazuna:gate:end -->/;
+
+// CLAUDE.md の確認ゲートの節をどうするか。{ action: 'add'|'update'|'same'|'none', text, body, current }
+export function claudeMdPlan(target, parts, enabled = true) {
+  if (!enabled || !parts.includes('skills') || !existsSync(SECTION_SRC)) return { action: 'none' };
+  const body = readFileSync(SECTION_SRC, 'utf8').replace(/\s+$/, '') + '\n';
+  const p = join(target, CLAUDE_MD);
+  const old = existsSync(p) ? readFileSync(p, 'utf8') : '';
+  const block = `${MARK_START}\n${body}${MARK_END}`;
+  const m = old.match(MARK_RE);
+  if (!m) {
+    const sep = !old ? '' : old.endsWith('\n\n') ? '' : old.endsWith('\n') ? '\n' : '\n\n';
+    return { action: 'add', text: old + sep + block + '\n', body, current: null };
+  }
+  if (m[1] === body) return { action: 'same', body, current: m[1] };
+  return { action: 'update', text: old.replace(MARK_RE, block), body, current: m[1] };
+}
+
+function walk(dir, base = dir, out = []) {
+  if (!existsSync(dir)) return out;
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    if (KEEP_DIRS.includes(e.name)) continue;
+    const p = join(dir, e.name);
+    if (e.isDirectory()) walk(p, base, out);
+    else if (e.isFile()) out.push(toPosix(relative(base, p)));
+  }
+  return out.sort();
+}
+
+// パッケージの中身 → 入れる先の対応 [{src, dst, part}]（dst は対象リポジトリからの相対パス）
+function mapping(parts) {
+  const out = [];
+  const add = (srcDir, dstDir, part) => {
+    for (const rel of walk(join(PKG, srcDir))) {
+      if (rel.split('/').pop() === CONFIG) continue;
+      out.push({ src: join(PKG, srcDir, rel), dst: toPosix(join(dstDir, rel)), part });
+    }
+  };
+  if (parts.includes('engine')) add('engine', 'tools/tazuna/engine', 'engine');
+  if (parts.includes('repo-map') && existsSync(join(PKG, 'repo-map'))) add('repo-map', 'tools/tazuna/repo-map', 'repo-map');
+  if (parts.includes('code-map') && existsSync(join(PKG, 'code-map'))) add('code-map', 'tools/tazuna/code-map', 'code-map');
+  if (parts.includes('docs')) add('docs', 'tools/tazuna/docs', 'docs');
+  if (parts.includes('skills') && existsSync(join(PKG, 'skills'))) {
+    for (const name of readdirSync(join(PKG, 'skills'))) {
+      if (statSync(join(PKG, 'skills', name)).isDirectory()) add(join('skills', name), join('.claude/skills', name), 'skills');
+    }
+  }
+  for (const f of ['VERSION', 'README.md', 'LICENSE']) {
+    if (existsSync(join(PKG, f))) out.push({ src: join(PKG, f), dst: `tools/tazuna/${f}`, part: 'meta' });
+  }
+  return out;
+}
+
+// 入れる先の、パッケージが持っている領域（ここにあってパッケージに無いもの＝更新で消える）
+function ownedFiles(target, parts) {
+  const dirs = [];
+  if (parts.includes('engine')) dirs.push('tools/tazuna/engine');
+  if (parts.includes('repo-map') && existsSync(join(PKG, 'repo-map'))) dirs.push('tools/tazuna/repo-map');
+  if (parts.includes('code-map') && existsSync(join(PKG, 'code-map'))) dirs.push('tools/tazuna/code-map');
+  if (parts.includes('docs')) dirs.push('tools/tazuna/docs');
+  if (parts.includes('skills') && existsSync(join(PKG, 'skills'))) {
+    for (const name of readdirSync(join(PKG, 'skills'))) dirs.push(`.claude/skills/${name}`);
+  }
+  const out = [];
+  for (const d of dirs) for (const rel of walk(join(target, d))) {
+    if (rel.split('/').pop() === CONFIG) continue;
+    out.push(toPosix(join(d, rel)));
+  }
+  return out;
+}
+
+export function plan(target, parts) {
+  const items = mapping(parts);
+  const want = new Set(items.map((i) => i.dst));
+  const added = [], changed = [], same = [];
+  for (const i of items) {
+    const d = join(target, i.dst);
+    if (!existsSync(d)) added.push(i);
+    else if (hash(d) !== hash(i.src)) changed.push(i);
+    else same.push(i);
+  }
+  const removed = ownedFiles(target, parts).filter((f) => !want.has(f));
+  return { items, added, changed, same, removed };
+}
+
+function readRecord(target) {
+  try { return JSON.parse(readFileSync(join(target, RECORD), 'utf8')); } catch { return null; }
+}
+
+// 手で変えた・足したファイル（記録が無ければ null＝見分けられない）
+export function localEdits(target, p, record = readRecord(target)) {
+  if (!record || !record.files) return null;
+  const rec = record.files;
+  const edited = [], added = [];
+  for (const i of p.changed) {
+    if (rec[i.dst] && hash(join(target, i.dst)) !== rec[i.dst]) edited.push(i.dst);
+  }
+  for (const f of p.removed) {
+    if (!rec[f]) added.push(f);
+    else if (hash(join(target, f)) !== rec[f]) edited.push(f);
+  }
+  return { edited, added };
+}
+
+function writeRecord(target, p, version, cm) {
+  const prev = readRecord(target);
+  const files = { ...(prev && prev.files) };
+  for (const f of p.removed) delete files[f];
+  for (const i of p.items) files[i.dst] = hash(i.src);
+  const sorted = Object.fromEntries(Object.keys(files).sort().map((k) => [k, files[k]]));
+  const rec = { _comment: 'install.mjs が書く。手で直さない', version, files: sorted };
+  const section = cm && cm.action !== 'none' ? hashText(cm.body) : prev && prev.claude_md_section;
+  if (section) rec.claude_md_section = section;
+  writeFileSync(join(target, RECORD), JSON.stringify(rec, null, 2) + '\n');
+}
+
+function readVersion(p) {
+  try { return readFileSync(p, 'utf8').trim(); } catch { return null; }
+}
+
+function printPlan(p, from, to, cm) {
+  console.log(`tazuna ${from ? `${from} → ` : ''}${to}`);
+  console.log(`  追加 ${p.added.length}・変更 ${p.changed.length}・削除 ${p.removed.length}・同じ ${p.same.length}`);
+  const show = (mark, list) => { for (const x of list) console.log(`  ${mark} ${typeof x === 'string' ? x : x.dst}`); };
+  show('+', p.added);
+  show('~', p.changed);
+  show('-', p.removed);
+  if (cm && cm.action === 'add') console.log(`  + ${CLAUDE_MD}（確認ゲートの節を印つきで足す）`);
+  if (cm && cm.action === 'update') console.log(`  ~ ${CLAUDE_MD}（確認ゲートの節を置き換える）`);
+}
+
+export function main(argv = process.argv.slice(2)) {
+  const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
+  const has = (n) => argv.includes(n);
+  if (has('-h') || has('--help')) {
+    console.log('使い方: node install.mjs [--target <リポジトリ>] [--update [--yes [--force]]] [--parts engine,repo-map,code-map,docs,skills] [--no-claude-md]');
+    return 0;
+  }
+  const target = resolve(opt('--target') || process.cwd());
+  const parts = (opt('--parts') || 'engine,repo-map,code-map,docs,skills').split(',').map((s) => s.trim()).filter(Boolean);
+  for (const p of parts) if (!['engine', 'repo-map', 'code-map', 'docs', 'skills'].includes(p)) { console.error(`誤り: 知らない部品 ${p}`); return 2; }
+  if (resolve(target) === resolve(PKG)) { console.error('誤り: パッケージ自身には入れられません。使うリポジトリの直下で実行してください'); return 2; }
+  if (!existsSync(join(target, '.git'))) {
+    console.error(`誤り: ${target} は git リポジトリの直下ではありません。使うリポジトリの直下で実行するか --target で指定してください`);
+    return 2;
+  }
+  const update = has('--update');
+  const from = readVersion(join(target, 'tools/tazuna/VERSION'));
+  const to = readVersion(join(PKG, 'VERSION')) || '(版なし)';
+  const p = plan(target, parts);
+  const cm = claudeMdPlan(target, parts, !has('--no-claude-md'));
+
+  if (!update && (from || p.changed.length || p.removed.length)) {
+    printPlan(p, from, to, cm);
+    console.error('\nすでに入っています。更新は --update で差分を確かめてから --update --yes で行ってください');
+    return 3;
+  }
+  printPlan(p, from, to, cm);
+  const local = localEdits(target, p);
+  // CLAUDE.md の印の間を手で変えていたら、ほかの手の変更と同じに扱う
+  const rec = readRecord(target);
+  if (local && cm.action === 'update' && rec && rec.claude_md_section && hashText(cm.current) !== rec.claude_md_section) {
+    local.edited.push(`${CLAUDE_MD}（確認ゲートの印の間）`);
+  }
+  if (local && (local.edited.length || local.added.length)) {
+    console.log('\n⚠ 手で変えた・足したファイルがあります。更新で上書き・削除されます:');
+    for (const f of local.edited) console.log(`  変えた ${f}`);
+    for (const f of local.added) console.log(`  足した ${f}`);
+    console.log(`  残したいものは ${CONFIG}・tazuna/ などツールの外へ移してください（README「上書きされる場所と、されない場所」）`);
+  } else if (!local && update && (p.changed.length || p.removed.length)) {
+    console.log(`\n・${RECORD} が無いので、手で変えたファイルかどうか見分けられません。~ と - の一覧を確かめてください`);
+  }
+  if (update && !has('--yes')) {
+    console.log('\n（見せただけで、書いていません。置き換えるなら --update --yes）');
+    return 0;
+  }
+  if (local && (local.edited.length || local.added.length) && !has('--force')) {
+    console.error('\n止めました（何も書いていません）。移してからやり直すか、上書きしてよければ --force を付けてください');
+    return 4;
+  }
+  for (const i of [...p.added, ...p.changed]) {
+    const d = join(target, i.dst);
+    mkdirSync(dirname(d), { recursive: true });
+    copyFileSync(i.src, d);
+  }
+  for (const f of p.removed) rmSync(join(target, f), { force: true });
+  if (cm.action === 'add' || cm.action === 'update') writeFileSync(join(target, CLAUDE_MD), cm.text);
+  writeRecord(target, p, to, cm);
+
+  console.log(`\n✓ ${update ? '更新' : '導入'}しました（${to}）。git diff で確かめてコミットしてください`);
+  console.log('・tools/tazuna/ と .claude/skills/tazuna-* は次の更新で上書きされます。変えたいことは ' + CONFIG + ' か tazuna/ に書いてください');
+  if (!existsSync(join(target, CONFIG))) {
+    console.log(`・設定（見た目・PPTX のテンプレート）は ${CONFIG} に書きます（無くても既定値で動きます。書き方は tools/tazuna/docs/DECK_FORMAT.md）`);
+  } else {
+    console.log(`・${CONFIG} はそのままです`);
+  }
+  if (cm.action === 'add') console.log(`・${CLAUDE_MD} に確認ゲート（/tazuna-gate）の節を足しました。置き場所などを変えるときは印の外に書いてください`);
+  console.log('・PPTX を出すなら: pip install -r tools/tazuna/docs/requirements.txt');
+  if (parts.includes('repo-map')) console.log('・構造図を作るなら: node tools/tazuna/repo-map/repo_map.mjs init（置き場所は tazuna.config.json の repo_map）');
+  if (parts.includes('code-map')) console.log('・コードの中身の図を作るなら: python3 tools/tazuna/code-map/code_map.py langs（Python・C・JS・VBA とも追加の導入なし）');
+  if (parts.includes('skills')) console.log('・tazuna-auto（統括・当番・ダッシュボード・承認条件・常駐説明者）を立ち上げるなら: node .claude/skills/tazuna-auto/bin/auto.mjs setup --dir tazuna/hub --ask（1 問ずつ選ぶ。今ある設定は引き継ぐ。Claude Code に「tazuna を立ち上げて」でも同じ）');
+  console.log('・.gitignore に足すとよいもの: tools/tazuna/engine/scratchpad/  tools/tazuna/engine/dist/  __pycache__/');
+  return 0;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main();

@@ -1,0 +1,60 @@
+{
+  "meta": {
+    "id": "DG-EXAMPLE-FOUNDRY-ONTOLOGY",
+    "title": "Platform Ontology — Layered Architecture",
+    "caption": "Data / Models → Ontology → Analytics / Workflows / Integrations（Palantir Foundry 参照の積層構成）",
+    "projection": "iso",
+    "theme": "mono-light",
+    "grid": 20,
+    "render3d": "shape"
+  },
+  "layers": [
+    { "id": "src", "label": "Sources", "z": 0, "elevation": 0 },
+    { "id": "ont", "label": "Ontology", "z": 1, "elevation": 300 },
+    { "id": "app", "label": "Applications", "z": 2, "elevation": 600 }
+  ],
+  "groups": [
+    { "id": "plate_data", "label": "Data", "kind": "platform", "layer": "src", "x": 60, "y": 340, "w": 380, "h": 280 },
+    { "id": "plate_models", "label": "Models", "kind": "platform", "layer": "src", "x": 560, "y": 340, "w": 380, "h": 280 },
+    { "id": "plate_ontology", "label": "Ontology", "kind": "platform", "layer": "ont", "x": 20, "y": 60, "w": 960, "h": 620 },
+    { "id": "plate_analytics", "label": "Analytics", "kind": "platform", "layer": "app", "x": 40, "y": 200, "w": 280, "h": 240 },
+    { "id": "plate_workflows", "label": "Workflows", "kind": "platform", "layer": "app", "x": 380, "y": 200, "w": 280, "h": 240 },
+    { "id": "plate_integrations", "label": "Integrations", "kind": "platform", "layer": "app", "x": 720, "y": 200, "w": 240, "h": 240 }
+  ],
+  "nodes": [
+    { "id": "datasets", "type": "block", "label": "Datasets", "icon": "database", "x": 120, "y": 420, "w": 120, "h": 90, "layer": "src" },
+    { "id": "streams", "type": "block", "label": "Streams", "icon": "storage", "x": 280, "y": 460, "w": 110, "h": 80, "layer": "src" },
+    { "id": "models", "type": "block", "label": "Models", "icon": "model", "x": 620, "y": 420, "w": 120, "h": 90, "layer": "src" },
+    { "id": "pipelines", "type": "block", "label": "Pipelines", "icon": "gear", "x": 780, "y": 460, "w": 110, "h": 80, "layer": "src" },
+
+    { "id": "plant", "type": "pictogram", "label": "Plant", "icon": "factory", "x": 380, "y": 140, "w": 110, "h": 90, "layer": "ont" },
+    { "id": "operator", "type": "pictogram", "label": "Operator", "icon": "actor", "x": 220, "y": 260, "w": 100, "h": 84, "layer": "ont" },
+    { "id": "robot_arm", "type": "pictogram", "label": "Robot Arm", "icon": "robot", "x": 100, "y": 420, "w": 110, "h": 90, "layer": "ont" },
+    { "id": "asset", "type": "pictogram", "label": "Asset #731", "icon": "cpu", "x": 420, "y": 360, "w": 100, "h": 84, "layer": "ont",
+      "style": { "accent": true } },
+    { "id": "warehouse", "type": "pictogram", "label": "Warehouse", "icon": "storage", "x": 640, "y": 260, "w": 110, "h": 90, "layer": "ont" },
+    { "id": "truck", "type": "pictogram", "label": "Truck", "icon": "vehicle", "x": 760, "y": 440, "w": 110, "h": 90, "layer": "ont" },
+
+    { "id": "dashboards", "type": "block", "label": "Dashboards", "icon": "chart", "x": 100, "y": 270, "w": 150, "h": 90, "layer": "app" },
+    { "id": "actions", "type": "block", "label": "Actions", "icon": "workflow", "x": 440, "y": 270, "w": 150, "h": 90, "layer": "app",
+      "style": { "accent": true } },
+    { "id": "apis", "type": "block", "label": "APIs", "icon": "api", "x": 770, "y": 270, "w": 140, "h": 90, "layer": "app" }
+  ],
+  "edges": [
+    { "id": "r_records", "from": "operator", "to": "plant", "label": "Records", "kind": "straight", "style": { "accent": true } },
+    { "id": "r_operates", "from": "operator", "to": "robot_arm", "label": "Operates", "kind": "straight" },
+    { "id": "r_produces", "from": "robot_arm", "to": "asset", "label": "Produces", "kind": "straight", "style": { "accent": true } },
+    { "id": "r_generates", "from": "plant", "to": "asset", "label": "Generates", "kind": "straight" },
+    { "id": "r_carries", "from": "asset", "to": "warehouse", "label": "Carries", "kind": "straight", "style": { "accent": true } },
+    { "id": "r_transports", "from": "warehouse", "to": "truck", "label": "Transports", "kind": "straight" },
+
+    { "id": "f_data", "from": "datasets", "to": "robot_arm", "label": "sync", "kind": "straight" },
+    { "id": "f_streams", "from": "streams", "to": "plant", "kind": "straight" },
+    { "id": "f_models", "from": "models", "to": "asset", "label": "health score", "kind": "straight", "style": { "accent": true } },
+    { "id": "f_pipelines", "from": "pipelines", "to": "warehouse", "kind": "straight" },
+
+    { "id": "u_forecast", "from": "plant", "to": "actions", "label": "Update Forecast", "kind": "straight", "style": { "accent": true } },
+    { "id": "u_portfolio", "from": "warehouse", "to": "dashboards", "label": "Optimize Portfolio", "kind": "straight", "style": { "accent": true } },
+    { "id": "u_api", "from": "truck", "to": "apis", "label": "API", "kind": "straight" }
+  ]
+}

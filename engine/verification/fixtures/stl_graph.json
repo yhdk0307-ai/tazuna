@@ -1,0 +1,30 @@
+{
+ "project": {
+  "id": "DGP-SAMPLE-STL",
+  "title": "sample — STL parts in a fictional repository",
+  "entry": "dir",
+  "sourceRoot": "../verification/",
+  "description": "§78.7 の検査用。&graph= で開いた STL を構造図の木の中で見せる。架空の見本。"
+ },
+ "graph": {
+  "nodes": [
+   { "id": ".", "type": "folder", "name": "verification", "icon": "folder", "props": { "path": "" } },
+   { "id": "fixtures", "type": "folder", "name": "fixtures", "parent": ".", "icon": "folder", "props": { "path": "fixtures" } },
+   { "id": "fixtures/cube_10mm.stl", "type": "file", "name": "cube_10mm.stl", "parent": "fixtures", "props": { "path": "fixtures/cube_10mm.stl", "ext": ".stl" } },
+   { "id": "fixtures/open_box.stl", "type": "file", "name": "open_box.stl", "parent": "fixtures", "props": { "path": "fixtures/open_box.stl", "ext": ".stl" } }
+  ],
+  "edges": [
+   { "id": "contains~.~fixtures", "rel": "contains", "from": ".", "to": "fixtures" },
+   { "id": "contains~fixtures~fixtures/cube_10mm.stl", "rel": "contains", "from": "fixtures", "to": "fixtures/cube_10mm.stl" },
+   { "id": "contains~fixtures~fixtures/open_box.stl", "rel": "contains", "from": "fixtures", "to": "fixtures/open_box.stl" }
+  ]
+ },
+ "diagrams": [
+  {
+   "meta": { "id": "dir", "title": "Directory", "projection": "flat" },
+   "select": { "roots": ["."], "depth": 1, "rels": ["contains"], "expanded": [] },
+   "layout": { "algorithm": "tree", "direction": "LR", "nodeSep": 16, "rankSep": 140, "node": { "w": 170, "h": 50 } },
+   "layers": [{ "id": "base" }], "nodes": [], "edges": [], "groups": []
+  }
+ ]
+}

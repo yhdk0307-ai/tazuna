@@ -1,0 +1,199 @@
+{
+ "layout": {
+  "node": {
+   "sub": "below"
+  }
+ },
+ "meta": {
+  "id": "DG-TAZUNA-SERIES",
+  "title": "tazuna シリーズの関係と持っていき方",
+  "projection": "flat",
+  "theme": "mono-light",
+  "grid": 10,
+  "size": {
+   "w": 880,
+   "h": 900
+  }
+ },
+ "layers": [
+  {
+   "id": "base",
+   "label": "System",
+   "z": 0
+  }
+ ],
+ "groups": [
+  {
+   "id": "way",
+   "label": "進め方の型",
+   "kind": "container",
+   "x": 20,
+   "y": 10,
+   "w": 840,
+   "h": 180
+  },
+  {
+   "id": "make",
+   "label": "図と資料を作る道具",
+   "kind": "container",
+   "x": 20,
+   "y": 220,
+   "w": 840,
+   "h": 180
+  },
+  {
+   "id": "basegrp",
+   "label": "共通の土台",
+   "kind": "container",
+   "x": 20,
+   "y": 430,
+   "w": 560,
+   "h": 180
+  },
+  {
+   "id": "other",
+   "label": "別パッケージ",
+   "kind": "container",
+   "x": 610,
+   "y": 430,
+   "w": 250,
+   "h": 180
+  },
+  {
+   "id": "carry",
+   "label": "ほかの PC へ持っていく",
+   "kind": "container",
+   "x": 20,
+   "y": 650,
+   "w": 840,
+   "h": 230
+  }
+ ],
+ "nodes": [
+  {
+   "id": "gate",
+   "type": "function",
+   "label": "確認ゲート",
+   "sublabel": "tazuna-gate",
+   "x": 40,
+   "y": 60,
+   "w": 390,
+   "h": 110
+  },
+  {
+   "id": "auto",
+   "type": "function",
+   "label": "自律研究",
+   "sublabel": "tazuna-auto",
+   "x": 450,
+   "y": 60,
+   "w": 390,
+   "h": 110,
+   "style": {
+    "accent": true
+   }
+  },
+  {
+   "id": "docs",
+   "type": "function",
+   "label": "資料作成",
+   "sublabel": "tazuna-docs",
+   "x": 40,
+   "y": 270,
+   "w": 255,
+   "h": 110
+  },
+  {
+   "id": "repo",
+   "type": "function",
+   "label": "リポジトリ解析",
+   "sublabel": "tazuna-repo-map",
+   "x": 312,
+   "y": 270,
+   "w": 255,
+   "h": 110
+  },
+  {
+   "id": "code",
+   "type": "function",
+   "label": "コード解析",
+   "sublabel": "tazuna-code-map",
+   "x": 585,
+   "y": 270,
+   "w": 255,
+   "h": 110
+  },
+  {
+   "id": "engine",
+   "type": "function",
+   "label": "図エンジン",
+   "sublabel": "箱と線の JSON → 図",
+   "x": 40,
+   "y": 480,
+   "w": 520,
+   "h": 110
+  },
+  {
+   "id": "cad",
+   "type": "function",
+   "label": "CAD",
+   "sublabel": "cad_kit",
+   "x": 630,
+   "y": 480,
+   "w": 210,
+   "h": 110
+  },
+  {
+   "id": "src",
+   "type": "function",
+   "label": "開発元",
+   "sublabel": "リポジトリ",
+   "x": 40,
+   "y": 720,
+   "w": 220,
+   "h": 110
+  },
+  {
+   "id": "pkg",
+   "type": "function",
+   "label": "配布元",
+   "sublabel": "版つきのパッケージ",
+   "x": 330,
+   "y": 720,
+   "w": 220,
+   "h": 110
+  },
+  {
+   "id": "dst",
+   "type": "function",
+   "label": "使う PC",
+   "sublabel": "リポジトリ",
+   "x": 620,
+   "y": 720,
+   "w": 220,
+   "h": 110
+  }
+ ],
+ "edges": [
+  {
+   "id": "e1",
+   "from": "src",
+   "to": "pkg",
+   "kind": "orthogonal",
+   "label": "書き出し"
+  },
+  {
+   "id": "e2",
+   "from": "pkg",
+   "to": "dst",
+   "kind": "orthogonal",
+   "label": "install"
+  },
+  {
+   "id": "e3",
+   "from": "cad",
+   "to": "engine",
+   "kind": "orthogonal"
+  }
+ ]
+}

@@ -1,0 +1,29 @@
+{
+ "meta": { "id": "seq", "title": "Sample sequence", "projection": "flat", "theme": "mono-light", "grid": 10 },
+ "layout": { "algorithm": "sequence" },
+ "layers": [{ "id": "base", "label": "System", "z": 0 }],
+ "groups": [
+  { "id": "s1", "label": "1 Work goes on", "edges": ["m1", "m2", "m3", "m4"] },
+  { "id": "s2", "label": "2 Report at a milestone", "edges": ["m5", "m6"] },
+  { "id": "s3", "label": "3 The owner decides", "edges": ["m7", "m8", "m9"] }
+ ],
+ "nodes": [
+  { "id": "owner", "type": "function", "label": "Owner", "sublabel": "PC, phone", "style": { "accent": true } },
+  { "id": "board", "type": "function", "label": "Board", "sublabel": "HTML" },
+  { "id": "files", "type": "function", "label": "Files", "sublabel": "rules and state" },
+  { "id": "lead", "type": "function", "label": "Lead", "sublabel": "agent" },
+  { "id": "worker", "type": "function", "label": "Worker", "sublabel": "agent" }
+ ],
+ "edges": [
+  { "id": "m1", "from": "lead", "to": "worker", "label": "ask" },
+  { "id": "m2", "from": "worker", "to": "files", "label": "result and verdict" },
+  { "id": "m3", "from": "files", "to": "board", "label": "copy" },
+  { "id": "m4", "from": "files", "to": "lead", "label": "read, go on", "style": { "dash": "6 5" } },
+  { "id": "m5", "from": "worker", "to": "files", "label": "report" },
+  { "id": "m6", "from": "files", "to": "board", "label": "copy" },
+  { "id": "m7", "from": "board", "to": "owner", "label": "read the report", "style": { "dash": "6 5" } },
+  { "id": "m8", "from": "owner", "to": "files", "label": "fix the rules" },
+  { "id": "m9", "from": "lead", "to": "lead", "label": "replan" },
+  { "id": "m10", "from": "lead", "to": "worker", "label": "next ask" }
+ ]
+}

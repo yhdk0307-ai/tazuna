@@ -1,0 +1,5 @@
+{
+  "note": { "id": "string", "title": "string", "blocks": "array" },
+  "tag": { "name": "string" },
+  "notebook": { "notes": "array" }
+}

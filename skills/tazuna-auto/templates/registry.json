@@ -1,0 +1,18 @@
+{
+  "_comment": "登録の一覧のひな形（auto.mjs setup が roles の答えで写す）。<P> はプロジェクトの番号、<NAME> は名前に置き換わる。rules（人に聞かずにマージしてよい場所）は空で始め、人が足す",
+  "sets": {
+    "lead": [
+      { "role": "lead", "label": "統括", "code": "<P>-00", "kind": "role" }
+    ],
+    "tools": [
+      { "role": "docs", "label": "資料作成", "code": "<P>-10", "kind": "role" },
+      { "role": "diagram-tool", "label": "図ツール", "code": "<P>-20", "kind": "role" },
+      { "role": "code-map", "label": "コード解読", "code": "<P>-30", "kind": "role" }
+    ],
+    "research": [
+      { "role": "auto-research", "label": "自律研究", "code": "<P>-40", "kind": "role" },
+      { "role": "explainer", "label": "説明者", "code": "<P>-50", "kind": "role" }
+    ]
+  },
+  "choose": { "lead": ["lead"], "tools": ["lead", "tools"], "research": ["lead", "research"], "all": ["lead", "tools", "research"] }
+}

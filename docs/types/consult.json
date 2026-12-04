@@ -1,0 +1,245 @@
+{
+  "_comment": "文書の種類「コンサル資料」の型。提案先に判断してもらう資料。技術プレゼン（tech_talk）と同じ deck.json・3 ビュー・赤ペンの流れで、違うのは章立て・上限・規約・見た目だけ。規約は MIT ライセンスの外部スキルの規約を参考にした（NOTICE.md）",
+  "id": "consult",
+  "label": "コンサル資料",
+  "version": 1,
+  "chapter_types": [
+    {
+      "id": "proposal",
+      "label": "提案型",
+      "status": "full",
+      "sections": [
+        "表紙",
+        "全体像",
+        "現状",
+        "課題",
+        "打ち手",
+        "進め方",
+        "まとめ"
+      ],
+      "no_from_sections": [
+        "表紙",
+        "全体像",
+        "まとめ"
+      ]
+    },
+    {
+      "id": "report",
+      "label": "報告型",
+      "status": "full",
+      "sections": [
+        "表紙",
+        "全体像",
+        "結論",
+        "根拠",
+        "示唆",
+        "次の一手"
+      ],
+      "no_from_sections": [
+        "表紙",
+        "全体像"
+      ]
+    }
+  ],
+  "layouts": [
+    {
+      "id": "cover",
+      "no": 1,
+      "label": "表紙",
+      "needs_from": false,
+      "expects_from": false,
+      "limits": {
+        "body_items": 2
+      }
+    },
+    {
+      "id": "section",
+      "no": 2,
+      "label": "章扉・目次",
+      "needs_from": false,
+      "expects_from": false,
+      "header": "目次",
+      "limits": {
+        "body_items": 0
+      }
+    },
+    {
+      "id": "message",
+      "no": 3,
+      "label": "メッセージ",
+      "needs_from": true,
+      "limits": {
+        "body_items": 1
+      }
+    },
+    {
+      "id": "figure_text",
+      "no": 4,
+      "label": "図＋説明",
+      "needs_from": true,
+      "primary": true,
+      "figures": 1
+    },
+    {
+      "id": "figure_only",
+      "no": 5,
+      "label": "図のみ",
+      "needs_from": true,
+      "figures": 1,
+      "limits": {
+        "body_items": 0
+      }
+    },
+    {
+      "id": "compare",
+      "no": 6,
+      "label": "比較（2 列）",
+      "needs_from": true,
+      "columns": 2,
+      "limit_scope": "column"
+    },
+    {
+      "id": "summary",
+      "no": 7,
+      "label": "まとめ・行動喚起",
+      "needs_from": false,
+      "expects_from": false
+    },
+    {
+      "id": "columns3",
+      "no": 8,
+      "label": "3 列",
+      "needs_from": true,
+      "columns": 3,
+      "limit_scope": "column",
+      "callout": true,
+      "limits": {
+        "column_heading_chars": 15,
+        "body_items": 3,
+        "body_item_chars": 30,
+        "callout_items": 1,
+        "callout_chars": 40
+      },
+      "_comment": "並ぶ 3 点（手順・観点・基準など）。列 = 見出し（props.columns）＋ 短い文（column 0〜2）。column の無い文は列の下の 1 行（まとめ）"
+    }
+  ],
+  "_rules_comment": "文の書き方の規約（deck_model が警告にする）。技術プレゼンの規約に加えて、タイトルは常体（です／ます止めにしない）・下部の結論帯を使わない（結論はタイトルへ）",
+  "rules": [
+    "one_sentence_per_item",
+    "no_period_single_sentence",
+    "no_desu_masu_title",
+    "no_callout_band"
+  ],
+  "roles": [
+    {
+      "id": "結論",
+      "level": "high"
+    },
+    {
+      "id": "内容",
+      "level": "high"
+    },
+    {
+      "id": "考察",
+      "level": "high"
+    },
+    {
+      "id": "注釈",
+      "level": "mid"
+    },
+    {
+      "id": "理由",
+      "level": "mid"
+    },
+    {
+      "id": "補足",
+      "level": "low"
+    },
+    {
+      "id": "別案",
+      "level": "low"
+    }
+  ],
+  "placement": {
+    "_comment": "情報レベル → 置き場所。title はアクションタイトル（slide の name）専用で、文の役割からは選ばれない",
+    "text": {
+      "high": "body",
+      "mid": "notes",
+      "low": "appendix"
+    },
+    "figure": {
+      "none": "body",
+      "high": "body",
+      "mid": "appendix",
+      "low": "appendix"
+    }
+  },
+  "warning_levels": {
+    "_comment": "警告の優先度（要対応 / 確認 / 参考）。ここに無い警告は deck_model.WARNING_LEVELS の既定。layouts[].expects_from=false と chapter_types[].no_from_sections の章では W_NO_FROM を出さない（根拠を求めない所）",
+    "W_TODO": "要対応",
+    "W_TITLE_MISSING": "要対応",
+    "W_COLUMNS": "要対応",
+    "W_TIME": "要対応",
+    "W_TITLE_LONG": "確認",
+    "W_LEAD_LONG": "確認",
+    "W_BODY_COUNT": "確認",
+    "W_BODY_LONG": "確認",
+    "W_COLUMN_HEAD_LONG": "確認",
+    "W_NOTES_LONG": "確認",
+    "W_NO_FIGURE": "確認",
+    "W_NO_SOURCE": "確認",
+    "W_EMPTY_CHAPTER": "確認",
+    "W_SECTION": "確認",
+    "W_NO_FROM": "確認",
+    "W_UNUSED_EVIDENCE": "参考",
+    "W_TREE_DEEP": "参考",
+    "W_STAGE_MISSING": "参考",
+    "W_MULTI_SENTENCE": "確認",
+    "W_TRAILING_PERIOD": "参考",
+    "W_TITLE_DESU_MASU": "確認",
+    "W_CALLOUT_BAND": "確認",
+    "W_PART_UNKNOWN": "要対応", "W_PART_DATA": "要対応", "W_SCRIPT_TIME": "要対応", "W_TREE_DRIFT": "確認", "W_CAPTION_DUP": "確認"
+  },
+  "places": [
+    {
+      "id": "title",
+      "label": "タイトル",
+      "content": "アクションタイトル（結論を言い切る 1 文）"
+    },
+    {
+      "id": "body",
+      "label": "スライド本体",
+      "content": "高: 結論・内容・考察"
+    },
+    {
+      "id": "notes",
+      "label": "ノート（話す原稿）",
+      "content": "中: 理由・注釈"
+    },
+    {
+      "id": "appendix",
+      "label": "予備スライド（本編の後ろ）",
+      "content": "低: 補足・別案"
+    }
+  ],
+  "figure_types": [
+    "グラフ",
+    "ダイアグラム",
+    "写真",
+    "イラスト",
+    "表"
+  ],
+  "limits": {
+    "title_chars": 40,
+    "body_items": 3,
+    "body_item_chars": 30,
+    "notes_chars_per_minute": 300,
+    "_comment": "超えたら警告（止めない）。タイトルは結論を 1 行で（約 40 字）。layouts[].limits が個別に上書きする"
+  },
+  "_theme_comment": "この種類の既定の見た目（tazuna.config.json の theme がさらに上書きする）。見出しは明朝、本文はゴシック（2 書体まで）。図は角丸を使わない（作図の決まり・SKILL.md）",
+  "theme": {
+    "fonts": {
+      "heading": "\"Yu Mincho\",\"YuMincho\",\"Hiragino Mincho ProN\",\"Noto Serif JP\",\"IPAPMincho\",serif"
+    }
+  }
+}

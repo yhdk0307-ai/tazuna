@@ -1,0 +1,14 @@
+{
+  "_comment": "運用の宣言（ひな形）。どのプロジェクトに、どの役（定期実行）があるか。auto.mjs bootstrap が貼る文を作り、auto.mjs ops が点検し、ダッシュボードの How It Works → Operation に一覧が出る。project が * の役は、各プロジェクトの統括がそれぞれ持つ。",
+  "projects": [
+    { "code": "P0", "name": "運用", "instruction": "ops/P0.md" }
+  ],
+  "duties": [
+    { "id": "hub-duty", "model": "sonnet", "project": "P0", "thread": "P0-10", "role": "hub-duty", "cron": "16 * * * *", "prompt": "ops/hub-duty.md",
+      "what": "人の答えを拾って担当の印を付け、押したボタンの札を決め、止まりを数え、main が変わっていれば配信する（決まった処理はスクリプト。AI は PR のマージだけ）", "seen": "patrol", "max_gap_h": 3 },
+    { "id": "ops-check", "project": "P0", "thread": "P0-30", "role": "ops-check", "cron": "CRON_TZ=Asia/Tokyo 20 9 * * *", "prompt": "ops/ops-check.md",
+      "what": "宣言と実際の差（止まった役）を見て、定期実行を作り直す", "seen": "thread:ops-check", "max_gap_h": 30 },
+    { "id": "inbox", "model": "haiku", "project": "*", "thread": "", "role": "inbox", "cron": "CRON_TZ=Asia/Tokyo 40 7,18 * * *", "prompt": "ops/inbox.md",
+      "what": "自分宛て（人の答え・プロジェクト間の依頼・IDEA）を読んで実施する。番人（auto.mjs watch）で自分宛てが増えたら起きて読み、答えを担当スレッドへ渡す", "seen": "handoff", "max_gap_h": 14 }
+  ]
+}

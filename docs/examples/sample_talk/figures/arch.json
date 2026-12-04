@@ -1,0 +1,116 @@
+{
+  "meta": {
+    "id": "arch",
+    "title": "半自動化の流れ（読み込み → 下書き → 人の仕上げ）",
+    "caption": "見本の図（架空）。f_arch が props.diagram で指す",
+    "projection": "flat",
+    "theme": "mono-light",
+    "grid": 20
+  },
+  "layers": [
+    {
+      "id": "main",
+      "label": "Main",
+      "z": 0,
+      "elevation": 0
+    }
+  ],
+  "groups": [],
+  "nodes": [
+    {
+      "id": "tables",
+      "type": "block",
+      "label": "元の表 3 つ",
+      "x": 0,
+      "y": 0,
+      "w": 180,
+      "h": 80
+    },
+    {
+      "id": "load",
+      "type": "block",
+      "label": "❶ 読み込み・集計",
+      "x": 260,
+      "y": 0,
+      "w": 200,
+      "h": 80
+    },
+    {
+      "id": "draft",
+      "type": "block",
+      "label": "❷ 下書き",
+      "x": 540,
+      "y": 0,
+      "w": 200,
+      "h": 80
+    },
+    {
+      "id": "finish",
+      "type": "block",
+      "label": "❸ 人の仕上げ",
+      "x": 820,
+      "y": 0,
+      "w": 200,
+      "h": 80,
+      "style": {
+        "accent": true
+      }
+    },
+    {
+      "id": "script",
+      "type": "block",
+      "label": "スクリプト（自動）",
+      "x": 260,
+      "y": -160,
+      "w": 480,
+      "h": 60
+    },
+    {
+      "id": "person",
+      "type": "block",
+      "label": "担当者（所見を書く）",
+      "x": 820,
+      "y": -160,
+      "w": 200,
+      "h": 60
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "tables",
+      "to": "load",
+      "kind": "straight"
+    },
+    {
+      "id": "e2",
+      "from": "load",
+      "to": "draft",
+      "kind": "straight"
+    },
+    {
+      "id": "e3",
+      "from": "draft",
+      "to": "finish",
+      "kind": "straight"
+    },
+    {
+      "id": "e4",
+      "from": "script",
+      "to": "load",
+      "kind": "straight"
+    },
+    {
+      "id": "e5",
+      "from": "script",
+      "to": "draft",
+      "kind": "straight"
+    },
+    {
+      "id": "e6",
+      "from": "person",
+      "to": "finish",
+      "kind": "straight"
+    }
+  ]
+}

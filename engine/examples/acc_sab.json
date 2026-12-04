@@ -1,0 +1,127 @@
+{
+  "meta": {
+    "id": "DG-EXAMPLE-ACC-SAB",
+    "title": "ACC System Architecture [SAB]",
+    "caption": "ACC system architecture using the System Architecture Blank [SAB] diagram",
+    "projection": "flat",
+    "theme": "mono-light",
+    "grid": 20,
+    "size": { "w": 1420, "h": 960 }
+  },
+  "layers": [{ "id": "base", "label": "System", "z": 0 }],
+  "groups": [
+    { "id": "g_vehicle", "label": "Vehicle System", "kind": "container", "x": 40, "y": 30, "w": 1160, "h": 150 },
+    { "id": "g_driver", "label": "Driver", "kind": "container", "x": 40, "y": 240, "w": 220, "h": 500 },
+    { "id": "g_acc", "label": "ACC System", "kind": "container", "x": 380, "y": 240, "w": 560, "h": 560,
+      "style": { "fill": "var(--de-accent-soft)", "opacity": 0.5 } },
+    { "id": "g_target", "label": "Target Vehicle", "kind": "container", "x": 1180, "y": 240, "w": 200, "h": 400 }
+  ],
+  "nodes": [
+    { "id": "instr_cluster", "type": "function", "label": "Provide Vehicle Status", "sublabel": "Instrument Cluster", "icon": "display",
+      "x": 60, "y": 70, "w": 190, "h": 90,
+      "ports": [
+        { "id": "p_status_in", "side": "bottom", "offset": 0.5, "label": "Status", "kind": "in" }
+      ] },
+    { "id": "steering", "type": "function", "label": "Monitor Driver Inputs", "sublabel": "Steering Controls", "icon": "gear",
+      "x": 290, "y": 70, "w": 190, "h": 90,
+      "ports": [
+        { "id": "p_driver_in", "side": "bottom", "offset": 0.25, "label": "Driver", "kind": "in" },
+        { "id": "p_acc_out", "side": "bottom", "offset": 0.75, "label": "ACC", "kind": "out" }
+      ] },
+    { "id": "powertrain", "type": "function", "label": "Control Power Delivery", "sublabel": "Powertrain System", "icon": "engine",
+      "x": 520, "y": 70, "w": 190, "h": 90,
+      "ports": [
+        { "id": "p_supp", "side": "bottom", "offset": 0.5, "label": "Supplemental Power", "kind": "in" },
+        { "id": "p_drv", "side": "left", "offset": 0.5, "label": "Driver-Powertrain", "kind": "in" }
+      ] },
+    { "id": "speed_sense", "type": "function", "label": "Sense Host Vehicle Speed", "sublabel": "Speed Sensing", "icon": "sensor",
+      "x": 750, "y": 70, "w": 200, "h": 90,
+      "ports": [
+        { "id": "p_host_out", "side": "bottom", "offset": 0.5, "label": "Host Speed", "kind": "out" }
+      ] },
+    { "id": "braking", "type": "function", "label": "Control Braking", "sublabel": "Braking System", "icon": "brake",
+      "x": 990, "y": 70, "w": 180, "h": 90,
+      "ports": [
+        { "id": "p_active", "side": "bottom", "offset": 0.3, "label": "Active Braking", "kind": "in" },
+        { "id": "p_apply", "side": "bottom", "offset": 0.75, "label": "Apply", "kind": "in" }
+      ] },
+    { "id": "observe", "type": "function", "label": "Observe Status", "sublabel": "Driver", "icon": "actor",
+      "x": 60, "y": 280, "w": 180, "h": 70 },
+    { "id": "control_acc", "type": "function", "label": "Control ACC", "sublabel": "Driver", "icon": "actor",
+      "x": 60, "y": 400, "w": 180, "h": 160,
+      "ports": [
+        { "id": "p_on", "side": "right", "offset": 0.2, "label": "ON", "kind": "out" },
+        { "id": "p_speed", "side": "right", "offset": 0.45, "label": "Desired Speed", "kind": "out" },
+        { "id": "p_off", "side": "right", "offset": 0.7, "label": "OFF", "kind": "out" },
+        { "id": "p_gap", "side": "right", "offset": 0.9, "label": "Desired Gap", "kind": "out" }
+      ] },
+    { "id": "drive", "type": "function", "label": "Drive Vehicle", "sublabel": "Driver", "icon": "actor",
+      "x": 60, "y": 620, "w": 180, "h": 100,
+      "ports": [
+        { "id": "p_brake_out", "side": "right", "offset": 0.3, "label": "Apply Brake", "kind": "out" },
+        { "id": "p_accel", "side": "right", "offset": 0.7, "label": "Accel/Decel", "kind": "out" }
+      ] },
+    { "id": "maintain_dist", "type": "function", "label": "Maintain Distance", "sublabel": "ACC", "icon": "radar",
+      "x": 420, "y": 300, "w": 190, "h": 170, "style": { "accent": true },
+      "ports": [
+        { "id": "p_on", "side": "left", "offset": 0.2, "label": "ON", "kind": "in" },
+        { "id": "p_gap", "side": "left", "offset": 0.45, "label": "Desired Gap", "kind": "in" },
+        { "id": "p_rel_d", "side": "right", "offset": 0.35, "label": "Relative Distance", "kind": "in" },
+        { "id": "p_rel_s", "side": "right", "offset": 0.65, "label": "Relative Speed", "kind": "in" },
+        { "id": "p_brake", "side": "top", "offset": 0.8, "label": "Active Braking", "kind": "out" },
+        { "id": "p_set", "side": "bottom", "offset": 0.5, "label": "Set Speed", "kind": "out" }
+      ] },
+    { "id": "locate", "type": "function", "label": "Locate Targets", "sublabel": "ACC", "icon": "satellite",
+      "x": 700, "y": 300, "w": 190, "h": 110, "style": { "accent": true },
+      "ports": [
+        { "id": "p_tgt_in", "side": "right", "offset": 0.5, "label": "Target Sensing IF", "kind": "in" },
+        { "id": "p_pos", "side": "bottom", "offset": 0.35, "label": "Position", "kind": "out" },
+        { "id": "p_spd", "side": "bottom", "offset": 0.7, "label": "Speed", "kind": "out" }
+      ] },
+    { "id": "calc_rel", "type": "function", "label": "Calculate Relative Parameters", "sublabel": "ACC", "icon": "model",
+      "x": 700, "y": 470, "w": 190, "h": 120, "style": { "accent": true },
+      "ports": [
+        { "id": "p_host", "side": "top", "offset": 0.85, "label": "Host Speed", "kind": "in" },
+        { "id": "p_out_d", "side": "left", "offset": 0.35, "label": "Rel. Distance", "kind": "out" },
+        { "id": "p_out_s", "side": "left", "offset": 0.7, "label": "Rel. Speed", "kind": "out" }
+      ] },
+    { "id": "maintain_speed", "type": "function", "label": "Maintain Speed", "sublabel": "ACC", "icon": "signal",
+      "x": 420, "y": 620, "w": 190, "h": 140, "style": { "accent": true },
+      "ports": [
+        { "id": "p_on", "side": "left", "offset": 0.25, "label": "ON", "kind": "in" },
+        { "id": "p_desired", "side": "left", "offset": 0.5, "label": "Desired Speed", "kind": "in" },
+        { "id": "p_off", "side": "left", "offset": 0.75, "label": "OFF", "kind": "in" },
+        { "id": "p_set", "side": "top", "offset": 0.5, "label": "Set Speed", "kind": "in" },
+        { "id": "p_power", "side": "right", "offset": 0.5, "label": "Supplemental Power", "kind": "out" }
+      ] },
+    { "id": "target_kin", "type": "function", "label": "Provide Target Vehicle Kinematics", "sublabel": "Target Vehicle", "icon": "vehicle",
+      "x": 1200, "y": 300, "w": 160, "h": 300,
+      "ports": [
+        { "id": "p_out", "side": "left", "offset": 0.3, "label": "Kinematics", "kind": "out" },
+        { "id": "p_brake_sig", "side": "left", "offset": 0.75, "label": "Brake Signal", "kind": "out" }
+      ] }
+  ],
+  "edges": [
+    { "id": "e_status", "from": "observe", "to": "instr_cluster:p_status_in", "label": "Status", "kind": "orthogonal", "arrow": "start" },
+    { "id": "e_driver_steer", "from": "control_acc", "to": "steering:p_driver_in", "label": "Driver-Steering", "kind": "orthogonal" },
+    { "id": "e_acc_ic", "from": "maintain_speed", "to": "instr_cluster", "label": "ACC Status_Speed", "kind": "orthogonal" },
+    { "id": "e_dist_ic", "from": "maintain_dist", "to": "instr_cluster", "label": "ACC Status_Distance", "kind": "orthogonal" },
+    { "id": "e_on_dist", "from": "control_acc:p_on", "to": "maintain_dist:p_on", "label": "ON Command", "style": { "accent": true } },
+    { "id": "e_gap", "from": "control_acc:p_gap", "to": "maintain_dist:p_gap", "label": "Desired Gap", "style": { "accent": true } },
+    { "id": "e_on_speed", "from": "control_acc:p_on", "to": "maintain_speed:p_on", "label": "ON Command" },
+    { "id": "e_desired", "from": "control_acc:p_speed", "to": "maintain_speed:p_desired", "label": "Desired Speed", "style": { "accent": true } },
+    { "id": "e_off", "from": "control_acc:p_off", "to": "maintain_speed:p_off", "label": "OFF Command" },
+    { "id": "e_set", "from": "maintain_dist:p_set", "to": "maintain_speed:p_set", "label": "Set Speed", "style": { "accent": true } },
+    { "id": "e_rel_d", "from": "calc_rel:p_out_d", "to": "maintain_dist:p_rel_d", "label": "Relative Distance", "style": { "accent": true } },
+    { "id": "e_rel_s", "from": "calc_rel:p_out_s", "to": "maintain_dist:p_rel_s", "label": "Relative Speed", "style": { "accent": true } },
+    { "id": "e_pos", "from": "locate:p_pos", "to": "calc_rel", "label": "Target Vehicle Position" },
+    { "id": "e_spd", "from": "locate:p_spd", "to": "calc_rel", "label": "Target Vehicle Speed" },
+    { "id": "e_host", "from": "speed_sense:p_host_out", "to": "calc_rel:p_host", "label": "Host Speed", "style": { "accent": true } },
+    { "id": "e_tgt", "from": "target_kin:p_out", "to": "locate:p_tgt_in", "label": "Target Vehicle Data", "style": { "accent": true } },
+    { "id": "e_brake_sig", "from": "target_kin:p_brake_sig", "to": "braking", "label": "Brake Signal" },
+    { "id": "e_active", "from": "maintain_dist:p_brake", "to": "braking:p_active", "label": "Active Braking", "style": { "accent": true } },
+    { "id": "e_power", "from": "maintain_speed:p_power", "to": "powertrain:p_supp", "label": "Supplemental Power", "style": { "accent": true } },
+    { "id": "e_apply", "from": "drive:p_brake_out", "to": "braking:p_apply", "label": "Apply Brake" },
+    { "id": "e_accel", "from": "drive:p_accel", "to": "powertrain:p_drv", "label": "Accel / Decel" }
+  ]
+}

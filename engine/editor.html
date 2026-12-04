@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagram Engine — Editor</title>
+<link rel="stylesheet" href="./src/theme.css">
+<style>html, body { margin: 0; height: 100%; overflow: hidden; }</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+  import './src/renderers/flat_svg.js';
+  import './src/renderers/iso_svg.js';
+  import './src/renderers/webgl_three.js';
+  import { DiagramEditor } from './src/editor.js';
+  import { isStlUrl } from './src/stl.js';
+  import { openStlFromUrl } from './src/stl_view.js';
+
+  const params = new URLSearchParams(location.search);
+  const editor = new DiagramEditor(document.getElementById('app'), {
+    mode: params.get('mode') || 'edit',
+    examples: [
+      { label: 'Drilldown Project (3D→2D)', url: './examples/drilldown_project.json' },
+      { label: 'ACC SAB (2D)', url: './examples/acc_sab.json' },
+      { label: 'Foundry Ontology (iso)', url: './examples/foundry_ontology.json' },
+      { label: 'Connector Semantics (UML)', url: './examples/uml_semantics.json' },
+    ],
+  });
+  window.diagramEditor = editor; // デバッグ/E2E 用フック
+
+  // ?root= … GRAPH_CONTRACT §12.1 の sourceRoot 上書き（ローカルで全ファイルを開くため）
+  const root = params.get('root');
+  if (root) editor.setSourceRoot(root);
+
+  const src = params.get('src');
+  // §78 .stl は図の編集画面の代わりに STL の 3D 表示を出す
+  if (isStlUrl(src)) { openStlFromUrl(document.getElementById('app'), src, { extraSrcs: params.getAll('src').slice(1) }); }
+  else if (src) fetch(src).then(r => r.text()).then(t => { editor.loadProject(t, { source: src }); editor.applyPaneParams({ view: params.get('view'), node: params.get('node') }); });
+  else fetch('./examples/acc_sab.json').then(r => r.text()).then(t => { editor.loadProject(t); editor.offerAutosaveRestore(); });
+</script>
+</body>
+</html>

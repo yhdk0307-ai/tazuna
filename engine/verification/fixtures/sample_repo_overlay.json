@@ -1,0 +1,41 @@
+{
+ "project": {
+  "title": "sample — fictional repository map",
+  "entry": "overview_auto",
+  "description": "架空のノートアプリ（sample_repo/）の構造図。verify.mjs の検査用の見本で、実在のリポジトリとは関係ない。"
+ },
+ "nodes": [
+  { "id": ".", "props": { "provenance": "human", "description": "架空のノートアプリ。図エンジンの検査に使う見本。" } },
+  { "id": "tools", "props": { "provenance": "human", "description": "アプリの外にある道具。図を描く道具と書き出し。" } },
+  { "id": "app", "props": { "provenance": "doc", "description": "ノートアプリ本体。core / ui / store / api に分かれる。" } },
+  { "id": "notes", "props": { "provenance": "human", "description": "アイデアの受け箱。良いものは app へ育つ。" } }
+ ],
+ "edges": [
+  { "id": "realizes~tools/graph_kit~app", "rel": "realizes", "from": "tools/graph_kit", "to": "app", "props": { "note": "graph_kit がアプリの構造図を描く" } }
+ ],
+ "diagrams": [
+  {
+   "meta": { "id": "publish_flow", "title": "Publish Pipeline (publish.yml)", "caption": "main へ push → publish.yml が公開スライスを PUBLISH_PUBLIC／PUBLISH_PRIVATE の 2 つの配信先へ振り分ける（手描き）。← で全体へ戻る", "projection": "flat", "grid": 20, "size": { "w": 1140, "h": 560 } },
+   "groups": [
+    { "id": "g_home", "label": "sample repo (publish slices)", "kind": "container", "x": 30, "y": 50, "w": 330, "h": 330 },
+    { "id": "g_public", "label": "Public (PUBLISH_PUBLIC)", "kind": "container", "x": 700, "y": 140, "w": 380, "h": 120 },
+    { "id": "g_private", "label": "Private (PUBLISH_PRIVATE)", "kind": "container", "x": 700, "y": 320, "w": 380, "h": 120 }
+   ],
+   "nodes": [
+    { "id": "s_site", "entityId": "site/interactive", "type": "block", "label": "site/interactive/", "x": 60, "y": 90, "w": 270, "h": 60, "icon": "world" },
+    { "id": "s_app", "entityId": "app/interactive", "type": "block", "label": "app/interactive/", "x": 60, "y": 170, "w": 270, "h": 60, "icon": "app-window" },
+    { "id": "s_reports", "type": "block", "label": "reports/*/interactive/", "x": 60, "y": 250, "w": 270, "h": 60, "icon": "file-report" },
+    { "id": "sync", "type": "function", "label": "publish.yml", "sublabel": "on: push(main)", "icon": "gear", "x": 410, "y": 160, "w": 210, "h": 100 },
+    { "id": "host_public_gw", "type": "block", "label": "pages.example.com", "icon": "world", "x": 720, "y": 180, "w": 340, "h": 60 },
+    { "id": "host_private_gw", "type": "block", "label": "private.example.org", "icon": "shield-lock", "x": 720, "y": 360, "w": 340, "h": 60 }
+   ],
+   "edges": [
+    { "id": "p1", "from": "s_site", "to": "sync", "kind": "orthogonal" },
+    { "id": "p2", "from": "s_app", "to": "sync", "kind": "orthogonal" },
+    { "id": "p3", "from": "s_reports", "to": "sync", "kind": "orthogonal" },
+    { "id": "p4", "from": "sync", "to": "host_public_gw", "label": "PUBLISH_PUBLIC", "kind": "orthogonal" },
+    { "id": "p5", "from": "sync", "to": "host_private_gw", "label": "PUBLISH_PRIVATE", "kind": "orthogonal" }
+   ]
+  }
+ ]
+}

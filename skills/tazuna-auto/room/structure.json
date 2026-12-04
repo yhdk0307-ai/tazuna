@@ -1,0 +1,252 @@
+{
+ "layout": {
+  "node": {
+   "sub": "below"
+  }
+ },
+ "meta": {
+  "id": "DG-AUTO-STRUCTURE",
+  "title": "tazuna-auto の 2 つのループ",
+  "projection": "flat",
+  "theme": "mono-light",
+  "grid": 10,
+  "size": {
+   "w": 880,
+   "h": 730
+  }
+ },
+ "layers": [
+  {
+   "id": "base",
+   "label": "System",
+   "z": 0
+  }
+ ],
+ "groups": [
+  {
+   "id": "desk",
+   "label": "Observer",
+   "kind": "container",
+   "x": 20,
+   "y": 10,
+   "w": 540,
+   "h": 240
+  },
+  {
+   "id": "fast",
+   "label": "Fast loop",
+   "kind": "container",
+   "x": 20,
+   "y": 320,
+   "w": 540,
+   "h": 390
+  },
+  {
+   "id": "slow",
+   "label": "Slow loop",
+   "kind": "container",
+   "x": 600,
+   "y": 10,
+   "w": 260,
+   "h": 700
+  }
+ ],
+ "nodes": [
+  {
+   "id": "policy",
+   "type": "function",
+   "label": "承認条件",
+   "sublabel": "ファイル",
+   "x": 40,
+   "y": 120,
+   "w": 220,
+   "h": 110,
+   "ports": [
+    {
+     "id": "t",
+     "side": "top",
+     "offset": 0.5
+    }
+   ]
+  },
+  {
+   "id": "dash",
+   "type": "function",
+   "label": "ダッシュボード",
+   "sublabel": "HTML",
+   "x": 320,
+   "y": 120,
+   "w": 220,
+   "h": 110
+  },
+  {
+   "id": "you",
+   "type": "function",
+   "label": "人",
+   "sublabel": "PC、スマホ",
+   "x": 620,
+   "y": 120,
+   "w": 220,
+   "h": 110,
+   "ports": [
+    {
+     "id": "t",
+     "side": "top",
+     "offset": 0.5
+    }
+   ],
+   "style": {
+    "accent": true
+   }
+  },
+  {
+   "id": "nova",
+   "type": "function",
+   "label": "lead",
+   "sublabel": "Claude",
+   "x": 40,
+   "y": 380,
+   "w": 220,
+   "h": 110
+  },
+  {
+   "id": "state",
+   "type": "function",
+   "label": "ステータス",
+   "sublabel": "ファイル",
+   "x": 320,
+   "y": 380,
+   "w": 220,
+   "h": 110
+  },
+  {
+   "id": "report",
+   "type": "function",
+   "label": "レポート",
+   "sublabel": "HTML",
+   "x": 620,
+   "y": 380,
+   "w": 220,
+   "h": 110
+  },
+  {
+   "id": "res",
+   "type": "function",
+   "label": "researcher",
+   "sublabel": "Claude",
+   "x": 40,
+   "y": 580,
+   "w": 220,
+   "h": 110
+  },
+  {
+   "id": "eval",
+   "type": "function",
+   "label": "Evaluator",
+   "sublabel": "Claude",
+   "x": 320,
+   "y": 580,
+   "w": 220,
+   "h": 110
+  },
+  {
+   "id": "expl",
+   "type": "function",
+   "label": "explainer",
+   "sublabel": "Claude",
+   "x": 620,
+   "y": 580,
+   "w": 220,
+   "h": 110
+  }
+ ],
+ "edges": [
+  {
+   "id": "e1",
+   "from": "policy",
+   "to": "nova",
+   "kind": "orthogonal",
+   "label": "読む"
+  },
+  {
+   "id": "e2",
+   "from": "nova",
+   "to": "res",
+   "kind": "orthogonal",
+   "label": "依頼"
+  },
+  {
+   "id": "e3",
+   "from": "res",
+   "to": "eval",
+   "kind": "orthogonal",
+   "label": "成果"
+  },
+  {
+   "id": "e4",
+   "from": "eval",
+   "to": "state",
+   "kind": "orthogonal",
+   "label": "合否"
+  },
+  {
+   "id": "e5",
+   "from": "state",
+   "to": "nova",
+   "kind": "orthogonal",
+   "label": "読む"
+  },
+  {
+   "id": "e6",
+   "from": "state",
+   "to": "dash",
+   "kind": "orthogonal",
+   "label": "写す"
+  },
+  {
+   "id": "e7",
+   "from": "dash",
+   "to": "you",
+   "kind": "orthogonal",
+   "label": "見る"
+  },
+  {
+   "id": "e8",
+   "from": "eval",
+   "to": "expl",
+   "kind": "orthogonal",
+   "label": "合格"
+  },
+  {
+   "id": "e9",
+   "from": "expl",
+   "to": "report",
+   "kind": "orthogonal",
+   "label": "書く"
+  },
+  {
+   "id": "e10",
+   "from": "report",
+   "to": "you",
+   "kind": "orthogonal",
+   "label": "読む"
+  },
+  {
+   "id": "e11",
+   "from": "you:t",
+   "to": "policy:t",
+   "kind": "orthogonal",
+   "label": "目的・条件・直す",
+   "waypoints": [
+    {
+     "x": 730,
+     "y": 78
+    },
+    {
+     "x": 150,
+     "y": 78
+    }
+   ]
+  }
+ ]
+}

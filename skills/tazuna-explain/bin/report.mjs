@@ -1,0 +1,346 @@
+// report.mjs — 静的な説明レポート（カード型）。台本に overview があるとき explain.mjs が使う。
+//
+// 物語の順: ① 概要（背景・目的・実施内容）→ ② 前提（構成・プロセスの全体像）→ ③-1 研究内容（抽象 → 具体）・③-2 成果物。
+// 図はブラウザなしで SVG にして埋める（図エンジンの render_svg）。カードは角丸で、左右 2 段以上に並ぶ。
+// 読み上げ・ツアーはまだ載せない（2026-11-23 人の指示: まず静的に説明できるものを作る）。
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSync, copyFileSync } from 'node:fs';
+import { resolve, join, basename } from 'node:path';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+const IMG_EXT = /\.(png|jpe?g|webp|svg|gif)$/i;
+
+// ページの中で動く部分（並べ替え・メモ・赤ペン・AI に送る）。組み立て時にページへ埋め込む
+const CLIENT = readFileSync(fileURLToPath(new URL('./report_client.js', import.meta.url)), 'utf8').replace(/<\/script/gi, '<\\/script');
+
+export const SECTIONS = [
+  { id: 'overview', no: '①', label: '概要', en: 'OVERVIEW', hint: '背景・目的・実施内容' },
+  { id: 'premise', no: '②', label: '前提', en: 'PREMISE', hint: '構成・プロセスの全体像' },
+  { id: 'findings', no: '③-1', label: '研究内容', en: 'FINDINGS', hint: 'Findings（抽象 → 具体）' },
+  { id: 'results', no: '③-2', label: '成果物', en: 'RESULTS', hint: 'Results' },
+];
+export const REPORT_LIMITS = { point: 60, points: 4, cards: 8, list: 6, anim: 8 };
+const OV = [['background', '背景'], ['purpose', '目的'], ['done', '実施内容']];
+
+const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
+const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
+const plain = (s) => String(s).replace(/\*\*/g, '');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// 重要語は **…** で太字（数秒で分かるように。マーカーは引かない・2026-11-23 人）、`…` はパス
+const inl = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+
+// ---- 検査 ----
+export function checkReport(script, { base = '.', root = '.' } = {}) {
+  const errors = []; const warnings = [];
+  if (!script?.id || !/^[\w.-]+$/.test(String(script.id))) errors.push('id は英数字・_・-・. で書く（記録と返事のフォルダ名になる）');
+  if (!script?.title) errors.push('title（題）が無い');
+  const ov = script?.overview || {};
+  for (const [k, name] of OV) {
+    const pts = arr(ov[k]);
+    if (!pts.length) errors.push(`① 概要の ${name}（overview.${k}）が無い`);
+    if (pts.length > REPORT_LIMITS.points) errors.push(`① 概要の ${name} は ${REPORT_LIMITS.points} 行まで（いま ${pts.length}）`);
+    pts.forEach((p) => { if (plain(p).length > REPORT_LIMITS.point) errors.push(`① 概要の ${name}: 1 行 ${REPORT_LIMITS.point} 字まで（「${plain(p).slice(0, 16)}…」${plain(p).length} 字）。数秒で読める短さにする`); });
+  }
+  if (!OV.some(([k]) => arr(ov[k]).some((p) => /\*\*[^*]+\*\*/.test(p)))) errors.push('① 概要に重要語のハイライト（**語**）が 1 つも無い');
+  const maps = {};
+  for (const [k, m] of Object.entries(script?.maps || {})) {
+    const f = m?.file ? resolve(base, String(m.file)) : null;
+    if (!f || !existsSync(f)) { errors.push(`地図 ${k}: file が見つからない（${m?.file || '未指定'}）`); continue; }
+    try { maps[k] = readJson(f); } catch (e) { errors.push(`地図 ${k}: JSON が読めない（${e.message}）`); }
+  }
+  const ids = (o) => { const s = new Set(); for (const n of o?.graph?.nodes || []) s.add(String(n.id)); for (const d of o?.diagrams || (o?.meta ? [o] : [])) for (const n of d?.nodes || []) s.add(String(n.id)); return s; };
+  const card = (c, at) => {
+    if (!c?.title) errors.push(`${at}: title が無い`);
+    for (const p of arr(c?.points)) if (plain(p).length > REPORT_LIMITS.point * 2) warnings.push(`${at}: 長い行がある（${plain(p).length} 字）。分けると読みやすい`);
+    const fg = c?.figure;
+    if (fg) {
+      const key = fg.tree?.map || fg.map;
+      if (fg.plan) { if (!script.plan) errors.push(`${at}: figure.plan を使うなら台本に plan（title・stages・now）を書く`); }
+      else if (!key || !maps[key]) errors.push(`${at}: figure の地図「${key || ''}」が maps に無い`);
+      else { const have = ids(maps[key]); for (const f of [...arr(fg.focus), ...arr(fg.tree?.open), ...arr(fg.tree?.root).filter((r) => r !== '.')]) if (!have.has(String(f))) errors.push(`${at}: 「${f}」が地図 ${key} に無い`); }
+    }
+    const an = arr(c?.anim);
+    if (an.length) {
+      if (!fg) errors.push(`${at}: anim は図（figure）のあるカードに付ける`);
+      if (an.length > REPORT_LIMITS.anim) errors.push(`${at}: anim は ${REPORT_LIMITS.anim} 歩まで（いま ${an.length}）`);
+      const key = fg?.tree?.map || fg?.map; const have = fg?.plan ? new Set((script.plan?.stages || []).map((_, k) => `s${k + 1}`)) : key && maps[key] ? ids(maps[key]) : null;
+      an.forEach((a, k) => {
+        if (!a?.say) errors.push(`${at}: anim ${k + 1} 歩目に say（読み上げの文）が無い`);
+        else if (String(a.say).length > 80) errors.push(`${at}: anim ${k + 1} 歩目の読み上げは 80 字まで（いま ${String(a.say).length}）`);
+        if (have) for (const f of arr(a?.focus)) if (!have.has(String(f))) errors.push(`${at}: anim ${k + 1} 歩目の「${f}」が図に無い`);
+      });
+    }
+    for (const p of arr(c?.path)) { const q = String(p).replace(/:\d+(-\d+)?$/, ''); if (!existsSync(resolve(root, q))) errors.push(`${at}: path「${p}」がリポジトリに無い`); }
+    // 画像（実物の見た目: CAD・画面・グラフ）。file は台本のフォルダから見た場所
+    for (const l of arr(c?.links)) if (!l?.href) errors.push(`${at}: links は { label, href } で書く（href が無い）`);
+    for (const im of arr(c?.images)) {
+      const f = String(im?.file || '');
+      if (!f) errors.push(`${at}: images に file が無い`);
+      else if (!IMG_EXT.test(f)) errors.push(`${at}: images の「${f}」は png・jpg・webp・svg・gif にする`);
+      else if (!existsSync(resolve(base, f))) errors.push(`${at}: images の「${f}」が無い（台本のフォルダから見た場所で書く）`);
+      if (im && !im.caption) warnings.push(`${at}: images の「${f}」に caption（何を見る画像か）が無い`);
+      for (const mk of arr(im?.marks)) if (!(mk?.x >= 0 && mk?.x <= 100 && mk?.y >= 0 && mk?.y <= 100)) errors.push(`${at}: images の「${f}」の marks は x・y を画像に対する % (0〜100) で書く`);
+    }
+    // グラフ（chart）: データがあるときだけ。❶❷ を点に付け、説明文（points・text・caption）で同じ番号を引く（2026-11-30 人「グラフも ❶❷ 付けた説明文と共に」）
+    const ch = c?.chart;
+    if (ch) {
+      const xs = arr(ch.x); const ss = arr(ch.series);
+      if (!xs.length || !ss.length) errors.push(`${at}: chart に x（横軸の値）と series（[{ name, y }]）が要る`);
+      ss.forEach((sr, k) => { if (arr(sr?.y).length !== xs.length) errors.push(`${at}: chart の series ${k + 1} の y の数（${arr(sr?.y).length}）が x の数（${xs.length}）と違う`); if (arr(sr?.y).some((v) => !Number.isFinite(Number(v)))) errors.push(`${at}: chart の series ${k + 1} の y に数でない値がある`); });
+      if (ch.kind && !['line', 'bar'].includes(ch.kind)) errors.push(`${at}: chart の kind は line か bar`);
+      if (!ch.ylabel) errors.push(`${at}: chart に ylabel（縦軸の名前と単位）が無い`);
+      if (!arr(ch.marks).length) errors.push(`${at}: chart に ❶ の印（marks）が無い。本文が指す点に ❶❷ を付けて、説明文で引く`);
+      arr(ch.marks).forEach((mk) => { if (!xs.some((x) => String(x) === String(mk?.x))) errors.push(`${at}: chart の印 ${circled(mk?.n)} の x「${mk?.x}」が x に無い`); });
+    }
+    // 印（❶❷）は説明文で引く: グラフ・画像に付けた番号が、points・text・caption のどこにも無いと不合格
+    const said = [...arr(c?.points), c?.text || '', ch?.caption || '', ...arr(c?.images).map((im) => im?.caption || '')].join(' ');
+    for (const mk of [...arr(ch?.marks), ...arr(c?.images).flatMap((im) => arr(im?.marks))]) if (!said.includes(circled(mk?.n))) errors.push(`${at}: 印 ${circled(mk?.n)} を説明文（points・text・caption）で引いていない`);
+  };
+  for (const s of SECTIONS.slice(1)) {
+    const cards = arr(script?.[s.id]);
+    if (!cards.length) { errors.push(`${s.no} ${s.label}（${s.id}）のカードが無い`); continue; }
+    if (cards.length > REPORT_LIMITS.cards) errors.push(`${s.no} ${s.label}: カードは ${REPORT_LIMITS.cards} 枚まで（いま ${cards.length}）`);
+    cards.forEach((c, i) => card(c, `${s.no} ${s.label} ${i + 1} 枚目`));
+  }
+  if (!arr(script?.premise).some((c) => c?.figure)) errors.push('② 前提に全体像の図（figure）が 1 枚も無い');
+  // ③ は抽象 → 具体: 図だけのカード（抽象）の後には、実物の path を持つカード（具体）が要る
+  const fd = arr(script?.findings);
+  if (!fd.some((c) => c?.figure)) errors.push('③-1 研究内容に抽象の図（figure）が 1 枚も無い');
+  fd.forEach((c, i) => { if (c?.figure && !c.path && !fd.slice(i + 1).some((x) => x?.path)) errors.push(`③-1 研究内容 ${i + 1} 枚目: 抽象の図の後に、実物の path を持つ具体のカードを置く`); });
+  if (!fd.some((c) => c?.path)) errors.push('③-1 研究内容に具体（実物の path）が 1 つも無い');
+  // ③ は図か画像で見せる（2026-11-30 計画シート explain_feedback_20261130 で「検査で必須」）: 研究内容・成果物のカードはどれも figure か images を 1 つ以上持つ
+  for (const [sec, name] of [['findings', '③-1 研究内容'], ['results', '③-2 成果物']]) arr(script?.[sec]).forEach((c, i) => { if (!c?.figure && !c?.chart && !arr(c?.images).length) errors.push(`${name} ${i + 1} 枚目「${plain(c?.title || '')}」: 図（figure）・グラフ（chart）・画像（images）のどれも無い。文だけのカードにしない（形・画面は images で、できた所と止まった所を並べる。数のデータがあれば chart に ❶❷ を付ける）`); });
+  if (!SECTIONS.slice(1).some((sec) => arr(script?.[sec.id]).some((c) => arr(c?.images).length))) warnings.push('画像（images）のカードが 1 枚も無い。形・画面・グラフなど目で見て分かる成果は、文より画像で見せる（できた所と、止まった所を並べる）');
+  return { errors, warnings };
+}
+
+// ---- 図（SVG）----
+let renderSvg = null;
+async function engine(root, dir) {
+  if (renderSvg) return renderSvg;
+  // 図エンジンの場所: --engine で渡すか、リポジトリの tools/diagram_engine・engine（書き出した先）を探す
+  const f = (dir ? [dir] : [join(root, 'tools/diagram_engine'), join(root, 'engine')]).map((d) => resolve(d, 'bin/lib/render_svg.mjs')).find((x) => existsSync(x));
+  if (!f) return null;
+  ({ renderSvg } = await import(pathToFileURL(f).href));
+  return renderSvg;
+}
+// 構造の地図から、全体像の小さな木を作る（root の子 → open の子。focus を光らせる）
+export function treeDiagram(map, { root = '.', open = [], focus = [], files = false, direction = 'TB' } = {}) {
+  const ns = map?.graph?.nodes || []; const by = new Map(ns.map((n) => [String(n.id), n]));
+  const parents = new Set(ns.map((n) => n.parent).filter(Boolean).map(String));
+  const kids = (p) => ns.filter((n) => String(n.parent) === p && (files || parents.has(String(n.id)))).map((n) => String(n.id));
+  const sel = [root, ...kids(root)];
+  for (const o of arr(open)) { let a = o; const chain = []; while (a && a !== root && !sel.includes(a)) { chain.unshift(a); a = by.get(a)?.parent; } sel.push(...chain); for (const k of kids(o)) if (!sel.includes(k)) sel.push(k); }
+  const name = (id) => (id === '.' ? String(map?.project?.title || map?.project?.id || 'root').split(/[\s—(（]/)[0] : by.get(id)?.name || id.split('/').pop());
+  const nodes = sel.map((id) => ({ id, type: 'block', label: name(id) }));
+  const edges = sel.filter((id) => id !== root && sel.includes(String(by.get(id)?.parent))).map((id, i) => ({ id: `t${i}`, from: String(by.get(id).parent), to: id }));
+  return { meta: { id: 'tree', title: 'tree', projection: 'flat', theme: 'mono-light', grid: 10 }, layout: { algorithm: 'layered', direction }, layers: [{ id: 'base', label: 'base', z: 0 }], nodes, edges, focus: arr(focus).map(String) };
+}
+export function figureSvg(fg, ctx) {
+  if (!ctx.render) return { svg: '', focus: [] };
+  let d; let focus = arr(fg.focus).map(String);
+  if (fg.plan) { d = ctx.planDiagram(ctx.script.plan); focus = focus.length ? focus : [`s${(ctx.script.plan.now ?? 0) + 1}`]; }
+  else if (fg.tree) { d = treeDiagram(ctx.maps[fg.tree.map], { ...fg.tree, focus }); }
+  else { const o = ctx.maps[fg.map]; d = o.diagrams ? { ...o, project: { ...(o.project || {}), entry: fg.view || o.project?.entry } } : o; }
+  // 線に両端の箱の id を付ける（アニメで、光った箱どうしを結ぶ線も光らせるため）
+  const dg = d.diagrams ? d.diagrams.find((x) => x.meta?.id === (fg.view || d.project?.entry)) || d.diagrams[0] : d;
+  const ends = new Map((dg?.edges || []).map((e) => [String(e.id), [String(e.from), String(e.to)]]));
+  const tagEdges = (svg) => svg.replace(/data-kind="edge" data-id="([^"]+)"/g, (m, id) => { const e = ends.get(id.replace(/&quot;/g, '"')); return e ? `${m} data-from="${esc(e[0])}" data-to="${esc(e[1])}"` : m; });
+  try { return { svg: tagEdges(ctx.render(d, { view: fg.view, font: fg.font || 15, columns: fg.plan ? 'all' : undefined })), focus }; } catch (e) { ctx.warnings.push(`図を描けない（${e.message}）`); return { svg: '', focus: [] }; }
+}
+// 実物の中身: フォルダなら子の一覧（地図の説明つき）
+function listing(p, ctx) {
+  const abs = resolve(ctx.root, String(p).replace(/:\d+(-\d+)?$/, ''));
+  if (!existsSync(abs) || !statSync(abs).isDirectory()) return '';
+  const desc = new Map(); for (const m of Object.values(ctx.maps)) for (const n of m?.graph?.nodes || []) if (n?.props?.description) desc.set(String(n.id), String(n.props.description));
+  const rel = String(p).replace(/\/$/, '');
+  const names = readdirSync(abs).filter((n) => !n.startsWith('.')).sort((a, b) => (statSync(join(abs, b)).isDirectory() - statSync(join(abs, a)).isDirectory()) || a.localeCompare(b));
+  const rows = names.slice(0, REPORT_LIMITS.list).map((n) => { const d = statSync(join(abs, n)).isDirectory(); const t = desc.get(`${rel}/${n}`) || ''; return `<tr><td><code>${esc(n)}${d ? '/' : ''}</code></td><td>${esc(t.length > 70 ? t.slice(0, 70) + '…' : t)}</td></tr>`; });
+  if (names.length > REPORT_LIMITS.list) rows.push(`<tr><td colspan="2" class="mut">ほか ${names.length - REPORT_LIMITS.list} 件</td></tr>`);
+  return rows.length ? `<table class="ls">${rows.join('')}</table>` : '';
+}
+
+// 丸数字（❶〜⑳）。説明文とグラフ・画像の印をそろえる
+export const circled = (n) => { const k = Number(n); return k >= 1 && k <= 10 ? String.fromCodePoint(0x2775 + k) : k >= 11 && k <= 20 ? String.fromCodePoint(0x24EB + k - 11) : `(${n})`; };
+// グラフ（chart）を SVG にする: 折れ線（line・x は数）か棒（bar・x は名前）。色はモノトーン＋アクセント 1 色、印 ❶ は赤
+export function chartSvg(ch) {
+  const W = 560, H = 280, L = 56, R = 16, T = 16, B = 44; const pw = W - L - R, ph = H - T - B;
+  const xs = arr(ch.x); const ss = arr(ch.series); const bar = ch.kind === 'bar' || xs.some((x) => !Number.isFinite(Number(x)));
+  const ys = ss.flatMap((s) => arr(s.y).map(Number)).filter(Number.isFinite); if (!xs.length || !ys.length) return '';
+  let y0 = Math.min(0, ...ys), y1 = Math.max(...ys); if (y1 === y0) y1 = y0 + 1; const pad = (y1 - y0) * 0.08; y1 += pad; if (y0 < 0) y0 -= pad;
+  const yp = (v) => T + ph - ((v - y0) / (y1 - y0)) * ph;
+  const xn = xs.map(Number); const xa = Math.min(...xn), xb = Math.max(...xn);
+  const xp = (i) => bar ? L + (i + 0.5) * (pw / xs.length) : L + (xb === xa ? pw / 2 : ((xn[i] - xa) / (xb - xa)) * pw);
+  const fmt = (v) => Math.abs(v) >= 1000 || (Math.abs(v) < 0.01 && v !== 0) ? Number(v).toExponential(1) : String(+Number(v).toFixed(2));
+  const tick = Array.from({ length: 5 }, (_, k) => y0 + ((y1 - y0) * k) / 4);
+  const col = (k) => (k === 0 ? 'var(--ink,#222)' : ['#8a8a8a', '#b5b5b5', '#5f5f5f'][(k - 1) % 3]);
+  const g = [];
+  g.push(...tick.map((v) => `<line x1="${L}" x2="${W - R}" y1="${yp(v)}" y2="${yp(v)}" stroke="#e5e5e5"/><text x="${L - 6}" y="${yp(v) + 4}" text-anchor="end" font-size="11" fill="#666">${esc(fmt(v))}</text>`));
+  const every = Math.max(1, Math.ceil(xs.length / 8));
+  g.push(...xs.map((x, i) => (i % every ? '' : `<text x="${xp(i)}" y="${H - B + 16}" text-anchor="middle" font-size="11" fill="#666">${esc(String(x))}</text>`)));
+  g.push(`<line x1="${L}" x2="${W - R}" y1="${T + ph}" y2="${T + ph}" stroke="#999"/><line x1="${L}" x2="${L}" y1="${T}" y2="${T + ph}" stroke="#999"/>`);
+  if (ch.xlabel) g.push(`<text x="${L + pw / 2}" y="${H - 6}" text-anchor="middle" font-size="12" fill="#444">${esc(ch.xlabel)}</text>`);
+  if (ch.ylabel) g.push(`<text x="14" y="${T + ph / 2}" text-anchor="middle" font-size="12" fill="#444" transform="rotate(-90 14 ${T + ph / 2})">${esc(ch.ylabel)}</text>`);
+  ss.forEach((s, k) => {
+    const y = arr(s.y).map(Number);
+    if (bar) { const bw = (pw / xs.length) * 0.7 / ss.length; y.forEach((v, i) => { const x = xp(i) - (pw / xs.length) * 0.35 + k * bw; g.push(`<rect x="${x}" y="${Math.min(yp(v), yp(0))}" width="${bw - 1}" height="${Math.abs(yp(0) - yp(v))}" fill="${col(k)}"/>`); }); }
+    else g.push(`<polyline fill="none" stroke="${col(k)}" stroke-width="${k === 0 ? 2.2 : 1.6}" points="${y.map((v, i) => `${xp(i)},${yp(v)}`).join(' ')}"/>`);
+  });
+  if (ss.length > 1) g.push(...ss.map((s, k) => `<g transform="translate(${L + 8 + k * 120},${T + 4})"><rect width="14" height="3" y="5" fill="${col(k)}"/><text x="18" y="10" font-size="11" fill="#444">${esc(s.name || '')}</text></g>`));
+  for (const mk of arr(ch.marks)) {
+    const i = xs.findIndex((x) => String(x) === String(mk.x)); if (i < 0) continue;
+    const s = ss[Number(mk.series) || 0] || ss[0]; const v = Number(arr(s.y)[i]); const cx = bar ? xp(i) : xp(i); const cy = yp(v);
+    g.push(`<circle cx="${cx}" cy="${cy}" r="4" fill="var(--acc,#c0392b)"/><text x="${cx > W - R - 28 ? cx - 7 : cx + 7}" y="${cy < T + 18 ? cy + 20 : cy - 7}"${cx > W - R - 28 ? ' text-anchor="end"' : ''} font-size="16" font-weight="700" fill="var(--acc,#c0392b)">${circled(mk.n)}</text>`);
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ch.ylabel || 'グラフ')}" font-family="inherit">${g.join('')}</svg>`;
+}
+
+let figNo = 0;
+function cardHtml(c, sec, i, ctx) {
+  const parts = [];
+  let style = '';
+  if (c.figure) {
+    const { svg, focus } = figureSvg(c.figure, ctx);
+    if (svg) {
+      const id = `f${++figNo}`;
+      style = focus.length ? `<style>${focus.map((f) => `#${id}:not(.anim-on) g[data-kind="node"][data-id="${CSS_ESC(f)}"] rect`).join(',')}{stroke:var(--acc)!important;stroke-width:3px!important;fill:var(--accbg)!important}</style>` : '';
+      const key = c.figure.tree?.map || c.figure.map; const m = key && ctx.script.maps?.[key];
+      const open = m?.url && !c.figure.plan ? `<a class="open" href="${esc(ctx.tool)}?src=${encodeURIComponent(m.url)}${c.figure.view || c.figure.tree ? `&view=${encodeURIComponent(c.figure.view || 'dir')}` : ''}${arr(c.figure.focus)[0] ? `&node=${encodeURIComponent(arr(c.figure.focus)[0])}` : ''}" target="_blank" rel="noopener">図ツールで開く ↗</a>` : '';
+      // アニメ（anim）: 図の箱を順に光らせながら読み上げる。ページの ▶ で動く
+      const anim = arr(c.anim).length ? ` data-anim="${esc(JSON.stringify(arr(c.anim).map((a) => ({ focus: arr(a.focus).map(String), say: String(a.say || '') }))))}"` : '';
+      const play = anim ? `<div class="animbar"><button class="play" type="button">▶ 読み上げて見る</button><span class="saying"></span></div>` : '';
+      parts.push(`<figure id="${id}"${anim}>${svg}${c.figure.caption || open ? `<figcaption>${inl(c.figure.caption || '')}${open}</figcaption>` : ''}</figure>${play}`);
+    }
+  }
+  if (c.chart) parts.push(`<figure class="chart">${chartSvg(c.chart)}${c.chart.caption ? `<figcaption>${inl(c.chart.caption)}</figcaption>` : ''}</figure>`);
+  const ims = arr(c.images);
+  const imMarks = (im) => arr(im.marks).map((mk) => `<span class="imk" style="left:${Number(mk.x)}%;top:${Number(mk.y)}%">${circled(mk.n)}</span>`).join('');
+  if (ims.length) parts.push(`<div class="imgs${ims.length > 1 ? ' two' : ''}">${ims.map((im) => `<figure class="img"><a href="img/${esc(basename(String(im.file)))}" target="_blank" rel="noopener"><img src="img/${esc(basename(String(im.file)))}" alt="${esc(plain(im.caption || ''))}" loading="lazy">${imMarks(im)}</a>${im.caption ? `<figcaption>${inl(im.caption)}</figcaption>` : ''}</figure>`).join('')}</div>`);
+  const pts = arr(c.points); if (pts.length) parts.push(`<ul>${pts.map((p) => `<li>${inl(p)}</li>`).join('')}</ul>`);
+  if (c.text) parts.push(`<p>${inl(c.text)}</p>`);
+  for (const p of arr(c.path)) if (c.list !== false) parts.push(listing(p, ctx));
+  // カードの右上（2026-11-30 人「フッターはうっとおしい。右上に。リンクはアイコンだけで押すと出る。更新は左上の見出しと同じ大きさ」）:
+  // 更新日時（日本時間）と、場所（path）・リンク（links）を 🔗 の中に畳む
+  const st = ctx.stamps?.[`${sec.id}:${i}`] || '';
+  const lk = [...arr(c.path).map((p) => `<span>📁 <code>${esc(p)}</code></span>`), ...arr(c.links).map((l) => `<a href="${esc(String(l?.href || ''))}" target="_blank" rel="noopener">${esc(String(l?.label || l?.href || ''))} ↗</a>`)];
+  const meta = st || lk.length ? `<div class="cmeta">${st ? `<span class="upd${st === ctx.newest ? ' new' : ''}" title="更新 ${esc(st)}（日本時間）">更新 ${esc(st.slice(5))}</span>` : ''}${lk.length ? `<details class="lk"><summary title="場所とリンク">🔗</summary><div class="pop">${lk.join('')}</div></details>` : ''}</div>` : '';
+  const tag = c.figure && !c.path ? '抽象' : c.path && !c.figure ? '具体' : c.figure && c.path ? '抽象 → 具体' : '';
+  return `<article class="card${c.wide ? ' wide' : ''}"${i === 0 ? ` id="${sec.id}"` : ''} data-sec="${sec.id}" data-i="${i}" data-key="${sec.id}:${i}">${style}${meta}<div class="chip"><button class="grip" type="button" title="つかんで動かす">⋮⋮</button>${esc(sec.label)}${tag && sec.id === 'findings' ? ` · ${tag}` : ''}</div><h3>${inl(c.title || '')}</h3>${parts.join('')}<ul class="asks" hidden></ul><button class="pen" type="button" title="メモ">✎</button><textarea class="pennote" placeholder="メモ（AI に送ると、レポートに反映します）" hidden></textarea></article>`;
+}
+const CSS_ESC = (s) => String(s).replace(/["\\]/g, '\\$&');
+
+// 図を描くための道具一式（地図・図エンジン）。資料への橋渡し（deck.mjs）も使う
+export async function reportContext(script, { base = '.', root = '.', tool, engineDir, planDiagram, warnings = [] } = {}) {
+  const maps = {}; for (const [k, m] of Object.entries(script.maps || {})) maps[k] = readJson(resolve(base, String(m.file)));
+  const render = await engine(root, engineDir);
+  if (!render) warnings.push('図エンジン（render_svg.mjs）が見つからない。図なしで組む（--engine で場所を渡す）');
+  figNo = 0;
+  return { script, maps, render, root, tool: String(tool || script.tool || '../../../tools/diagram_drawer/index.html'), warnings, planDiagram };
+}
+
+// カードごとの更新日時（日本時間）。中身（JSON）のハッシュで前の組み立て（<out>/cards.json）と比べ、変わったカードだけ今の時刻にする。
+// 台本のカードに updated を書けばそれを使う。いちばん新しい日時のカードの足に「最新」を付ける
+export function cardStamps(script, out, now = new Date()) {
+  const jst = new Date(now.getTime() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
+  let old = {}; try { old = out && existsSync(join(out, 'cards.json')) ? JSON.parse(readFileSync(join(out, 'cards.json'), 'utf8')).hash || {} : {}; } catch { old = {}; }
+  const stamps = {}; const hash = {};
+  for (const sec of SECTIONS.slice(1)) arr(script[sec.id]).forEach((c, i) => {
+    const h = createHash('sha1').update(JSON.stringify(c)).digest('hex').slice(0, 12);
+    stamps[`${sec.id}:${i}`] = hash[h] = String(c?.updated || old[h] || jst);
+  });
+  const newest = Object.values(stamps).sort().pop() || '';
+  return { stamps, newest, stampFile: { note: 'カードの中身のハッシュ → 更新日時（日本時間）。explain.mjs build が書く', hash } };
+}
+
+export async function buildReport(script, { base = '.', root = '.', out, tool, engineDir, mdLite, planDiagram } = {}) {
+  const res = checkReport(script, { base, root });
+  if (res.errors.length) return { ...res, built: false };
+  const ctx = await reportContext(script, { base, root, tool, engineDir, planDiagram, warnings: res.warnings });
+  Object.assign(ctx, cardStamps(script, out));
+  const ov = script.overview;
+  const overview = `<article class="card wide ov" id="overview" data-sec="overview" data-i="0" data-key="overview:0"><div class="chip"><button class="grip" type="button" title="つかんで動かす">⋮⋮</button>概要</div><div class="cols">${OV.map(([k, name]) => `<div><h3>${name}</h3><ul>${arr(ov[k]).map((p) => `<li>${inl(p)}</li>`).join('')}</ul></div>`).join('')}</div><ul class="asks" hidden></ul><button class="pen" type="button" title="メモ">✎</button><textarea class="pennote" placeholder="メモ（AI に送ると、レポートに反映します）" hidden></textarea></article>`;
+  // 段の見出しは中央に置かず、左のメニューに出す。カードは 1 つの格子に詰めて並べる（2026-11-23 人）
+  const cards = [overview, ...SECTIONS.slice(1).flatMap((s) => arr(script[s.id]).map((c, i) => cardHtml(c, s, i, ctx)))];
+  let report = '';
+  if (script.report && mdLite) { const f = resolve(base, String(script.report)); if (existsSync(f)) report = mdLite(readFileSync(f, 'utf8')); else res.warnings.push(`report が見つからない（${script.report}）`); }
+  mkdirSync(out, { recursive: true });
+  const imgs = SECTIONS.slice(1).flatMap((sec) => arr(script[sec.id]).flatMap((c) => arr(c.images)));
+  if (imgs.length) { mkdirSync(join(out, 'img'), { recursive: true }); for (const im of imgs) copyFileSync(resolve(base, String(im.file)), join(out, 'img', basename(String(im.file)))); }
+  writeFileSync(join(out, 'cards.json'), JSON.stringify(ctx.stampFile, null, 1) + '\n');
+  writeFileSync(join(out, 'index.html'), reportPage({ id: String(script.id), title: String(script.title), lead: String(script.lead || ''), deck: script.deck ? String(script.deck) : '', paper: script.paper ? String(script.paper) : '' }, cards.join('\n'), report));
+  return { ...res, built: true, out };
+}
+
+function reportPage(d, body, reportHtml) {
+  // 見た目はダッシュボード（tazuna-auto の room）と同じ: 左に暗いメニュー、右に白い本文。PC 向け（携帯では上に帯）
+  return `<!doctype html>
+<html lang="ja" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(d.title)}</title>
+<style>
+:root{--ink:#14201a;--sub:#7a8580;--body:#2f3a34;--line:#e6e9e7;--hero:#0e1a15;--hero2:#1a2b24;--mint:#7fd1ae;--dim:#8fa39a;--acc:#1f4d3a;--bg:#fff;--soft:#f3f5f3;--accbg:#e8f3ee;--page:#f7f7f5}
+*{box-sizing:border-box}html{background:var(--page);scroll-behavior:smooth}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.7 Inter,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif}
+a{color:var(--acc);text-underline-offset:3px}
+.shell{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}
+.side{background:var(--hero);color:#dfe7e2;position:sticky;top:0;height:100vh;padding:40px 28px;display:flex;flex-direction:column;gap:32px;overflow-y:auto}
+.brand{display:flex;flex-direction:column;gap:6px;color:#fff;text-decoration:none;font-weight:300;font-size:18px;letter-spacing:.34em}
+.brand small{font-size:11px;letter-spacing:.3em;color:var(--dim)}
+.side .label{font-size:11px;letter-spacing:.26em;color:var(--dim);margin-bottom:8px}
+.toc{display:flex;flex-direction:column;gap:2px}
+.toc a{display:flex;flex-direction:column;padding:9px 0 9px 14px;border-left:2px solid transparent;color:#c9d4cd;text-decoration:none;font-size:12px;letter-spacing:.22em}
+.toc a small{font-size:12px;letter-spacing:.06em;color:var(--dim);margin-top:2px}
+.toc a:hover,.toc a.on{color:#fff;border-left-color:var(--mint)}
+.side .stamp{margin-top:auto;font-size:12px;line-height:1.7;color:var(--dim)}
+.pane{padding:32px 32px 64px;max-width:1400px}
+.top h1{font-size:26px;margin:0 0 4px;line-height:1.4}.top .lead{margin:0 0 16px;font-size:16px;color:var(--body)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));grid-auto-rows:4px;gap:0 10px;align-items:start}
+.card{min-width:0;overflow-wrap:anywhere;position:relative;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px;scroll-margin-top:16px}
+.card.wide{grid-column:1/-1}.chip{font-size:11px;letter-spacing:.12em;color:var(--sub)}.card h3{font-size:16px;margin:1px 0 6px}
+.card ul{margin:2px 0;padding-left:1.2em}.card li{margin:1px 0}.card p{margin:4px 0}
+.card b{font-weight:700;color:var(--ink)}
+.ov .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:0}.ov .cols>div{padding:0 16px}.ov .cols>div:first-child{padding-left:0}.ov .cols>div+div{border-left:1px solid var(--line)}
+.ov h3{font-size:12px;color:var(--acc);margin:0 0 4px;letter-spacing:.2em}.ov li{font-size:15px}
+figure{margin:4px 0 6px;border:1px solid var(--line);border-radius:10px;padding:6px;background:#fff;overflow:auto;max-height:520px}
+figure svg{display:block;max-width:100%;height:auto;margin:0 auto}
+.imgs{display:grid;gap:8px;margin:4px 0 6px}.imgs.two{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}figure.img{max-height:none;padding:4px}figure.img img{display:block;width:100%;height:auto;border-radius:6px}figure.img figcaption{font-size:13px;margin-top:4px}figure.img a{position:relative;display:block}.imk{position:absolute;transform:translate(-50%,-50%);color:var(--acc);font-size:22px;font-weight:700;text-shadow:0 0 3px #fff,0 0 3px #fff}figure.chart{max-height:none}
+figcaption{font-size:12px;color:var(--sub);display:flex;justify-content:space-between;gap:8px;margin-top:2px}figcaption .open{color:var(--acc);text-decoration:none;white-space:nowrap}
+.path{font-size:13px;margin:6px 0 2px}.cmeta{position:absolute;right:34px;top:12px;display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.12em;color:var(--sub)}.cmeta .upd.new{color:var(--acc);font-weight:600}.cmeta .lk{position:relative}.cmeta summary{list-style:none;cursor:pointer;font-size:13px;line-height:1}.cmeta summary::-webkit-details-marker{display:none}.cmeta .pop{position:absolute;right:0;top:20px;z-index:20;min-width:220px;max-width:min(420px,80vw);background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.12);padding:8px 10px;display:flex;flex-direction:column;gap:4px;letter-spacing:0;font-size:12px}.card code{background:var(--soft);padding:1px 6px;border-radius:4px;font-size:.9em}
+table.ls{border-collapse:collapse;width:100%;font-size:12.5px}table.ls td{border-top:1px solid var(--line);padding:3px 6px;vertical-align:top}table.ls td:first-child{white-space:nowrap;width:1%}.mut{color:var(--sub)}
+.pen{position:absolute;right:10px;top:8px;border:0;background:none;color:var(--sub);font-size:15px;cursor:pointer}.pennote{width:100%;min-height:56px;margin-top:6px;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--ink)}
+.grip{all:unset;cursor:grab;color:var(--sub);font-size:13px;letter-spacing:-2px;margin-right:8px;padding:0 2px;user-select:none}.grip:hover{color:var(--acc)}
+.card.dragging{opacity:.45;outline:2px dashed var(--acc)}.card.noted .pen{color:var(--acc)}
+ul.asks{list-style:none;margin:6px 0 0;padding:0}ul.asks li{position:relative;border-left:3px solid #c0392b;background:#fdf3f2;border-radius:0 8px 8px 0;padding:4px 26px 4px 10px;margin:4px 0;font-size:13px}ul.asks q{display:block;color:var(--sub)}ul.asks .x{all:unset;position:absolute;right:8px;top:4px;cursor:pointer;color:var(--sub)}
+#askbtn{position:absolute;z-index:20;font:inherit;font-size:13px;padding:5px 12px;border-radius:999px;border:0;background:#c0392b;color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+#askbox{position:absolute;z-index:21;width:340px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.15)}#askbox q{display:block;font-size:13px;color:var(--sub);margin-bottom:6px}#askbox textarea{width:100%;min-height:64px;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:8px}#askbox .row{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}#askbox button{font:inherit;font-size:13px;padding:5px 14px;border-radius:999px;border:1px solid var(--line);background:#fff;cursor:pointer}#askbox [data-a=save]{background:#c0392b;border-color:#c0392b;color:#fff}
+#tray{position:fixed;right:24px;bottom:24px;z-index:15;background:var(--hero);color:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 6px 24px rgba(0,0,0,.2);max-width:360px}#tray button{all:unset;cursor:pointer;font-weight:600}#tray .n{display:inline-block;min-width:1.4em;text-align:center;background:var(--mint);color:var(--hero);border-radius:999px;margin-left:6px;font-size:12px}#tray .msg{font-size:12px;color:var(--dim)}#tray .msg:empty{display:none}
+.animbar{display:flex;align-items:center;gap:10px;margin:-2px 0 6px}.animbar .play{font:inherit;font-size:13px;padding:5px 14px;border-radius:999px;border:1px solid var(--hero);background:#fff;color:var(--hero);cursor:pointer}.animbar .play:hover,.animbar .play.on{background:var(--hero);color:#fff}.animbar .saying{flex:1;min-height:1.5em;font-size:14px;color:var(--ink)}
+figure.anim-on g[data-kind="node"],figure.anim-on g[data-kind="edge"]{opacity:.22;transition:opacity .35s}figure.anim-on g[data-kind="node"].lit{opacity:1}figure.anim-on g[data-kind="node"].lit rect{stroke:#c0392b!important;stroke-width:3px!important;fill:#fdf3f2!important}figure.anim-on g[data-kind="edge"].lit{opacity:1}
+.card.mine{border-style:dashed;border-color:#b9c2bd}.card.mine .ed{outline:none;min-height:1.6em}.card.mine h3.ed:empty::before{content:'題（クリックして書く）';color:var(--sub);font-weight:400}.card.mine p.ed:empty::before{content:'メモ（クリックして書く）';color:var(--sub)}.card.mine .del{all:unset;position:absolute;right:34px;top:8px;cursor:pointer;color:var(--sub)}
+#deckbox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.18);padding:18px 20px;width:min(360px,calc(100vw - 32px));display:flex;flex-direction:column;gap:8px;font-size:14px}#deckbox[hidden]{display:none}#deckbox textarea{min-height:60px;font:inherit;border:1px solid var(--line);border-radius:8px;padding:6px 8px}#deckbox .row{display:flex;gap:8px;justify-content:flex-end}#deckbox .row button{all:unset;cursor:pointer;padding:6px 14px;border-radius:999px;border:1px solid var(--line)}#deckbox .row [data-a=send]{background:var(--hero);color:#fff;border-color:var(--hero)}#deckbox .msg{font-size:12px;color:var(--sub)}.addhint{grid-column:1/-1;font-size:12px;color:var(--sub);text-align:center;padding:6px 0 14px}.side .add{all:unset;cursor:pointer;font-size:12px;letter-spacing:.12em;color:#c9d4cd;border:1px solid #3a4a42;border-radius:999px;padding:6px 14px;text-align:center}.side .add:hover{color:#fff;border-color:var(--mint)}
+.rate label{margin-right:12px}.rate select,.rate textarea{font:inherit;font-size:14px;background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:8px}.rate textarea{width:100%;min-height:56px;margin-top:6px}
+.rate button{margin-top:8px;font:inherit;padding:7px 18px;border-radius:999px;border:0;background:var(--hero);color:#fff;cursor:pointer}.rate .msg{color:var(--sub);font-size:13px;margin-top:6px}
+details.report .tbl{overflow-x:auto}details.report table{border-collapse:collapse;font-size:13px}details.report th,details.report td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}details.report summary{cursor:pointer;font-weight:700}
+@media (max-width:899px){.shell{display:block}.side{position:sticky;height:auto;padding:0 12px;flex-direction:row;align-items:center;gap:12px;z-index:5;overflow-x:auto;scrollbar-width:none}.side::-webkit-scrollbar{display:none}.side .label,.side .stamp,.brand small{display:none}.brand{font-size:12px;letter-spacing:.24em;flex:none}.toc{flex-direction:row;gap:0}.toc a{padding:12px 8px;border-left:0;border-bottom:2px solid transparent;font-size:11px;letter-spacing:.14em;white-space:nowrap}.toc a:hover,.toc a.on{border-bottom-color:var(--mint)}.toc a small{display:none}.side .add{flex:none;padding:4px 10px;font-size:11px;letter-spacing:.06em}.grid{grid-template-columns:minmax(0,1fr)}.pane{padding:16px}.ov .cols{grid-template-columns:1fr}.ov .cols>div{padding:0!important;border:0!important}}
+</style></head><body><div class="shell">
+<aside class="side"><a class="brand" href="#top">TAZUNA<small>REPORTS</small></a>
+<div><div class="label">CONTENTS</div><nav class="toc" aria-label="目次">${SECTIONS.map((s) => `<a href="#${s.id}" data-sec="${s.id}">${s.en}<small>${s.no} ${s.label}</small></a>`).join('')}<a href="#rate" data-sec="rate">RATING<small>分かりましたか</small></a></nav></div>
+<button class="add" type="button" id="addcard">＋ カードを足す</button><button class="add" type="button" id="todeck">資料にする</button>${d.deck ? `<a class="add" href="${esc(d.deck)}">資料を見る</a>` : ''}${d.paper ? `<a class="add" href="${esc(d.paper)}" download>Word を取る</a>` : ''}<div class="stamp">${esc(d.id)}</div></aside>
+<div class="pane"><header class="top" id="top"><h1>${esc(d.title)}</h1>${d.lead ? `<p class="lead">${inl(d.lead)}</p>` : ''}</header>
+<main class="grid">
+${body}
+<div class="addhint">空いた所をダブルクリックすると、そこにメモのカードを足せます</div>
+<article class="card wide rate" id="rate" data-sec="rate"><h3>分かりましたか？</h3>
+<label><input type="radio" name="r" value="good" checked> 分かった</label><label><input type="radio" name="r" value="unclear"> 分かりにくい</label>
+<select id="rstage"><option value="">（分かりにくかった段）</option>${SECTIONS.map((s) => `<option value="${s.id}">${s.no} ${s.label}</option>`).join('')}</select>
+<textarea id="rnote" placeholder="ひとこと（任意）"></textarea><button id="send" type="button">送る</button><div class="msg" id="msg"></div></article>
+${reportHtml ? `<details class="report card wide"><summary>詳しく（レポート）</summary>${reportHtml}</details>` : ''}
+</main></div></div>
+<button id="askbtn" type="button" hidden>赤ペン（AI に聞く）</button>
+<div id="askbox" hidden><q></q><textarea placeholder="何が分からないか・どう直してほしいか（空でも可）"></textarea><div class="row"><button type="button" data-a="cancel">やめる</button><button type="button" data-a="save">残す</button></div></div>
+<div id="deckbox" hidden><b>このレポートから資料を起こす</b><label><input type="checkbox" value="構成ツリー・ストーリーボード" checked disabled> 構成ツリー・ストーリーボード</label><label><input type="checkbox" value="社内プレゼン PPTX" checked> 社内プレゼン PPTX</label><label><input type="checkbox" value="コンサル風 PPTX"> コンサル風 PPTX</label><label><input type="checkbox" value="論文調 Word"> 論文調 Word</label><textarea placeholder="聞き手・持ち時間・伝えたいこと（任意）"></textarea><div class="row"><button type="button" data-a="send">AI に頼む</button><button type="button" data-a="cancel">やめる</button></div><div class="msg"></div></div><div id="tray" hidden><button type="button">AI に送る<span class="n">0</span></button><div class="msg"></div></div>
+<script id="report-meta" type="application/json">${JSON.stringify({ id: d.id, title: d.title }).replace(/</g, '\\u003c')}</script>
+<script>
+${CLIENT}
+</script>
+</body></html>
+`;
+}

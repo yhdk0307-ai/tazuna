@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>face_bot</name>
+  <version>0.0.1</version>
+  <description>A small fictional robot that follows a face and talks.</description>
+  <depend>rclpy</depend>
+</package>

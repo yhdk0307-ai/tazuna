@@ -1,0 +1,24 @@
+{
+  "_comment_exclude": "2026-09-21: 網羅性が要る用途（リポジトリを理解する）では『除外』は既定であってはならない。ここに残すのは『本当に再生成できるビルド生成物』と『VCSの内部』だけ（.git は bin/lib/glob.mjs の ALWAYS_SKIP が拡張子リストと無関係に常に飛ばすのでここには書かない）。画像・フォント・アーカイブ等のバイナリはもう exclude しない — 抽出器は全ファイルにノードを作った上で、中身を読むかどうかだけを拡張子（GRAPH_CONTRACT.md §12.5 の openKindOfPath）で分けて判断する（読む=説明抽出・import走査・preview、読まない=binary/image）。個別プロジェクトの実態に合わせて増やす行はここではなく、そのプロジェクト専用の rules.json（利用側のリポジトリに置く）へ書くこと。",
+  "exclude": [
+    "node_modules",
+    "dist",
+    "build",
+    ".venv",
+    "__pycache__"
+  ],
+  "roles": [
+    { "match": "src/**", "type": "module", "icon": "code" },
+    { "match": "test*/**", "type": "test", "icon": "flask" },
+    { "match": "**/*.test.*", "type": "test", "icon": "flask" },
+    { "match": "docs/**", "type": "doc", "icon": "doc" },
+    { "match": "*.md", "type": "doc", "icon": "doc" },
+    { "match": ".github/workflows/*", "type": "ci", "icon": "gear" },
+    { "match": "package.json", "type": "config", "icon": "tool" },
+    { "match": "tsconfig*.json", "type": "config", "icon": "tool" },
+    { "match": "*.config.*", "type": "config", "icon": "tool" },
+    { "match": "*.yaml", "type": "config", "icon": "tool" },
+    { "match": "*.yml", "type": "config", "icon": "tool" }
+  ],
+  "relations": []
+}

@@ -1,0 +1,9 @@
+{
+  "name": "sample-notebook",
+  "description": "Fictional note-taking app (diagram engine fixture).",
+  "private": true,
+  "dependencies": {
+    "tiny-markdown": "1.2.0",
+    "tiny-store": "0.4.1"
+  }
+}

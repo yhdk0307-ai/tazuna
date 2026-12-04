@@ -1,0 +1,164 @@
+{
+ "project": {
+  "id": "DGP-SAMPLE-GENERATED",
+  "title": "sample — generated view fixture",
+  "entry": "overview_auto"
+ },
+ "graph": {
+  "nodes": [
+   {
+    "id": ".",
+    "type": "folder",
+    "name": "sample",
+    "icon": "folder",
+    "props": {
+     "path": "",
+     "description": "架空の見本リポジトリ（検査用）"
+    }
+   },
+   {
+    "id": "docs",
+    "type": "folder",
+    "name": "docs",
+    "parent": ".",
+    "icon": "folder",
+    "props": {
+     "path": "docs",
+     "description": "手引き"
+    }
+   },
+   {
+    "id": "docs/guide.md",
+    "type": "doc",
+    "name": "guide.md",
+    "parent": "docs",
+    "props": {
+     "path": "docs/guide.md",
+     "ext": ".md"
+    }
+   },
+   {
+    "id": "src",
+    "type": "folder",
+    "name": "src",
+    "parent": ".",
+    "icon": "folder",
+    "props": {
+     "path": "src",
+     "description": "アプリ本体"
+    }
+   },
+   {
+    "id": "src/app.js",
+    "type": "file",
+    "name": "app.js",
+    "parent": "src",
+    "props": {
+     "path": "src/app.js",
+     "ext": ".js"
+    }
+   },
+   {
+    "id": "src/util.js",
+    "type": "file",
+    "name": "util.js",
+    "parent": "src",
+    "props": {
+     "path": "src/util.js",
+     "ext": ".js"
+    }
+   },
+   {
+    "id": "site",
+    "type": "folder",
+    "name": "site",
+    "parent": ".",
+    "icon": "folder",
+    "props": {
+     "path": "site",
+     "description": "公開スライス"
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "contains~.~docs",
+    "rel": "contains",
+    "from": ".",
+    "to": "docs"
+   },
+   {
+    "id": "contains~docs~docs/guide.md",
+    "rel": "contains",
+    "from": "docs",
+    "to": "docs/guide.md"
+   },
+   {
+    "id": "contains~.~src",
+    "rel": "contains",
+    "from": ".",
+    "to": "src"
+   },
+   {
+    "id": "contains~src~src/app.js",
+    "rel": "contains",
+    "from": "src",
+    "to": "src/app.js"
+   },
+   {
+    "id": "contains~src~src/util.js",
+    "rel": "contains",
+    "from": "src",
+    "to": "src/util.js"
+   },
+   {
+    "id": "contains~.~site",
+    "rel": "contains",
+    "from": ".",
+    "to": "site"
+   },
+   {
+    "id": "imports~src/app.js~src/util.js",
+    "rel": "imports",
+    "from": "src/app.js",
+    "to": "src/util.js"
+   }
+  ]
+ },
+ "diagrams": [
+  {
+   "meta": {
+    "id": "overview_auto",
+    "title": "System Overview",
+    "projection": "flat",
+    "generated": true,
+    "caption": "自動生成 — 検査用の架空グラフから作った全体像（手描きではない）。"
+   },
+   "select": {
+    "roots": [
+     "."
+    ],
+    "depth": 1,
+    "rels": [
+     "contains"
+    ]
+   },
+   "layout": {
+    "algorithm": "tree",
+    "direction": "LR",
+    "node": {
+     "w": 170,
+     "h": 50
+    }
+   },
+   "layers": [
+    {
+     "id": "base"
+    }
+   ],
+   "nodes": [],
+   "edges": [],
+   "groups": []
+  }
+ ]
+}

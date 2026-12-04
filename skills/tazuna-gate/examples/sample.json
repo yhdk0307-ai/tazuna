@@ -1,0 +1,39 @@
+{
+  "id": "sample_filter_20260101",
+  "title": "一覧に絞り込みを足す",
+  "date": "2026-01-01",
+  "why": [{ "from": "依頼者", "text": "件数が多くて目当ての行が探せない。…種類で絞りたい" }],
+  "items": [
+    {
+      "claim": "一覧の上で種類を選ぶと、その種類の行だけが出る。",
+      "figure": { "src": "sample-fig1.svg", "caption": "入力と一覧の間に絞り込みを 1 段はさむ。" },
+      "ask": {
+        "id": "multi",
+        "q": "種類は 1 つだけ選ぶ？ 複数選べる？",
+        "options": [
+          { "value": "one", "label": "1 つだけ", "hint": "画面が単純", "recommended": true },
+          { "value": "many", "label": "複数選べる", "hint": "チェックボックスになる" }
+        ]
+      },
+      "items": [
+        {
+          "claim": "絞り込みは画面の中だけで行い、問い合わせは増やさない。",
+          "code": { "title": "list.js · 下書き", "lang": "js", "text": "export const filterRows = (rows, kind) =>\n  kind ? rows.filter((r) => r.kind === kind) : rows;" }
+        }
+      ]
+    },
+    {
+      "claim": "選んだ種類は、次に開いたときも残る。",
+      "note": { "tone": "warn", "text": "共用の端末では前の人の選択が残る。" },
+      "ask": {
+        "id": "keep",
+        "q": "選択を次回まで残す？",
+        "options": [
+          { "value": "keep", "label": "残す", "recommended": true },
+          { "value": "reset", "label": "毎回リセット" }
+        ]
+      }
+    }
+  ],
+  "scope": ["一覧の並び順は変えない。", "サーバ側の検索は変えない。"]
+}

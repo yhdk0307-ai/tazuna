@@ -1,0 +1,172 @@
+{
+ "meta": {
+  "id": "nested_frames",
+  "title": "Nested frames (fictional)"
+ },
+ "layout": {
+  "algorithm": "layered",
+  "direction": "LR",
+  "groupBlocks": true
+ },
+ "nodes": [
+  {
+   "id": "cli",
+   "label": "CLI",
+   "type": "block"
+  },
+  {
+   "id": "api",
+   "label": "API",
+   "type": "block"
+  },
+  {
+   "id": "solve",
+   "label": "solve",
+   "type": "block"
+  },
+  {
+   "id": "mesh",
+   "label": "mesh",
+   "type": "block"
+  },
+  {
+   "id": "matrix",
+   "label": "matrix",
+   "type": "block"
+  },
+  {
+   "id": "conv",
+   "label": "converge",
+   "type": "block"
+  },
+  {
+   "id": "read",
+   "label": "read",
+   "type": "block"
+  },
+  {
+   "id": "write",
+   "label": "write",
+   "type": "block"
+  },
+  {
+   "id": "log",
+   "label": "log",
+   "type": "block"
+  },
+  {
+   "id": "plot",
+   "label": "plot",
+   "type": "block"
+  }
+ ],
+ "edges": [
+  {
+   "id": "e0",
+   "from": "cli",
+   "to": "api"
+  },
+  {
+   "id": "e1",
+   "from": "api",
+   "to": "solve"
+  },
+  {
+   "id": "e2",
+   "from": "solve",
+   "to": "mesh"
+  },
+  {
+   "id": "e3",
+   "from": "solve",
+   "to": "matrix"
+  },
+  {
+   "id": "e4",
+   "from": "matrix",
+   "to": "conv"
+  },
+  {
+   "id": "e5",
+   "from": "api",
+   "to": "read"
+  },
+  {
+   "id": "e6",
+   "from": "solve",
+   "to": "write"
+  },
+  {
+   "id": "e7",
+   "from": "write",
+   "to": "log"
+  },
+  {
+   "id": "e8",
+   "from": "write",
+   "to": "plot"
+  }
+ ],
+ "groups": [
+  {
+   "id": "core",
+   "label": "core",
+   "kind": "container",
+   "members": [
+    "solve",
+    "mesh",
+    "matrix",
+    "conv",
+    "read",
+    "write"
+   ]
+  },
+  {
+   "id": "solver",
+   "label": "solver",
+   "kind": "container",
+   "members": [
+    "solve",
+    "mesh",
+    "matrix",
+    "conv"
+   ]
+  },
+  {
+   "id": "kernel",
+   "label": "kernel",
+   "kind": "container",
+   "members": [
+    "matrix",
+    "conv"
+   ]
+  },
+  {
+   "id": "io",
+   "label": "io",
+   "kind": "container",
+   "members": [
+    "read",
+    "write"
+   ]
+  },
+  {
+   "id": "app",
+   "label": "app",
+   "kind": "container",
+   "members": [
+    "cli",
+    "api"
+   ]
+  },
+  {
+   "id": "out",
+   "label": "report",
+   "kind": "container",
+   "members": [
+    "log",
+    "plot"
+   ]
+  }
+ ]
+}

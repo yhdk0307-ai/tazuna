@@ -1,0 +1,315 @@
+{
+  "_comment": "立ち上げの状態表（auto.mjs setup が読む）。上から順に、when を満たし答えの無い最初の状態を聞く。★ は default。答えは <hub>/setup.json の answers に入る。選び直すときは setup --answer <状態>=<選択肢> か、setup --reset <状態>。type: \"text\" の状態は自由に書いた文字が答え。since はその問いを足した版（古い版の setup.json から上げると、新しい問いだけを聞く）。only_if のある選択肢は、そのファイルが <hub> にあるときだけ出す",
+  "states": [
+    {
+      "id": "use",
+      "no": 1,
+      "title": "使い方",
+      "ask": "tazuna を何に使いますか？",
+      "options": [
+        {
+          "id": "auto",
+          "label": "道具と、自律研究・ダッシュボードも（全部入り）",
+          "note": "統括・子スレッド・当番・ダッシュボードまで組む"
+        },
+        {
+          "id": "tools",
+          "label": "道具だけ（図・資料・コード解析）",
+          "note": "運用の設定は要らない。ここで終わり"
+        }
+      ],
+      "default": "auto"
+    },
+    {
+      "id": "leads",
+      "no": 2,
+      "title": "統括とスレッド",
+      "when": {
+        "use": [
+          "auto"
+        ]
+      },
+      "ask": "統括と子スレッドはどこで動かしますか？",
+      "options": [
+        {
+          "id": "claude-ai",
+          "label": "claude.ai のプロジェクト（統括＝プロジェクトのチャット、子＝スレッド）",
+          "note": "スマホからも見られる。リポジトリを claude.ai につなぐ"
+        },
+        {
+          "id": "local",
+          "label": "この PC の Claude Code（端末・デスクトップアプリ）",
+          "note": "外のサービスにつながない。PC を開いている間だけ動く"
+        }
+      ],
+      "default": "claude-ai"
+    },
+    {
+      "id": "schedule",
+      "no": 3,
+      "title": "定期実行",
+      "when": {
+        "use": [
+          "auto"
+        ]
+      },
+      "ask": "当番・受け取り箱の定期実行はどう回しますか？",
+      "options": [
+        {
+          "id": "claude-ai",
+          "label": "claude.ai の定期実行（Scheduled tasks）",
+          "note": "PC を閉じていても回る"
+        },
+        {
+          "id": "local",
+          "label": "この PC・ワークステーションの定期実行（cron・タスク スケジューラ ＋ claude -p）",
+          "note": "社内だけで回る。その機械が動いている間だけ"
+        },
+        {
+          "id": "manual",
+          "label": "手で回す（コマンドを出すだけ）",
+          "note": "設定は要らない。回し忘れると止まりに出る"
+        }
+      ],
+      "default": "claude-ai"
+    },
+    {
+      "id": "wake",
+      "no": 4,
+      "title": "起こし方",
+      "when": {
+        "use": [
+          "auto"
+        ]
+      },
+      "ask": "自分宛ての依頼やボタンの答えが来たとき、どう気づかせますか？",
+      "options": [
+        {
+          "id": "watcher",
+          "label": "番人（各プロジェクトの続くセッションが裏で見張り、来たら 1 分以内に起きる）",
+          "note": "推奨。見張りの間は AI を使わない。claude.ai のプロジェクトでも、この PC の Claude Code でも同じ形で動く。セッションを開いておける所向き"
+        },
+        {
+          "id": "interval",
+          "label": "間隔で見に行く（受け取り箱の定期実行が決まった間隔で読む）",
+          "note": "続くセッションを置けない所向き。遅れは間隔ぶん（既定 60 分）"
+        }
+      ],
+      "default": "watcher"
+    },
+    {
+      "id": "dashboard",
+      "no": 5,
+      "title": "ダッシュボード",
+      "when": {
+        "use": [
+          "auto"
+        ]
+      },
+      "ask": "ダッシュボードはどこで開きますか？",
+      "options": [
+        {
+          "id": "local",
+          "label": "この PC で立てるサーバー（auto.mjs serve・自分だけ）",
+          "note": "http://127.0.0.1:8765/ で開く。外から入れない"
+        },
+        {
+          "id": "workstation",
+          "label": "ワークステーションで立てるサーバー（社内の決めた PC から開く）",
+          "note": "auto.mjs serve --host 0.0.0.0。開いてよい PC の IP を allow に書く"
+        },
+        {
+          "id": "cloud",
+          "label": "非公開のホスト（Cloudflare Pages ＋ Access など）",
+          "note": "スマホから開ける。ホストとログインの設定が要る"
+        },
+        {
+          "id": "file",
+          "label": "HTML ファイルを開くだけ",
+          "note": "サーバー不要。ボタンの答えは届かない（コピペ）"
+        }
+      ],
+      "default": "local"
+    },
+    {
+      "id": "receiver",
+      "no": 6,
+      "title": "回答の受け口",
+      "when": {
+        "use": [
+          "auto"
+        ],
+        "dashboard": [
+          "local",
+          "workstation",
+          "cloud"
+        ]
+      },
+      "ask": "計画シート・ダッシュボードの答えをどう受け取りますか？",
+      "options": [
+        {
+          "id": "server",
+          "label": "ダッシュボードと同じサーバーで受ける（押すと届く）",
+          "note": "local・workstation は auto.mjs serve が受ける。cloud はホストの関数を置く"
+        },
+        {
+          "id": "paste",
+          "label": "コピーしてチャットに貼る",
+          "note": "受け口の設定は要らない"
+        }
+      ],
+      "default": "server"
+    },
+    {
+      "id": "secretary",
+      "no": 7,
+      "title": "秘書",
+      "when": {
+        "use": [
+          "auto"
+        ]
+      },
+      "ask": "音声の秘書は使いますか？",
+      "options": [
+        {
+          "id": "chat",
+          "label": "Claude のチャット（プロジェクト ＋ GitHub を読む）",
+          "note": "Enterprise でも使える"
+        },
+        {
+          "id": "duet",
+          "label": "Claude duet",
+          "note": "使えない環境（Enterprise など）では chat に切り替える"
+        },
+        {
+          "id": "none",
+          "label": "使わない",
+          "note": "あとで選び直せる"
+        }
+      ],
+      "default": "chat"
+    },
+    {
+      "id": "project",
+      "no": 8,
+      "title": "プロジェクト",
+      "since": "1.2.0",
+      "when": {
+        "use": [
+          "auto"
+        ]
+      },
+      "type": "text",
+      "ask": "最初のプロジェクトの名前は？（あとで registry.json で直せる）",
+      "default": "tazuna"
+    },
+    {
+      "id": "roles",
+      "no": 9,
+      "title": "役（スレッド）",
+      "since": "1.2.0",
+      "when": {
+        "use": [
+          "auto"
+        ]
+      },
+      "ask": "最初のプロジェクトにどの役を置きますか？",
+      "options": [
+        {
+          "id": "all",
+          "label": "統括＋資料・図・コード解読＋自律研究・説明者（全部入り）",
+          "note": "役ごとにスレッドを分ける。使わない役は立てなくてよい"
+        },
+        {
+          "id": "tools",
+          "label": "統括＋資料・図・コード解読",
+          "note": "道具を使う役だけ"
+        },
+        {
+          "id": "research",
+          "label": "統括＋自律研究・説明者",
+          "note": "研究の案件を回す役だけ"
+        },
+        {
+          "id": "lead",
+          "label": "統括だけ",
+          "note": "あとで registry.json に足す"
+        },
+        {
+          "id": "keep",
+          "label": "今の registry.json のまま",
+          "note": "既にある登録を引き継ぐ",
+          "only_if": "registry.json"
+        }
+      ],
+      "default": "all"
+    },
+    {
+      "id": "preset",
+      "no": 10,
+      "title": "承認条件",
+      "since": "1.2.0",
+      "when": {
+        "use": [
+          "auto"
+        ]
+      },
+      "ask": "AI に任せる範囲（人に聞かずにしてよいこと）はどれにしますか？",
+      "options": [
+        {
+          "id": "standard",
+          "label": "標準（20 件: シート・札・ステータス・見回り＋研究の案件・統括の振り分け・配信・秘書）",
+          "note": "作者の環境で動いている形"
+        },
+        {
+          "id": "small",
+          "label": "控えめ（6 件: シート・札・ステータス・見回り・要約だけ）",
+          "note": "始めるときに安心。人の承認が増える"
+        },
+        {
+          "id": "wide",
+          "label": "広め（標準＋CI が動かないときは手元の検査で代える）",
+          "note": "CI の枠が少ない環境向け"
+        },
+        {
+          "id": "keep",
+          "label": "今の delegation.json のまま",
+          "note": "既にある表を引き継ぐ",
+          "only_if": "delegation.json"
+        }
+      ],
+      "default": "standard"
+    },
+    {
+      "id": "explainer",
+      "no": 11,
+      "title": "常駐説明者",
+      "since": "1.2.0",
+      "when": {
+        "use": [
+          "auto"
+        ]
+      },
+      "ask": "新しい研究の案件で、止まらずに進む（常駐説明者つき）を既定にしますか？",
+      "options": [
+        {
+          "id": "on",
+          "label": "入れる（1 時間おきに起きる・1 日 8 回まで・大分岐は 2 時間の予告）",
+          "note": "人は割り込んで直す。説明者が資料を作り続ける"
+        },
+        {
+          "id": "light",
+          "label": "控えめ（2 時間おき・1 日 4 回まで）",
+          "note": "使う量を抑える"
+        },
+        {
+          "id": "off",
+          "label": "入れない（一区切りごとに人を待つ）",
+          "note": "あとで brief.yaml に keep_going を足せる"
+        }
+      ],
+      "default": "on"
+    }
+  ],
+  "version": "1.2.0"
+}

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "results": [
+    { "label": "照合結果 / check", "kind": "html", "href": "open_target.html?x=1", "ok": true, "summary": "排水量 +0.10%・GZ 最大差 0.44 mm", "at": "2026-10-29T23:00Z" },
+    { "label": "プリント検査 / print", "kind": "html", "href": "open_target.html", "ok": false, "summary": "穴の公差 −0.2 mm" },
+    { "label": "メモ / note", "kind": "note", "ok": null },
+    { "label": "外のページ", "kind": "html", "href": "https://example.com/x.html", "ok": true }
+  ]
+}

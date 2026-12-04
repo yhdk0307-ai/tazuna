@@ -1,0 +1,596 @@
+{
+ "_comment": "部品帳: スライドの図の部品（型）の一覧。figure の props.part に id を書くと、その部品として扱う。status: registered = 登録だけ（確認ビュー・PPTX では破線の枠に部品名を出す）／ drawn = HTML と PPTX の両方で描ける。部品の分け方と中身は、MIT ライセンスの外部スキルの部品集を参考にした（NOTICE.md）。ref はその部品集での番号",
+ "version": 1,
+ "chapters": [
+  {
+   "id": "A",
+   "name": "枠組み",
+   "desc": "資料の器をつくる（表紙・全体像・目次・章扉・土台・裏表紙）"
+  },
+  {
+   "id": "B",
+   "name": "数字で証明",
+   "desc": "1 枚 1 図で主張を裏づける"
+  },
+  {
+   "id": "C",
+   "name": "比較・評価",
+   "desc": "選択肢や対象を軸で並べて優劣・強弱を見せる"
+  },
+  {
+   "id": "D",
+   "name": "構造で通す",
+   "desc": "データがない主張を構造で説明する"
+  },
+  {
+   "id": "E",
+   "name": "進め方・計画",
+   "desc": "段階・時間軸・因果で「どう進むか」を示す"
+  },
+  {
+   "id": "F",
+   "name": "提示・締め",
+   "desc": "テーマの列挙・外部根拠・意思決定"
+  }
+ ],
+ "parts": [
+  {
+   "id": "title_page",
+   "chapter": "A",
+   "name": "表紙",
+   "shows": "資料名と一言サブ",
+   "data": "資料名、サブタイトル1行",
+   "status": "registered",
+   "ref": "b01"
+  },
+  {
+   "id": "overview_map",
+   "chapter": "A",
+   "name": "全体マップ",
+   "shows": "各章の要旨と参照ページ（本文11枚以上で必須）",
+   "data": "4行程度の「章ラベル＋要旨＋→P.n」",
+   "status": "registered",
+   "ref": "b02"
+  },
+  {
+   "id": "table_of_contents",
+   "chapter": "A",
+   "name": "目次",
+   "shows": "章番号＋章名＋ページ（1列）",
+   "data": "章ごとの番号・ラベル・開始ページ",
+   "status": "registered",
+   "ref": "b03"
+  },
+  {
+   "id": "section_divider",
+   "chapter": "A",
+   "name": "章扉",
+   "shows": "章番号と章名（ページ番号に数えない）",
+   "data": "章番号、章名",
+   "status": "registered",
+   "ref": "b04"
+  },
+  {
+   "id": "agenda_separator",
+   "chapter": "A",
+   "name": "セパレーター（章扉＝アジェンダ再掲）",
+   "shows": "章一覧を再掲し現在章を強調",
+   "data": "全章の番号・ラベル・ページ",
+   "status": "registered",
+   "ref": "b27"
+  },
+  {
+   "id": "executive_summary",
+   "chapter": "A",
+   "name": "エグゼクティブサマリー",
+   "shows": "冒頭で結論と論点を一望（論点ごとに主文＋根拠数字＋意味合い＋→P.n）",
+   "data": "3論点 × 主文1・根拠/数字1・意味合い1、参照ページ",
+   "status": "registered",
+   "ref": "m01"
+  },
+  {
+   "id": "evidence_basis",
+   "chapter": "A",
+   "name": "調査の土台（追加版）",
+   "shows": "資料が何に基づくかを大きな数値4つで示す",
+   "data": "4つの大数値（例 180+ / 2.4M / 640 / 12）と各説明、指標名・単位・期間",
+   "status": "registered",
+   "ref": "m02"
+  },
+  {
+   "id": "research_basis",
+   "chapter": "A",
+   "name": "調査の土台（基本版）",
+   "shows": "調べ方（3点）と調べた対象（件数×説明）",
+   "data": "調査方法3項目、対象3行（数量・説明）、調査期間",
+   "status": "registered",
+   "ref": "b25"
+  },
+  {
+   "id": "back_cover",
+   "chapter": "A",
+   "name": "裏表紙",
+   "shows": "会社名・連絡先＋ツール出典行",
+   "data": "会社名、連絡先（出典行は既定で入る）",
+   "status": "registered",
+   "ref": "b10"
+  },
+  {
+   "id": "chart_insight",
+   "chapter": "B",
+   "name": "単一チャート＋含意",
+   "shows": "1つのチャートで主張を証明し含意を添える",
+   "data": "項目4件程度の（ラベル, 値）、指標名・単位、含意テキスト",
+   "status": "registered",
+   "ref": "m05"
+  },
+  {
+   "id": "stacked_bar",
+   "chapter": "B",
+   "name": "積み上げ棒",
+   "shows": "構成の変化を積み上げで示す",
+   "data": "項目×3系列程度の値（例 40/30/20…）、系列ラベル、指標名・単位",
+   "status": "drawn",
+   "ref": "m06"
+  },
+  {
+   "id": "waterfall",
+   "chapter": "B",
+   "name": "寄与度ブリッジ",
+   "shows": "増減の寄与をブリッジで示す",
+   "data": "起点値、各要因の増減値（＋/−）、着地値、ラベル",
+   "status": "drawn",
+   "ref": "m07"
+  },
+  {
+   "id": "true_waterfall",
+   "chapter": "B",
+   "name": "増減ブリッジ（厳密）",
+   "shows": "起点から着地までの増減を厳密に（棒位置が連続）",
+   "data": "起点、増減数項目、終点（例 11→−3→+4→+3→15）。合計が合うこと",
+   "status": "registered",
+   "ref": "m08"
+  },
+  {
+   "id": "small_multiples",
+   "chapter": "B",
+   "name": "小図の並列比較",
+   "shows": "同じ図法を並べ切り口違いで比較",
+   "data": "16枠程度のラベルと各小図の系列値",
+   "status": "registered",
+   "ref": "m09"
+  },
+  {
+   "id": "scenario_lines_cagr",
+   "chapter": "B",
+   "name": "シナリオ線＋成長率チップ",
+   "shows": "3シナリオの推移線と年平均成長率",
+   "data": "3シナリオ×年次値（例 114/96/81）、CAGR（27%/23%/19%）、年ラベル",
+   "status": "drawn",
+   "ref": "b24"
+  },
+  {
+   "id": "delta_bars_totals",
+   "chapter": "B",
+   "name": "増減の縦棒＋左右合計",
+   "shows": "増える分・減る分の縦棒と合計（＋200/−185 等）",
+   "data": "項目ごとの増減値、増加合計・減少合計、指標名・単位・期間",
+   "status": "registered",
+   "ref": "b23"
+  },
+  {
+   "id": "proportional_circles",
+   "chapter": "B",
+   "name": "比例円の対比",
+   "shows": "2時点の割合を円の面積で比べる（面積は割合に比例）",
+   "data": "現在値％・将来値％、各ラベル、年",
+   "status": "registered",
+   "ref": "b22"
+  },
+  {
+   "id": "ranked_bar_annotated",
+   "chapter": "B",
+   "name": "分布の順位棒＋注記",
+   "shows": "降順の順位棒と右の注記（上位N社とその他）",
+   "data": "項目の降順値（10〜12本程度）、強調1本、指標名・単位・期間、注記3点",
+   "status": "registered",
+   "ref": "b17"
+  },
+  {
+   "id": "scatter_annotated",
+   "chapter": "B",
+   "name": "注記つき散布図",
+   "shows": "2変数の関係と平均線・象限の注記",
+   "data": "点ごとの (x, y, ラベル)、平均値、軸名・単位・年、注記3点",
+   "status": "registered",
+   "ref": "b18"
+  },
+  {
+   "id": "big_stat_pair",
+   "chapter": "B",
+   "name": "大型数値の対比",
+   "shows": "大型数値2つで規模・インパクトを対比",
+   "data": "2つの大数値（18%, 7 など）とラベル・注記",
+   "status": "drawn",
+   "ref": "m03"
+  },
+  {
+   "id": "kpi_dashboard",
+   "chapter": "B",
+   "name": "KPI一覧",
+   "shows": "主要KPI4つを一覧（変化率・日数・達成度・金額など）",
+   "data": "4KPI × （ラベル, 値, 一言, 注）",
+   "status": "drawn",
+   "ref": "m04"
+  },
+  {
+   "id": "stat_table_readout",
+   "chapter": "B",
+   "name": "大型数値の表＋読み取り",
+   "shows": "左に大型数値の表、右に「数値から言えること」",
+   "data": "3行 × （ラベル, ラベル, 大数値）、読み取り3点",
+   "status": "registered",
+   "ref": "b07"
+  },
+  {
+   "id": "comparison_table",
+   "chapter": "C",
+   "name": "選択肢の比較表",
+   "shows": "複数選択肢を評価軸で比較（自社/競合/含意）",
+   "data": "3 評価軸 × （自社, 競合, 含意）。相手が勝っている軸も入れる",
+   "status": "drawn",
+   "ref": "m10"
+  },
+  {
+   "id": "scenario_table",
+   "chapter": "C",
+   "name": "シナリオ比較表",
+   "shows": "シナリオ別の結果・前提・経営への含意",
+   "data": "3シナリオ × （結果, 前提2, 含意2）",
+   "status": "registered",
+   "ref": "m11"
+  },
+  {
+   "id": "risk_table",
+   "chapter": "C",
+   "name": "リスク一覧表",
+   "shows": "リスク・兆候・対応策・担当",
+   "data": "3リスク × （兆候2, 対応策2, 担当）",
+   "status": "registered",
+   "ref": "m12"
+  },
+  {
+   "id": "horizontal_axis_table",
+   "chapter": "C",
+   "name": "横軸評価表",
+   "shows": "横軸に項目、行ごとに値（網掛け行1つ）",
+   "data": "行×5列の値、網掛け行の理由1行",
+   "status": "registered",
+   "ref": "m13"
+  },
+  {
+   "id": "heatmap_table",
+   "chapter": "C",
+   "name": "ヒートマップ表",
+   "shows": "濃淡（高/中/低/なし）で強弱を一覧",
+   "data": "4行×4列の強度、行・列軸名",
+   "status": "registered",
+   "ref": "m14"
+  },
+  {
+   "id": "matrix_2x2",
+   "chapter": "C",
+   "name": "2×2マトリクス",
+   "shows": "2軸（上ほど高い／右ほど高い）で施策を位置づけ",
+   "data": "縦軸名・横軸名と両端、施策5個程度の座標、象限ごとの扱い",
+   "status": "drawn",
+   "ref": "m15"
+  },
+  {
+   "id": "axis_table",
+   "chapter": "C",
+   "name": "軸のある表",
+   "shows": "行=項目・列=観点（左端軸を rowspan で束ねる）",
+   "data": "大カテゴリ×小項目×観点列のセル文章",
+   "status": "drawn",
+   "ref": "b09"
+  },
+  {
+   "id": "harvey_ball_table",
+   "chapter": "C",
+   "name": "充足度評価表（ハーベイボール）",
+   "shows": "案ごとの充足度（満たす/一部/満たさない）＋判断理由",
+   "data": "評価軸3 × 案2のハーベイボール段階、判断の理由、凡例",
+   "status": "drawn",
+   "ref": "b14"
+  },
+  {
+   "id": "status_heatmap_comment",
+   "chapter": "C",
+   "name": "状態ヒートマップ＋右コメント",
+   "shows": "指標カテゴリ別の前月比・前年比の状態＋次に見る点",
+   "data": "カテゴリ4 ×（前月比, 前年比）の状態（大きく改善/改善/横ばい/悪化）、時点、コメント3点",
+   "status": "registered",
+   "ref": "b13"
+  },
+  {
+   "id": "lever_effect_table",
+   "chapter": "C",
+   "name": "打ち手の効果表",
+   "shows": "増やす/減らす方向の打ち手の効果幅（＋00〜00）と前提・制約",
+   "data": "打ち手3 × （効果の幅[単位], 前提・制約）、方向",
+   "status": "registered",
+   "ref": "b12"
+  },
+  {
+   "id": "progress_bubble_matrix",
+   "chapter": "C",
+   "name": "進捗バブル行列",
+   "shows": "層×取り組み段階（構想/試行/部分展開/全面展開）の件数バブル",
+   "data": "4層 × 4段階の件数（30/9/9/4…）、n、単位",
+   "status": "registered",
+   "ref": "b16"
+  },
+  {
+   "id": "dot_matrix_share",
+   "chapter": "C",
+   "name": "割合のドットマトリクス",
+   "shows": "回答者割合をドットで（58%/42%/21%/13%）",
+   "data": "4領域の割合、n、複数回答か",
+   "status": "registered",
+   "ref": "b15"
+  },
+  {
+   "id": "claim_panel_figure",
+   "chapter": "D",
+   "name": "主張パネル＋図",
+   "shows": "左に番号＋区分名＋主張文、右に軸タイトル付き図表",
+   "data": "区分番号・区分名、主張1文、図表（指標名・単位・期間、3行程度のラベル/値）",
+   "status": "registered",
+   "ref": "b11"
+  },
+  {
+   "id": "process_matrix",
+   "chapter": "D",
+   "name": "プロセス×観点の行列",
+   "shows": "プロセスと観点の掛け合わせ",
+   "data": "3行×2〜3列の値、行/列軸名",
+   "status": "registered",
+   "ref": "m16"
+  },
+  {
+   "id": "nested_row_matrix",
+   "chapter": "D",
+   "name": "入れ子行の行列",
+   "shows": "大分類/小分類/内容の階層",
+   "data": "大分類×小分類×内容のテキスト",
+   "status": "registered",
+   "ref": "m17"
+  },
+  {
+   "id": "timeline_matrix",
+   "chapter": "D",
+   "name": "時系列マトリクス",
+   "shows": "期間×観点のマトリクス",
+   "data": "3期間×3観点の値",
+   "status": "registered",
+   "ref": "m18"
+  },
+  {
+   "id": "issue_tree",
+   "chapter": "D",
+   "name": "イシューツリー",
+   "shows": "課題を横向きツリーで分解（3層程度、右端に仮説＋確かめ方）",
+   "data": "頂点の問い、サブイシュー3、各論点2",
+   "status": "registered",
+   "ref": "m25"
+  },
+  {
+   "id": "scr",
+   "chapter": "D",
+   "name": "Situation・Complication・Resolution",
+   "shows": "状況・課題（原因）・解決の3段",
+   "data": "各段の文章2＋注",
+   "status": "registered",
+   "ref": "m22"
+  },
+  {
+   "id": "issue_to_solution_map",
+   "chapter": "D",
+   "name": "課題と打ち手の対応",
+   "shows": "課題と解決策の1対1対応",
+   "data": "課題×打ち手の対応表（各3）",
+   "status": "registered",
+   "ref": "m23"
+  },
+  {
+   "id": "issue_action_columns",
+   "chapter": "D",
+   "name": "課題と打ち手の2カラム",
+   "shows": "左に課題、右に打ち手（各3項目）",
+   "data": "ラベル＋文章 × 6",
+   "status": "registered",
+   "ref": "b26"
+  },
+  {
+   "id": "issue_cause_solution",
+   "chapter": "D",
+   "name": "課題→原因→解決",
+   "shows": "課題から原因、解決への流れ",
+   "data": "3行 × （課題ラベル, 原因, 解決）",
+   "status": "drawn",
+   "ref": "m24"
+  },
+  {
+   "id": "current_target_state",
+   "chapter": "D",
+   "name": "現状と目指す姿",
+   "shows": "As-Is と To-Be を左右に並べる",
+   "data": "2ブロック × 4点",
+   "status": "registered",
+   "ref": "m26"
+  },
+  {
+   "id": "calc_flow",
+   "chapter": "D",
+   "name": "計算ロジックの流れ",
+   "shows": "式の流れ（掛け算・足し算）で値が決まる様子",
+   "data": "各要素の値と演算子（×, =）、結果値",
+   "status": "registered",
+   "ref": "m27"
+  },
+  {
+   "id": "pillars_foundation",
+   "chapter": "D",
+   "name": "柱＋土台",
+   "shows": "4本の柱と共通条件2つ（土台）",
+   "data": "柱4（ラベル＋説明）、共通条件2",
+   "status": "registered",
+   "ref": "b19"
+  },
+  {
+   "id": "opposing_chevrons",
+   "chapter": "D",
+   "name": "対向シェブロン",
+   "shows": "収益を拡大する／損失を抑える の対向",
+   "data": "上下2系列 × 4語",
+   "status": "registered",
+   "ref": "b20"
+  },
+  {
+   "id": "process_flow",
+   "chapter": "E",
+   "name": "プロセスの段階",
+   "shows": "番号つき4段階の流れ",
+   "data": "4段 × （番号, タイトル, 説明）",
+   "status": "registered",
+   "ref": "m28"
+  },
+  {
+   "id": "cycle",
+   "chapter": "E",
+   "name": "循環サイクル",
+   "shows": "5段の循環",
+   "data": "5段 × （番号, タイトル, 説明）",
+   "status": "drawn",
+   "ref": "m29"
+  },
+  {
+   "id": "chevron_rail",
+   "chapter": "E",
+   "name": "矢羽の段階（全体像の見出し）",
+   "shows": "5段の矢羽レール（全体像）",
+   "data": "5段 × （番号, タイトル, 説明）",
+   "status": "registered",
+   "ref": "m30"
+  },
+  {
+   "id": "chevron_steps",
+   "chapter": "E",
+   "name": "矢羽（プロセス・変遷）",
+   "shows": "時点つきの矢羽4つ（YYYY年M月→現在）",
+   "data": "4段 × （時点, ラベル, 説明）",
+   "status": "drawn",
+   "ref": "b05"
+  },
+  {
+   "id": "chevron_value_chain",
+   "chapter": "E",
+   "name": "バリューチェーン",
+   "shows": "8段のバリューチェーンと各段の代表企業",
+   "data": "段ラベル 8、各段の代表的な担い手",
+   "status": "registered",
+   "ref": "m31"
+  },
+  {
+   "id": "decision_fork",
+   "chapter": "E",
+   "name": "分岐と判断",
+   "shows": "問いと3つの選択肢（各2点）",
+   "data": "検討すべき問い1、選択肢3 × 2",
+   "status": "registered",
+   "ref": "m32"
+  },
+  {
+   "id": "premise_conclusion",
+   "chapter": "E",
+   "name": "前提→帰結の2カラム",
+   "shows": "左に事実の推移（時点つき）、右に起きる変化、間に三角",
+   "data": "左3行（時点＋事実）、右3点",
+   "status": "registered",
+   "ref": "b06"
+  },
+  {
+   "id": "roadmap",
+   "chapter": "E",
+   "name": "ロードマップ",
+   "shows": "4フェーズの実行ロードマップ",
+   "data": "4フェーズ × （タイトル, 説明）",
+   "status": "drawn",
+   "ref": "m33"
+  },
+  {
+   "id": "gantt",
+   "chapter": "E",
+   "name": "ガントチャート",
+   "shows": "スケジュール（バー・マイルストーン▲）",
+   "data": "活動12本程度の開始・終了、マイルストーン5、時間軸",
+   "status": "drawn",
+   "ref": "m34"
+  },
+  {
+   "id": "theme_card_grid",
+   "chapter": "F",
+   "name": "テーマカード",
+   "shows": "4テーマをカードで（番号＋タイトル＋説明＋指標値）",
+   "data": "4テーマ × （ラベル, タイトル, 説明, 値[3.4x/+22%/−41%/92%]）、指標名・単位・期間",
+   "status": "registered",
+   "ref": "m19"
+  },
+  {
+   "id": "recommendation_pillars",
+   "chapter": "F",
+   "name": "提言の柱",
+   "shows": "3本の提言（各3点）",
+   "data": "3柱 × （番号, タイトル, 3点）",
+   "status": "registered",
+   "ref": "m20"
+  },
+  {
+   "id": "numbered_imperatives",
+   "chapter": "F",
+   "name": "番号つき打ち手",
+   "shows": "5つのやるべきこと",
+   "data": "5項目 × （番号, タイトル, 説明）、指標名・単位",
+   "status": "registered",
+   "ref": "m21"
+  },
+  {
+   "id": "card_grid_2x2",
+   "chapter": "F",
+   "name": "並列カード 2×2",
+   "shows": "4カード（見出し＋ブレット2）",
+   "data": "4カード × （ラベル：ラベル, 2点）、「主語＋何をする」で統一",
+   "status": "registered",
+   "ref": "b08"
+  },
+  {
+   "id": "evidence_clip_grid",
+   "chapter": "F",
+   "name": "外部動向の根拠グリッド",
+   "shows": "外部動向の分類・日付・内容・根拠",
+   "data": "4行 × （分類, 日付, 本文2点）、出典と日付",
+   "status": "registered",
+   "ref": "b21"
+  },
+  {
+   "id": "decision_page",
+   "chapter": "F",
+   "name": "意思決定ページ",
+   "shows": "推奨する意思決定と3つの依頼/前提",
+   "data": "推奨決定1、3項目",
+   "status": "registered",
+   "ref": "m35"
+  }
+ ]
+}

@@ -1,0 +1,88 @@
+{
+  "_comment": "外部サービスの汎用カタログ（GRAPH_CONTRACT.md §36）。どのプロジェクトにも同梱される道具の一部で、特定のリポジトリの事情は書かない。ここに無いサービスも hosts から候補として拾えるので、カタログは「名前と既定の関係を綺麗にするための辞書」であって「これしか見つけられない一覧」ではない。prose だけに出てくるサービス（URL が1件も無い）は aliases でしか拾えないため、そこだけはカタログの網羅性に依存する——面談が必ず『他にありますか』と聞くのはそのため。",
+  "_comment_aliases": "aliases は『URL が1件も無いサービスを散文から拾う』ための最後の網。ありふれた英単語を入れてはいけない——実測で `medium` は `\"priority:medium\"` や `medium: \"歴史的…\"` を 123 件拾い、`lambda` は Python の無名関数に当たった。誤検出はただのノイズではなく、『人に見せる候補一覧』を読む気の起きないものにして面談ごと壊す。判断に迷ったら aliases は空にする（URL やトークンの証拠だけで拾えるなら、それで十分）。",
+  "_comment_defaultRel": "defaultRel は提案であって確定ではない。面談が人に見せて選ばせる。語彙は §36.2: publishes(成果物が出ていく) / depends(動作に必要) / hostedOn(実行基盤に載っている) / sellsOn(そこで売っている) / cites(引用・ただの参照)。",
+  "_comment_categories": "category は defaultRel とは**別軸**の汎用グループ（相手の種類）。defaultRel が『矢印の向きの意味』を決めるのに対し、category は『相手が何屋か』を決め、帯分け（layerBy: tag:layer:）とアイコンに使う。カテゴリ表は categories[] に定義し、8 種を最低限カバーする（publishing/commerce/hosting/registry/ai/identity/data/reference）。アイコンは src/icons.js（native 44 種）＋src/icons_catalog.js（Tabler 由来 374 種）から**使う前に grep で実在を確かめた名前だけ**を選んだ（ブランドロゴは無いので、意味で選ぶ）。identity は現時点でどの service にも割り当てていない（このリポジトリの棚卸しに認証系サービスが無いため）——他プロジェクトが Auth0 や Firebase Auth 等を足すときのための空き棚として用意してある。",
+
+  "categories": [
+    { "key": "publishing", "name": "公開先", "icon": "broadcast", "layer": "publishing" },
+    { "key": "commerce", "name": "課金・取引", "icon": "credit-card", "layer": "commerce" },
+    { "key": "hosting", "name": "実行基盤", "icon": "server", "layer": "hosting" },
+    { "key": "registry", "name": "依存の取得元", "icon": "package", "layer": "registry" },
+    { "key": "ai", "name": "AI サービス", "icon": "brain", "layer": "ai" },
+    { "key": "identity", "name": "アカウント・認証", "icon": "id-badge-2", "layer": "identity" },
+    { "key": "data", "name": "データ・DB", "icon": "database", "layer": "data" },
+    { "key": "reference", "name": "引用元", "icon": "book", "layer": "reference" }
+  ],
+
+  "services": [
+    { "key": "github", "name": "GitHub", "hosts": ["github.com", "raw.githubusercontent.com", "gist.github.com", "github.io"], "aliases": ["github"], "tokens": ["GH_", "GITHUB_", "PAT_"], "actionOwners": ["actions", "github"], "defaultRel": "depends", "category": "hosting" },
+    { "key": "cloudflare", "name": "Cloudflare", "hosts": ["cloudflare.com", "cloudflareinsights.com", "pages.dev", "workers.dev", "r2.cloudflarestorage.com"], "aliases": ["cloudflare", "wrangler", "cloudflare pages", "cloudflare access"], "tokens": ["CF_", "CLOUDFLARE_"], "actionOwners": ["cloudflare"], "defaultRel": "hostedOn", "category": "hosting" },
+    { "key": "aws", "name": "AWS", "hosts": ["amazonaws.com", "aws.amazon.com"], "aliases": ["amazon s3", "amazonaws"], "tokens": ["AWS_"], "actionOwners": ["aws-actions"], "defaultRel": "hostedOn", "category": "hosting" },
+    { "key": "gcp", "name": "Google Cloud", "hosts": ["cloud.google.com", "googleapis.com", "run.app"], "aliases": ["google cloud", "gcp"], "tokens": ["GCP_", "GOOGLE_"], "actionOwners": ["google-github-actions"], "defaultRel": "hostedOn", "category": "hosting" },
+    { "key": "vercel", "name": "Vercel", "hosts": ["vercel.com", "vercel.app"], "aliases": ["vercel"], "tokens": ["VERCEL_"], "defaultRel": "hostedOn", "category": "hosting" },
+    { "key": "netlify", "name": "Netlify", "hosts": ["netlify.com", "netlify.app"], "aliases": ["netlify"], "tokens": ["NETLIFY_"], "defaultRel": "hostedOn", "category": "hosting" },
+
+    { "key": "npm", "name": "npm registry", "hosts": ["registry.npmjs.org", "npmjs.com"], "aliases": ["npm"], "tokens": ["NPM_"], "defaultRel": "depends", "registry": true, "category": "registry" },
+    { "key": "pypi", "name": "PyPI", "hosts": ["pypi.org", "files.pythonhosted.org"], "aliases": ["pypi", "pip"], "tokens": ["PYPI_"], "defaultRel": "depends", "registry": true, "category": "registry" },
+    { "key": "crates", "name": "crates.io", "hosts": ["crates.io", "static.crates.io"], "aliases": ["crates.io", "cargo"], "defaultRel": "depends", "registry": true, "category": "registry" },
+    { "key": "dockerhub", "name": "Docker Hub", "hosts": ["hub.docker.com", "docker.io"], "aliases": ["docker hub"], "tokens": ["DOCKERHUB_", "DOCKER_"], "defaultRel": "depends", "registry": true, "category": "registry" },
+
+    { "key": "openai", "name": "OpenAI", "hosts": ["api.openai.com", "openai.com"], "aliases": ["openai"], "tokens": ["OPENAI_"], "defaultRel": "depends", "category": "ai" },
+    { "key": "anthropic", "name": "Anthropic", "hosts": ["api.anthropic.com", "anthropic.com", "claude.ai"], "aliases": ["anthropic", "claude"], "tokens": ["ANTHROPIC_", "CLAUDE_"], "defaultRel": "depends", "category": "ai" },
+    { "key": "googleai", "name": "Google AI (Gemini)", "hosts": ["generativelanguage.googleapis.com", "aistudio.google.com"], "aliases": ["gemini", "google ai studio"], "tokens": ["GEMINI_", "GOOGLE_API_"], "defaultRel": "depends", "category": "ai" },
+    { "key": "colab", "name": "Google Colab", "hosts": ["colab.research.google.com"], "aliases": ["colab"], "defaultRel": "publishes", "category": "hosting" },
+    { "key": "gdrive", "name": "Google Drive", "hosts": ["drive.google.com", "docs.google.com", "forms.gle"], "aliases": ["google drive", "google forms"], "defaultRel": "depends", "category": "data" },
+    { "key": "huggingface", "name": "Hugging Face", "hosts": ["huggingface.co"], "aliases": ["hugging face", "huggingface"], "tokens": ["HF_"], "defaultRel": "depends", "category": "registry" },
+
+    { "key": "qiita", "name": "Qiita", "hosts": ["qiita.com"], "aliases": ["qiita"], "tokens": ["QIITA_"], "defaultRel": "publishes", "category": "publishing" },
+    { "key": "zenn", "name": "Zenn", "hosts": ["zenn.dev"], "aliases": ["zenn"], "tokens": ["ZENN_"], "defaultRel": "publishes", "category": "publishing" },
+    { "key": "note", "name": "note", "hosts": ["note.com"], "aliases": [], "tokens": ["NOTE_"], "defaultRel": "publishes", "category": "publishing" },
+    { "key": "medium", "name": "Medium", "hosts": ["medium.com"], "aliases": [], "defaultRel": "publishes", "category": "publishing" },
+    { "key": "hatena", "name": "はてな", "hosts": ["hatena.ne.jp", "hatenablog.com"], "aliases": ["はてな", "hatena"], "defaultRel": "publishes", "category": "publishing" },
+    { "key": "substack", "name": "Substack", "hosts": ["substack.com"], "aliases": ["substack"], "defaultRel": "publishes", "category": "publishing" },
+
+    { "key": "x", "name": "X (Twitter)", "hosts": ["x.com", "twitter.com", "t.co"], "aliases": ["twitter"], "tokens": ["TWITTER_", "X_API_"], "defaultRel": "publishes", "category": "publishing" },
+    { "key": "tiktok", "name": "TikTok", "hosts": ["tiktok.com"], "aliases": ["tiktok"], "tokens": ["TIKTOK_"], "defaultRel": "publishes", "category": "publishing" },
+    { "key": "youtube", "name": "YouTube", "hosts": ["youtube.com", "youtu.be"], "aliases": ["youtube"], "tokens": ["YOUTUBE_"], "defaultRel": "publishes", "category": "publishing" },
+    { "key": "instagram", "name": "Instagram", "hosts": ["instagram.com"], "aliases": ["instagram"], "defaultRel": "publishes", "category": "publishing" },
+    { "key": "pixiv", "name": "pixiv", "hosts": ["pixiv.net", "pixiv.me"], "aliases": ["pixiv"], "tokens": ["PIXIV_"], "defaultRel": "publishes", "category": "publishing" },
+    { "key": "discord", "name": "Discord", "hosts": ["discord.com", "discord.gg"], "aliases": ["discord"], "tokens": ["DISCORD_"], "defaultRel": "publishes", "category": "publishing" },
+    { "key": "slack", "name": "Slack", "hosts": ["slack.com"], "aliases": ["slack"], "tokens": ["SLACK_"], "defaultRel": "publishes", "category": "publishing" },
+
+    { "key": "booth", "name": "BOOTH", "hosts": ["booth.pm"], "aliases": ["booth"], "defaultRel": "sellsOn", "category": "commerce" },
+    { "key": "stripe", "name": "Stripe", "hosts": ["stripe.com"], "aliases": ["stripe"], "tokens": ["STRIPE_"], "defaultRel": "sellsOn", "category": "commerce" },
+    { "key": "gumroad", "name": "Gumroad", "hosts": ["gumroad.com"], "aliases": ["gumroad"], "defaultRel": "sellsOn", "category": "commerce" },
+    { "key": "patreon", "name": "Patreon", "hosts": ["patreon.com"], "aliases": ["patreon"], "defaultRel": "sellsOn", "category": "commerce" },
+    { "key": "fanbox", "name": "pixivFANBOX", "hosts": ["fanbox.cc"], "aliases": ["fanbox"], "defaultRel": "sellsOn", "category": "commerce" },
+    { "key": "amazon", "name": "Amazon", "hosts": ["amazon.co.jp", "amazon.com"], "aliases": [], "defaultRel": "sellsOn", "category": "commerce" },
+
+    { "key": "wikipedia", "name": "Wikipedia", "hosts": ["wikipedia.org"], "aliases": [], "defaultRel": "cites", "category": "reference" },
+    { "key": "arxiv", "name": "arXiv", "hosts": ["arxiv.org"], "aliases": ["arxiv"], "defaultRel": "cites", "category": "reference" },
+    { "key": "doi", "name": "DOI", "hosts": ["doi.org"], "aliases": [], "defaultRel": "cites", "category": "reference" }
+  ],
+
+  "_comment_ignoreHosts": "『外部サービスではないのに URL として出てくる』ホスト。実測で上位を占めていたノイズ: w3.org は SVG の xmlns、schema.org は JSON-LD の語彙、*.test / example.* はテストのフィクスチャ、localhost は手元のサーバ。これらは候補にもしない（人に見せる候補一覧が濁ると、面談そのものが機能しなくなる）。",
+  "ignoreHosts": [
+    "w3.org", "www.w3.org", "schema.org", "purl.org", "xml.org", "ns.adobe.com",
+    "localhost", "127.0.0.1", "0.0.0.0", "example.com", "example.org", "example.net",
+    "example.test", "pub.test", "test.invalid", "example.pages.dev",
+    "opensource.org", "creativecommons.org", "spdx.org", "unlicense.org",
+    "json-schema.org", "sitemaps.org", "iana.org", "ietf.org", "rfc-editor.org", "unicode.org", "whatwg.org"
+  ],
+
+  "_comment_lockfiles": "lockfile と依存マニフェストは『1つの登録所への依存』に畳む。実測: ある実リポジトリの URL 出現数の1位は registry.npmjs.org の 506 件だが、これは package-lock.json が 1 依存ごとに URL を書くためで、外部との関係としては『npm registry に依存している』という 1 本でしかない。畳まないと候補一覧がロックファイルだけで埋まる。",
+  "lockfiles": [
+    "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml",
+    "poetry.lock", "Pipfile.lock", "requirements.txt", "Cargo.lock", "composer.lock", "go.sum"
+  ],
+
+  "_comment_depManifests": "§36.13 URL を 1 つも書かない依存マニフェスト。実測 2026-09-25: ある利用側は tools/tool_x/requirements.txt に capytaine / numpy / scipy / numba を固定しているのに、PyPI は候補にすら挙がらなかった——lockfiles の経路が拾うのは『ロックファイル中の登録所の URL』であって、requirements.txt は名前の列で URL が 1 行も無いため、URL を数える経路では永久に見つからない。ファイル名で登録所を特定し、dep に当たる行が 1 行でもあれば『その登録所に依存している』という 1 本だけを立てる。dep を必須にするのは、依存が空の manifest（雛形だけの pyproject.toml 等）で依存をでっち上げないため。名前の側は一切解釈しない——ロックファイルと同じく依存パッケージ名は第三者の名前の塊なので、そこから別のサービスを推測してはいけない。",
+  "depManifests": [
+    { "file": "requirements.txt", "service": "pypi", "dep": "^\\s*[A-Za-z][A-Za-z0-9._-]*\\s*(?:==|>=|<=|~=|!=|>|<|\\[)" },
+    { "file": "Pipfile", "service": "pypi", "dep": "^\\s*\\[packages\\]" },
+    { "file": "pyproject.toml", "service": "pypi", "dep": "^\\s*(?:dependencies\\s*=|\\[(?:tool\\.poetry\\.)?dependencies\\])" },
+    { "file": "package.json", "service": "npm", "dep": "\"(?:dev|peer|optional)?[Dd]ependencies\"\\s*:\\s*\\{\\s*[^}\\s]" },
+    { "file": "Cargo.toml", "service": "crates", "dep": "^\\s*\\[dependencies\\]" }
+  ]
+}

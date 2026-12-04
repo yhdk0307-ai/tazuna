@@ -1,0 +1,2260 @@
+{
+ "layout": {
+  "node": {
+   "sub": "below"
+  }
+ },
+ "meta": {
+  "id": "DG-AUTO-SEQUENCE",
+  "title": "いつ、何が更新されるか",
+  "projection": "flat",
+  "theme": "mono-light",
+  "grid": 10,
+  "size": {
+   "w": 1690,
+   "h": 6196
+  }
+ },
+ "layers": [
+  {
+   "id": "base",
+   "label": "System",
+   "z": 0
+  }
+ ],
+ "groups": [],
+ "nodes": [
+  {
+   "id": "h0",
+   "type": "function",
+   "label": "人",
+   "sublabel": "PC、スマホ",
+   "x": 10,
+   "y": 20,
+   "w": 230,
+   "h": 90,
+   "style": {
+    "accent": true
+   }
+  },
+  {
+   "id": "h1",
+   "type": "function",
+   "label": "ダッシュボード",
+   "sublabel": "HTML",
+   "x": 250,
+   "y": 20,
+   "w": 230,
+   "h": 90
+  },
+  {
+   "id": "h2",
+   "type": "function",
+   "label": "ファイル",
+   "sublabel": "承認条件・札・ステータス",
+   "x": 490,
+   "y": 20,
+   "w": 230,
+   "h": 90
+  },
+  {
+   "id": "h6",
+   "type": "function",
+   "label": "運用の役",
+   "sublabel": "hub-duty・inbox",
+   "x": 730,
+   "y": 20,
+   "w": 230,
+   "h": 90
+  },
+  {
+   "id": "h3",
+   "type": "function",
+   "label": "lead",
+   "sublabel": "Claude",
+   "x": 970,
+   "y": 20,
+   "w": 230,
+   "h": 90
+  },
+  {
+   "id": "h4",
+   "type": "function",
+   "label": "担当スレッド",
+   "sublabel": "研究・評価 Claude",
+   "x": 1210,
+   "y": 20,
+   "w": 230,
+   "h": 90
+  },
+  {
+   "id": "h5",
+   "type": "function",
+   "label": "explainer",
+   "sublabel": "Claude",
+   "x": 1450,
+   "y": 20,
+   "w": 230,
+   "h": 90
+  },
+  {
+   "id": "s0",
+   "type": "function",
+   "label": "UC1 案件を始める（人は依頼と案の承認）",
+   "x": 10,
+   "y": 140,
+   "w": 1670,
+   "h": 44
+  },
+  {
+   "id": "m0a",
+   "type": "text",
+   "label": "",
+   "x": 123,
+   "y": 230,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m0b",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 230,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m1a",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 294,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m1b",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 294,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m2a",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 358,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m2b",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 358,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m3a",
+   "type": "text",
+   "label": "",
+   "x": 123,
+   "y": 422,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m3b",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 422,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m4a",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 486,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m4b",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 486,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m5a",
+   "type": "text",
+   "label": "",
+   "x": 843,
+   "y": 550,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m5b",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 550,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m6a",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 614,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m6b",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 614,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m7a",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 678,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m7b",
+   "type": "text",
+   "label": "",
+   "x": 1323,
+   "y": 678,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m8a",
+   "type": "text",
+   "label": "",
+   "x": 1323,
+   "y": 742,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m8b",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 742,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m9a",
+   "type": "text",
+   "label": "",
+   "x": 1323,
+   "y": 806,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m9b",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 806,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m10a",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 870,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m10b",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 870,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "s1",
+   "type": "function",
+   "label": "UC2 研究が進む（人は見なくてよい）",
+   "x": 10,
+   "y": 944,
+   "w": 1670,
+   "h": 44
+  },
+  {
+   "id": "m11a",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 1034,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m11b",
+   "type": "text",
+   "label": "",
+   "x": 1323,
+   "y": 1034,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m12a",
+   "type": "text",
+   "label": "",
+   "x": 1323,
+   "y": 1098,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m12b",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 1098,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m13a",
+   "type": "text",
+   "label": "",
+   "x": 1323,
+   "y": 1162,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m13b",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 1162,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m14a",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 1226,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m14b",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 1226,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m15a",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 1290,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m15b",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 1290,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m16a",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 1354,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m16b",
+   "type": "text",
+   "label": "",
+   "x": 1323,
+   "y": 1354,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "s2",
+   "type": "function",
+   "label": "UC3 人に聞く（ほかの依頼は止めない）",
+   "x": 10,
+   "y": 1428,
+   "w": 1670,
+   "h": 44
+  },
+  {
+   "id": "m17a",
+   "type": "text",
+   "label": "",
+   "x": 1323,
+   "y": 1518,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m17b",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 1518,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m18a",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 1582,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m18b",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 1582,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m19a",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 1646,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m19b",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 1646,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m20a",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 1710,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m20b",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 1710,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m21a",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 1774,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m21b",
+   "type": "text",
+   "label": "",
+   "x": 123,
+   "y": 1774,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "s3",
+   "type": "function",
+   "label": "UC4 人が答える（カードでもボタンでも。承認条件の内は聞かれない）",
+   "x": 10,
+   "y": 1848,
+   "w": 1670,
+   "h": 44
+  },
+  {
+   "id": "m22a",
+   "type": "text",
+   "label": "",
+   "x": 123,
+   "y": 1938,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m22b",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 1938,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m23a",
+   "type": "text",
+   "label": "",
+   "x": 123,
+   "y": 2002,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m23b",
+   "type": "text",
+   "label": "",
+   "x": 1323,
+   "y": 2002,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m24a",
+   "type": "text",
+   "label": "",
+   "x": 1323,
+   "y": 2066,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m24b",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 2066,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m25a",
+   "type": "text",
+   "label": "",
+   "x": 1323,
+   "y": 2130,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m25b",
+   "type": "text",
+   "label": "",
+   "x": 843,
+   "y": 2130,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m26a",
+   "type": "text",
+   "label": "",
+   "x": 123,
+   "y": 2194,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m26b",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 2194,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m27a",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 2258,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m27b",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 2258,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m28a",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 2322,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m28b",
+   "type": "text",
+   "label": "",
+   "x": 843,
+   "y": 2322,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m29a",
+   "type": "text",
+   "label": "",
+   "x": 843,
+   "y": 2386,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m29b",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 2386,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m30a",
+   "type": "text",
+   "label": "",
+   "x": 843,
+   "y": 2450,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m30b",
+   "type": "text",
+   "label": "",
+   "x": 1323,
+   "y": 2450,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m31a",
+   "type": "text",
+   "label": "",
+   "x": 1323,
+   "y": 2514,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m31b",
+   "type": "text",
+   "label": "",
+   "x": 123,
+   "y": 2514,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m32a",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 2578,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m32b",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 2578,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "s6",
+   "type": "function",
+   "label": "UC5 節目でレポートを更新",
+   "x": 10,
+   "y": 2652,
+   "w": 1670,
+   "h": 44
+  },
+  {
+   "id": "m34a",
+   "type": "text",
+   "label": "",
+   "x": 1323,
+   "y": 2742,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m34b",
+   "type": "text",
+   "label": "",
+   "x": 1563,
+   "y": 2742,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m35a",
+   "type": "text",
+   "label": "",
+   "x": 1563,
+   "y": 2806,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m35b",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 2806,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m36a",
+   "type": "text",
+   "label": "",
+   "x": 1563,
+   "y": 2870,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m36b",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 2870,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m37a",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 2934,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m37b",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 2934,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m38a",
+   "type": "text",
+   "label": "",
+   "x": 123,
+   "y": 2998,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m38b",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 2998,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "s7",
+   "type": "function",
+   "label": "UC6 人の指摘・「戻して」で直す",
+   "x": 10,
+   "y": 3072,
+   "w": 1670,
+   "h": 44
+  },
+  {
+   "id": "m39a",
+   "type": "text",
+   "label": "",
+   "x": 123,
+   "y": 3162,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m39b",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 3162,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m40a",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 3226,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m40b",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 3226,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m41a",
+   "type": "text",
+   "label": "",
+   "x": 843,
+   "y": 3290,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m41b",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 3290,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m42a",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 3354,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m42b",
+   "type": "text",
+   "label": "",
+   "x": 1563,
+   "y": 3354,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m43a",
+   "type": "text",
+   "label": "",
+   "x": 1563,
+   "y": 3418,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m43b",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 3418,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m44a",
+   "type": "text",
+   "label": "",
+   "x": 1563,
+   "y": 3482,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m44b",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 3482,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m45a",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 3546,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m45b",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 3546,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "s8",
+   "type": "function",
+   "label": "UC7 人が検討をやり直させる",
+   "x": 10,
+   "y": 3620,
+   "w": 1670,
+   "h": 44
+  },
+  {
+   "id": "m46a",
+   "type": "text",
+   "label": "",
+   "x": 123,
+   "y": 3710,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m46b",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 3710,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m47a",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 3774,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m47b",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 3774,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m48a",
+   "type": "text",
+   "label": "",
+   "x": 843,
+   "y": 3838,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m48b",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 3838,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m49a",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 3902,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m49b",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 3902,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m50a",
+   "type": "text",
+   "label": "",
+   "x": 123,
+   "y": 3966,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m50b",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 3966,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m51a",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 4030,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m51b",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 4030,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m52a",
+   "type": "text",
+   "label": "",
+   "x": 843,
+   "y": 4094,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m52b",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 4094,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m53a",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 4158,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m53b",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 4158,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m54a",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 4222,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m54b",
+   "type": "text",
+   "label": "",
+   "x": 1323,
+   "y": 4222,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m55a",
+   "type": "text",
+   "label": "",
+   "x": 1323,
+   "y": 4286,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m55b",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 4286,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "s9",
+   "type": "function",
+   "label": "UC8 AI が自分で間違いに気づいて直す",
+   "x": 10,
+   "y": 4360,
+   "w": 1670,
+   "h": 44
+  },
+  {
+   "id": "m56a",
+   "type": "text",
+   "label": "",
+   "x": 1563,
+   "y": 4450,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m56b",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 4450,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m57a",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 4514,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m57b",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 4514,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m58a",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 4578,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m58b",
+   "type": "text",
+   "label": "",
+   "x": 1323,
+   "y": 4578,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m59a",
+   "type": "text",
+   "label": "",
+   "x": 1323,
+   "y": 4642,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m59b",
+   "type": "text",
+   "label": "",
+   "x": 1563,
+   "y": 4642,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m60a",
+   "type": "text",
+   "label": "",
+   "x": 1563,
+   "y": 4706,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m60b",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 4706,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m61a",
+   "type": "text",
+   "label": "",
+   "x": 1563,
+   "y": 4770,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m61b",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 4770,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m62a",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 4834,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m62b",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 4834,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "s10",
+   "type": "function",
+   "label": "UC9 人から方向を変える",
+   "x": 10,
+   "y": 4908,
+   "w": 1670,
+   "h": 44
+  },
+  {
+   "id": "m63a",
+   "type": "text",
+   "label": "",
+   "x": 123,
+   "y": 4998,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m63b",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 4998,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m64a",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 5062,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m64b",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 5062,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m65a",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 5126,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m65b",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 5126,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m66a",
+   "type": "text",
+   "label": "",
+   "x": 123,
+   "y": 5190,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m66b",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 5190,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m67a",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 5254,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m67b",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 5254,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m68a",
+   "type": "text",
+   "label": "",
+   "x": 843,
+   "y": 5318,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m68b",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 5318,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m69a",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 5382,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m69b",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 5382,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m70a",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 5446,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "m70b",
+   "type": "text",
+   "label": "",
+   "x": 1323,
+   "y": 5446,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "b0",
+   "type": "text",
+   "label": "",
+   "x": 123,
+   "y": 6176,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "b1",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 6176,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "b2",
+   "type": "text",
+   "label": "",
+   "x": 603,
+   "y": 6176,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "b3",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 6176,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "b4",
+   "type": "text",
+   "label": "",
+   "x": 1323,
+   "y": 6176,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "b5",
+   "type": "text",
+   "label": "",
+   "x": 1563,
+   "y": 6176,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "b6",
+   "type": "text",
+   "label": "",
+   "x": 843,
+   "y": 6176,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "s11",
+   "type": "function",
+   "label": "UC10 プロジェクトどうしで頼む・返す（人は出てこない。決まりは hub/mail/README.md）",
+   "x": 10,
+   "y": 5500,
+   "w": 1670,
+   "h": 44
+  },
+  {
+   "id": "u0a",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 5590,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "u0b",
+   "type": "text",
+   "label": "",
+   "x": 843,
+   "y": 5590,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "st1",
+   "type": "function",
+   "label": "open",
+   "sublabel": "依頼ファイル",
+   "x": 773,
+   "y": 5632,
+   "w": 140,
+   "h": 48,
+   "style": {
+    "accent": true
+   }
+  },
+  {
+   "id": "u2a",
+   "type": "text",
+   "label": "",
+   "x": 843,
+   "y": 5718,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "u2b",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 5718,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "st3",
+   "type": "function",
+   "label": "read",
+   "sublabel": "読んだ印",
+   "x": 773,
+   "y": 5760,
+   "w": 140,
+   "h": 48,
+   "style": {
+    "accent": true
+   }
+  },
+  {
+   "id": "u4a",
+   "type": "text",
+   "label": "",
+   "x": 843,
+   "y": 5846,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "u4b",
+   "type": "text",
+   "label": "",
+   "x": 1323,
+   "y": 5846,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "u5a",
+   "type": "text",
+   "label": "",
+   "x": 1323,
+   "y": 5910,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "u5b",
+   "type": "text",
+   "label": "",
+   "x": 843,
+   "y": 5910,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "st6",
+   "type": "function",
+   "label": "done",
+   "sublabel": "元の依頼",
+   "x": 1253,
+   "y": 5952,
+   "w": 140,
+   "h": 48,
+   "style": {
+    "accent": true
+   }
+  },
+  {
+   "id": "u7a",
+   "type": "text",
+   "label": "",
+   "x": 843,
+   "y": 6038,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "u7b",
+   "type": "text",
+   "label": "",
+   "x": 1083,
+   "y": 6038,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "u8a",
+   "type": "text",
+   "label": "",
+   "x": 843,
+   "y": 6102,
+   "w": 4,
+   "h": 4
+  },
+  {
+   "id": "u8b",
+   "type": "text",
+   "label": "",
+   "x": 363,
+   "y": 6102,
+   "w": 4,
+   "h": 4
+  }
+ ],
+ "edges": [
+  {
+   "id": "em0",
+   "from": "m0a",
+   "to": "m0b",
+   "kind": "straight",
+   "label": "依頼（lead チャット）"
+  },
+  {
+   "id": "em1",
+   "from": "m1a",
+   "to": "m1b",
+   "kind": "straight",
+   "label": "札: 始め方の案"
+  },
+  {
+   "id": "em2",
+   "from": "m2a",
+   "to": "m2b",
+   "kind": "straight",
+   "label": "配信で反映 → Action Required"
+  },
+  {
+   "id": "em3",
+   "from": "m3a",
+   "to": "m3b",
+   "kind": "straight",
+   "label": "案を承認する（ボタンかカード）"
+  },
+  {
+   "id": "em4",
+   "from": "m4a",
+   "to": "m4b",
+   "kind": "straight",
+   "label": "記録"
+  },
+  {
+   "id": "em5",
+   "from": "m5a",
+   "to": "m5b",
+   "kind": "straight",
+   "label": "hub-duty が渡す（数分）",
+   "line": "dashed"
+  },
+  {
+   "id": "em6",
+   "from": "m6a",
+   "to": "m6b",
+   "kind": "straight",
+   "label": "承認条件を書く（lead）"
+  },
+  {
+   "id": "em7",
+   "from": "m7a",
+   "to": "m7b",
+   "kind": "straight",
+   "label": "子スレッドを立てる"
+  },
+  {
+   "id": "em8",
+   "from": "m8a",
+   "to": "m8b",
+   "kind": "straight",
+   "label": "ステータス（子スレッド）"
+  },
+  {
+   "id": "em9",
+   "from": "m9a",
+   "to": "m9b",
+   "kind": "straight",
+   "label": "報告（スレッドの返信）"
+  },
+  {
+   "id": "em10",
+   "from": "m10a",
+   "to": "m10b",
+   "kind": "straight",
+   "label": "配信で反映 → PROJECTS に案件"
+  },
+  {
+   "id": "em11",
+   "from": "m11a",
+   "to": "m11b",
+   "kind": "straight",
+   "label": "指示"
+  },
+  {
+   "id": "em12",
+   "from": "m12a",
+   "to": "m12b",
+   "kind": "straight",
+   "label": "成果・合否・ステータス・したこと（決まりの id）"
+  },
+  {
+   "id": "em13",
+   "from": "m13a",
+   "to": "m13b",
+   "kind": "straight",
+   "label": "報告（スレッドの返信）"
+  },
+  {
+   "id": "em14",
+   "from": "m14a",
+   "to": "m14b",
+   "kind": "straight",
+   "label": "配信で反映 → 状態が変わる"
+  },
+  {
+   "id": "em15",
+   "from": "m15a",
+   "to": "m15b",
+   "kind": "straight",
+   "label": "札・ステータスを読む",
+   "line": "dashed"
+  },
+  {
+   "id": "em16",
+   "from": "m16a",
+   "to": "m16b",
+   "kind": "straight",
+   "label": "次の指示"
+  },
+  {
+   "id": "em17",
+   "from": "m17a",
+   "to": "m17b",
+   "kind": "straight",
+   "label": "札＋カード（担当から）"
+  },
+  {
+   "id": "em18",
+   "from": "m18a",
+   "to": "m18b",
+   "kind": "straight",
+   "label": "札＋カード（lead から）"
+  },
+  {
+   "id": "em19",
+   "from": "m19a",
+   "to": "m19b",
+   "kind": "straight",
+   "label": "配信で反映 → Action Required"
+  },
+  {
+   "id": "em20",
+   "from": "m20a",
+   "to": "m20b",
+   "kind": "straight",
+   "label": "札を読んで件数を確かめる",
+   "line": "dashed"
+  },
+  {
+   "id": "em21",
+   "from": "m21a",
+   "to": "m21b",
+   "kind": "straight",
+   "label": "lead チャットで「Action Required N 件」"
+  },
+  {
+   "id": "em22",
+   "from": "m22a",
+   "to": "m22b",
+   "kind": "straight",
+   "label": "Action Required を上から開く",
+   "line": "dashed"
+  },
+  {
+   "id": "em23",
+   "from": "m23a",
+   "to": "m23b",
+   "kind": "straight",
+   "label": "カードで答える（スレッドがすぐ起きる）"
+  },
+  {
+   "id": "em24",
+   "from": "m24a",
+   "to": "m24b",
+   "kind": "straight",
+   "label": "ステータスに answered・answers"
+  },
+  {
+   "id": "em25",
+   "from": "m25a",
+   "to": "m25b",
+   "kind": "straight",
+   "label": "hub-duty を起こす"
+  },
+  {
+   "id": "em26",
+   "from": "m26a",
+   "to": "m26b",
+   "kind": "straight",
+   "label": "またはボタンで答える"
+  },
+  {
+   "id": "em27",
+   "from": "m27a",
+   "to": "m27b",
+   "kind": "straight",
+   "label": "署名つきの記録（数秒）"
+  },
+  {
+   "id": "em28",
+   "from": "m28a",
+   "to": "m28b",
+   "kind": "straight",
+   "label": "記録を置く（hub-duty の番人が見つける）"
+  },
+  {
+   "id": "em29",
+   "from": "m29a",
+   "to": "m29b",
+   "kind": "straight",
+   "label": "札を決める・担当の印（数分）"
+  },
+  {
+   "id": "em30",
+   "from": "m30a",
+   "to": "m30b",
+   "kind": "straight",
+   "label": "inbox の番人が起きて渡す（1 分ほど）"
+  },
+  {
+   "id": "em31",
+   "from": "m31a",
+   "to": "m31b",
+   "kind": "straight",
+   "label": "もう一方を閉じて続ける"
+  },
+  {
+   "id": "em32",
+   "from": "m32a",
+   "to": "m32b",
+   "kind": "straight",
+   "label": "配信で反映 → 札が畳まれる"
+  },
+  {
+   "id": "em34",
+   "from": "m34a",
+   "to": "m34b",
+   "kind": "straight",
+   "label": "合格した成果"
+  },
+  {
+   "id": "em35",
+   "from": "m35a",
+   "to": "m35b",
+   "kind": "straight",
+   "label": "レポート（md）＋書いた記録"
+  },
+  {
+   "id": "em36",
+   "from": "m36a",
+   "to": "m36b",
+   "kind": "straight",
+   "label": "報告（explainer）"
+  },
+  {
+   "id": "em37",
+   "from": "m37a",
+   "to": "m37b",
+   "kind": "straight",
+   "label": "配信で HTML に → レポート"
+  },
+  {
+   "id": "em38",
+   "from": "m38a",
+   "to": "m38b",
+   "kind": "straight",
+   "label": "携帯で読む",
+   "line": "dashed"
+  },
+  {
+   "id": "em39",
+   "from": "m39a",
+   "to": "m39b",
+   "kind": "straight",
+   "label": "「指摘を送る」・「戻して」・説明ページの「送る」"
+  },
+  {
+   "id": "em40",
+   "from": "m40a",
+   "to": "m40b",
+   "kind": "straight",
+   "label": "記録"
+  },
+  {
+   "id": "em41",
+   "from": "m41a",
+   "to": "m41b",
+   "kind": "straight",
+   "label": "hub-duty が渡す（数分）",
+   "line": "dashed"
+  },
+  {
+   "id": "em42",
+   "from": "m42a",
+   "to": "m42b",
+   "kind": "straight",
+   "label": "書き直しの指示"
+  },
+  {
+   "id": "em43",
+   "from": "m43a",
+   "to": "m43b",
+   "kind": "straight",
+   "label": "レポート（直した版）"
+  },
+  {
+   "id": "em44",
+   "from": "m44a",
+   "to": "m44b",
+   "kind": "straight",
+   "label": "報告（explainer）"
+  },
+  {
+   "id": "em45",
+   "from": "m45a",
+   "to": "m45b",
+   "kind": "straight",
+   "label": "配信で反映"
+  },
+  {
+   "id": "em46",
+   "from": "m46a",
+   "to": "m46b",
+   "kind": "straight",
+   "label": "指摘（やり直す）"
+  },
+  {
+   "id": "em47",
+   "from": "m47a",
+   "to": "m47b",
+   "kind": "straight",
+   "label": "記録"
+  },
+  {
+   "id": "em48",
+   "from": "m48a",
+   "to": "m48b",
+   "kind": "straight",
+   "label": "hub-duty が渡す（数分）",
+   "line": "dashed"
+  },
+  {
+   "id": "em49",
+   "from": "m49a",
+   "to": "m49b",
+   "kind": "straight",
+   "label": "札: やり直しの進め方"
+  },
+  {
+   "id": "em50",
+   "from": "m50a",
+   "to": "m50b",
+   "kind": "straight",
+   "label": "承認する（ボタンかカード）"
+  },
+  {
+   "id": "em51",
+   "from": "m51a",
+   "to": "m51b",
+   "kind": "straight",
+   "label": "記録"
+  },
+  {
+   "id": "em52",
+   "from": "m52a",
+   "to": "m52b",
+   "kind": "straight",
+   "label": "hub-duty が渡す（数分）",
+   "line": "dashed"
+  },
+  {
+   "id": "em53",
+   "from": "m53a",
+   "to": "m53b",
+   "kind": "straight",
+   "label": "計画を戻す（plan）"
+  },
+  {
+   "id": "em54",
+   "from": "m54a",
+   "to": "m54b",
+   "kind": "straight",
+   "label": "やり直しの指示"
+  },
+  {
+   "id": "em55",
+   "from": "m55a",
+   "to": "m55b",
+   "kind": "straight",
+   "label": "報告"
+  },
+  {
+   "id": "em56",
+   "from": "m56a",
+   "to": "m56b",
+   "kind": "straight",
+   "label": "食い違いの報告（explainer・評価）"
+  },
+  {
+   "id": "em57",
+   "from": "m57a",
+   "to": "m57b",
+   "kind": "straight",
+   "label": "訂正の置き場に 1 行・計画を戻す"
+  },
+  {
+   "id": "em58",
+   "from": "m58a",
+   "to": "m58b",
+   "kind": "straight",
+   "label": "やり直しの指示"
+  },
+  {
+   "id": "em59",
+   "from": "m59a",
+   "to": "m59b",
+   "kind": "straight",
+   "label": "合格した成果"
+  },
+  {
+   "id": "em60",
+   "from": "m60a",
+   "to": "m60b",
+   "kind": "straight",
+   "label": "レポート（訂正の注記つき）"
+  },
+  {
+   "id": "em61",
+   "from": "m61a",
+   "to": "m61b",
+   "kind": "straight",
+   "label": "報告（explainer）"
+  },
+  {
+   "id": "em62",
+   "from": "m62a",
+   "to": "m62b",
+   "kind": "straight",
+   "label": "札（戻す手間が大のときだけ）"
+  },
+  {
+   "id": "em63",
+   "from": "m63a",
+   "to": "m63b",
+   "kind": "straight",
+   "label": "指示（lead チャット・案件名を添える）"
+  },
+  {
+   "id": "em64",
+   "from": "m64a",
+   "to": "m64b",
+   "kind": "straight",
+   "label": "札: 新しい条件・進め方の案"
+  },
+  {
+   "id": "em65",
+   "from": "m65a",
+   "to": "m65b",
+   "kind": "straight",
+   "label": "配信で反映 → Action Required"
+  },
+  {
+   "id": "em66",
+   "from": "m66a",
+   "to": "m66b",
+   "kind": "straight",
+   "label": "承認する（ボタンかカード）"
+  },
+  {
+   "id": "em67",
+   "from": "m67a",
+   "to": "m67b",
+   "kind": "straight",
+   "label": "記録"
+  },
+  {
+   "id": "em68",
+   "from": "m68a",
+   "to": "m68b",
+   "kind": "straight",
+   "label": "hub-duty が渡す（数分）",
+   "line": "dashed"
+  },
+  {
+   "id": "em69",
+   "from": "m69a",
+   "to": "m69b",
+   "kind": "straight",
+   "label": "承認条件を書き直す"
+  },
+  {
+   "id": "em70",
+   "from": "m70a",
+   "to": "m70b",
+   "kind": "straight",
+   "label": "指示"
+  },
+  {
+   "id": "l0",
+   "from": "h0",
+   "to": "b0",
+   "kind": "straight",
+   "line": "dashed",
+   "arrowEnd": "none"
+  },
+  {
+   "id": "l1",
+   "from": "h1",
+   "to": "b1",
+   "kind": "straight",
+   "line": "dashed",
+   "arrowEnd": "none"
+  },
+  {
+   "id": "l2",
+   "from": "h2",
+   "to": "b2",
+   "kind": "straight",
+   "line": "dashed",
+   "arrowEnd": "none"
+  },
+  {
+   "id": "l3",
+   "from": "h3",
+   "to": "b3",
+   "kind": "straight",
+   "line": "dashed",
+   "arrowEnd": "none"
+  },
+  {
+   "id": "l4",
+   "from": "h4",
+   "to": "b4",
+   "kind": "straight",
+   "line": "dashed",
+   "arrowEnd": "none"
+  },
+  {
+   "id": "l5",
+   "from": "h5",
+   "to": "b5",
+   "kind": "straight",
+   "line": "dashed",
+   "arrowEnd": "none"
+  },
+  {
+   "id": "l6",
+   "from": "h6",
+   "to": "b6",
+   "kind": "straight",
+   "line": "dashed",
+   "arrowEnd": "none"
+  },
+  {
+   "id": "eu0",
+   "from": "u0a",
+   "to": "u0b",
+   "kind": "straight",
+   "label": "相手の箱に依頼を置く（鳴らさない）"
+  },
+  {
+   "id": "eu2",
+   "from": "u2a",
+   "to": "u2b",
+   "kind": "straight",
+   "label": "相手の inbox の番人が見つけて起き、相手の lead に知らせる"
+  },
+  {
+   "id": "eu4",
+   "from": "u4a",
+   "to": "u4b",
+   "kind": "straight",
+   "label": "担当へ渡す"
+  },
+  {
+   "id": "eu5",
+   "from": "u5a",
+   "to": "u5b",
+   "kind": "straight",
+   "label": "返事を送り主の箱に置く"
+  },
+  {
+   "id": "eu7",
+   "from": "u7a",
+   "to": "u7b",
+   "kind": "straight",
+   "label": "送り主の inbox の番人が起き、lead に知らせる"
+  },
+  {
+   "id": "eu8",
+   "from": "u8a",
+   "to": "u8b",
+   "kind": "straight",
+   "label": "hub-duty（毎時）: 1 時間 open なら鳴らし直す"
+  }
+ ]
+}

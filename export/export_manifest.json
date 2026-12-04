@@ -1,0 +1,140 @@
+{
+  "_comment": "tazuna の公開パッケージに入れるものの明示リスト（export.mjs が読む）。ファイルは 1 件ずつ、フォルダは拾う名前（拡張子まで）と除外を明示する。** や拡張子なしの * は書けない。ここに無いものは公開リポジトリへ出ない。",
+  "name": "tazuna",
+  "version": "1.6.2",
+  "license": { "from": "tools/tazuna/package/LICENSE", "to": "LICENSE" },
+  "entries": [
+    { "from": "tools/tazuna/package/README.md", "to": "README.md" },
+    { "from": "tools/tazuna/package/install.mjs", "to": "install.mjs" },
+    { "from": "tools/tazuna/package/UPGRADE.md", "to": "UPGRADE.md" },
+    { "from": "tools/tazuna/package/CHANGELOG.md", "to": "CHANGELOG.md" },
+    { "from": "tools/tazuna/package/.github/workflows/tag-release.yml", "to": ".github/workflows/tag-release.yml" },
+
+    { "from": "tools/diagram_engine/README.md", "to": "engine/README.md" },
+    { "from": "tools/diagram_engine/GRAPH_CONTRACT.md", "to": "engine/GRAPH_CONTRACT.md" },
+    { "from": "tools/diagram_engine/BOOTSTRAP.md", "to": "engine/BOOTSTRAP.md" },
+    { "from": "tools/diagram_engine/MIGRATION.md", "to": "engine/MIGRATION.md" },
+    { "from": "tools/diagram_engine/build.mjs", "to": "engine/build.mjs" },
+    { "from": "tools/diagram_engine/package.json", "to": "engine/package.json" },
+    { "from": "tools/diagram_engine/editor.html", "to": "engine/editor.html" },
+    { "from": "tools/diagram_engine/icons_build.mjs", "to": "engine/icons_build.mjs" },
+    { "from": "tools/diagram_engine/icon_pack_selection.json", "to": "engine/icon_pack_selection.json" },
+    { "from": "tools/diagram_engine/interactive/index.html", "to": "engine/interactive/index.html" },
+    {
+      "from": "tools/diagram_engine/src", "to": "engine/src",
+      "include": ["*.js", "*.css", "renderers/*.js"],
+      "exclude": []
+    },
+    {
+      "from": "tools/diagram_engine/bin", "to": "engine/bin",
+      "include": ["*.mjs", "lib/*.mjs", "rules/default.json", "rules/service_catalog.json"],
+      "exclude": []
+    },
+    {
+      "from": "tools/diagram_engine/schema", "to": "engine/schema",
+      "include": ["*.json"],
+      "exclude": []
+    },
+    {
+      "from": "tools/diagram_engine/vendor", "to": "engine/vendor",
+      "include": ["three.module.min.js", "LICENSES.md"],
+      "exclude": []
+    },
+    {
+      "from": "tools/diagram_engine/examples", "to": "engine/examples",
+      "include": ["*.json"],
+      "exclude": []
+    },
+    {
+      "from": "tools/diagram_engine/verification", "to": "engine/verification",
+      "include": [
+        "*.mjs", "LESSONS.md",
+        "fixtures/*.json", "fixtures/*.html", "fixtures/*.stl",
+        "fixtures/md/*.md", "fixtures/md/guide/*.md", "fixtures/md/img/*.svg",
+        "fixtures/sample_repo/*.json", "fixtures/sample_repo/*.md", "fixtures/sample_repo/.github/ISSUE_TEMPLATE/*.md", "fixtures/sample_repo/.github/scripts/*.mjs",
+        "fixtures/sample_repo/.github/workflows/*.yml", "fixtures/sample_repo/app/*.md", "fixtures/sample_repo/app/data/*.csv", "fixtures/sample_repo/app/data/*.json",
+        "fixtures/sample_repo/app/interactive/*.html", "fixtures/sample_repo/app/src/api/*.js", "fixtures/sample_repo/app/src/core/*.js", "fixtures/sample_repo/app/src/store/*.js",
+        "fixtures/sample_repo/app/src/ui/*.js", "fixtures/sample_repo/app/tests/*.js", "fixtures/sample_repo/data/*.zip", "fixtures/sample_repo/data/*.md",
+        "fixtures/sample_repo/data/*.txt", "fixtures/sample_repo/docs/*.md", "fixtures/sample_repo/docs/bootstraps/*.md", "fixtures/sample_repo/docs/reference/*.md",
+        "fixtures/sample_repo/notes/*.md", "fixtures/sample_repo/reports/perf_2026/*.md", "fixtures/sample_repo/reports/perf_2026/interactive/*.html", "fixtures/sample_repo/site/*.md",
+        "fixtures/sample_repo/site/interactive/*.html", "fixtures/sample_repo/skills/notes/*.md", "fixtures/sample_repo/skills/review/*.md", "fixtures/sample_repo/tools/*.md",
+        "fixtures/sample_repo/tools/exporter/*.json", "fixtures/sample_repo/tools/exporter/*.mjs", "fixtures/sample_repo/tools/graph_kit/*.json", "fixtures/sample_repo/tools/graph_kit/*.md",
+        "fixtures/sample_repo/tools/graph_kit/interactive/*.html", "fixtures/sample_repo/tools/graph_kit/src/*.js", "fixtures/sample_repo/tools/graph_kit/verify/*.mjs"
+      ],
+      "_exclude_comment": "fixtures/sample_graph.json は private を宣言した構造図（架空だが形は本物）なので配らない。配った先では sample_graph.checks.mjs が sample_repo から作り直す",
+      "exclude": ["verify_patched*.mjs", "fixtures/sample_graph.json"]
+    },
+
+    {
+      "from": "tools/tazuna/docs", "to": "docs",
+      "include": [
+        "*.py", "*.mjs", "*.md", "requirements.txt",
+        "schema/*.json", "types/*.json", "parts/*.json",
+        "templates/*.py", "templates/*.pptx",
+        "tests/*.py", "tests/*.mjs",
+        "examples/sample_talk/deck.json",
+        "examples/sample_talk/figures/*.json", "examples/sample_talk/figures/*.png",
+        "examples/sample_talk/interactive/*.html", "examples/sample_talk/interactive/*.pptx",
+        "examples/sample_talk/interactive/figures/*.png",
+        "examples/sample_paper/deck.json", "examples/sample_paper/interactive/*.html"
+      ],
+      "exclude": []
+    },
+
+    { "from": "tools/tazuna/repo-map/repo_map.mjs", "to": "repo-map/repo_map.mjs" },
+    { "from": "tools/tazuna/repo-map/README.md", "to": "repo-map/README.md" },
+    { "from": "tools/tazuna/repo-map/tests/test_repo_map.mjs", "to": "repo-map/tests/test_repo_map.mjs" },
+    {
+      "from": "tools/tazuna/code-map", "to": "code-map",
+      "include": ["*.py", "*.md", "codemap/*.py", "codemap/*.json", "codemap/adapters/*.py", "tests/*.py",
+                  "tests/samples/py/shop/*.py", "tests/samples/solver/heat/*.py", "tests/samples/robot/*.xml", "tests/samples/robot/face_bot/*.py", "tests/samples/c/*.c", "tests/samples/c/*.h", "tests/samples/js/*.mjs",
+                  "tests/samples/tricky/*.c", "tests/samples/tricky/*.mjs",
+                  "tests/samples/vba/*.bas", "tests/samples/vba/*.cls"],
+      "exclude": []
+    },
+
+    { "from": ".claude/skills/tazuna-docs/SKILL.md", "to": "skills/tazuna-docs/SKILL.md" },
+    { "from": ".claude/skills/tazuna-docs/IMAGE_PROMPTS.md", "to": "skills/tazuna-docs/IMAGE_PROMPTS.md" },
+    { "from": ".claude/skills/tazuna-modeling/SKILL.md", "to": "skills/tazuna-modeling/SKILL.md" },
+    { "from": ".claude/skills/tazuna-diagram/SKILL.md", "to": "skills/tazuna-diagram/SKILL.md" },
+    { "from": ".claude/skills/tazuna-repo-map/SKILL.md", "to": "skills/tazuna-repo-map/SKILL.md" },
+    { "from": ".claude/skills/tazuna-code-map/SKILL.md", "to": "skills/tazuna-code-map/SKILL.md" },
+    {
+      "from": ".claude/skills/tazuna-gate", "to": "skills/tazuna-gate",
+      "include": ["SKILL.md", "CLAUDE_SECTION.md", "runtime/*.js", "runtime/*.css", "bin/*.mjs", "tests/*.mjs", "examples/*.json", "examples/*.svg"],
+      "exclude": []
+    },
+    {
+      "from": ".claude/skills/tazuna-explain", "to": "skills/tazuna-explain",
+      "include": ["SKILL.md", "bin/*.mjs", "bin/*.js", "tests/*.mjs"],
+      "exclude": []
+    },
+    {
+      "from": ".claude/skills/tazuna-auto", "to": "skills/tazuna-auto",
+      "include": ["SKILL.md", "bin/*.mjs", "bin/*.sh", "roles/*.md", "room/*.html", "room/*.md", "room/*.json", "templates/*.yaml", "templates/*.json", "templates/*.js", "templates/*.sh", "templates/receiver/*.md", "templates/receiver/*.json", "templates/receiver/functions/api/*.js", "templates/ops/*.md", "templates/mail/*.md", "templates/secretary/*.md", "tests/*.mjs"],
+      "exclude": []
+    },
+
+    { "from": "tools/tazuna/export.mjs", "to": "export/export.mjs" },
+    { "from": "tools/tazuna/export_manifest.json", "to": "export/export_manifest.json" },
+    { "from": "tools/tazuna/tests/test_export.mjs", "to": "export/tests/test_export.mjs" },
+    { "from": "tools/tazuna/tests/test_install.mjs", "to": "export/tests/test_install.mjs" }
+  ],
+  "rewrites": [
+    {
+      "why": "開発元では図エンジンを tools/diagram_engine/ に置いているが、配った先では tools/tazuna/engine/ になる。人が読む手順（cd・cp・URL）だけを直す。src/ と生成物の index.html は書き換えない（コメントの中の経緯で、手順ではないため）",
+      "files": [
+        "engine/README.md", "engine/BOOTSTRAP.md", "engine/MIGRATION.md", "engine/GRAPH_CONTRACT.md",
+        "engine/bin/extract.mjs",
+        "engine/verification/verify.mjs",
+        "engine/verification/apply.test.mjs", "engine/verification/bootstrap.test.mjs",
+        "engine/verification/busbar.test.mjs", "engine/verification/externals_bootstrap.test.mjs",
+        "engine/verification/extract.test.mjs", "engine/verification/layout_algos.test.mjs",
+        "engine/verification/markdown.test.mjs",
+        "skills/tazuna-diagram/SKILL.md"
+      ],
+      "from": "tools/diagram_engine",
+      "to": "tools/tazuna/engine"
+    }
+  ]
+}

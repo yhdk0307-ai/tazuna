@@ -1,0 +1,50 @@
+{
+  "project": {
+    "id": "DGP-sample-reflect",
+    "title": "週末の旅行を計画する（架空の見本）",
+    "entry": "tree",
+    "description": "§64「正本に反映」の検査用。graph が正本で、図の箱は entityId で指すだけ。破線の箱は提案"
+  },
+  "graph": {
+    "nodes": [
+      { "id": "goal", "name": "週末の旅行を計画する", "props": { "kind": "goal" } },
+      { "id": "a1", "name": "行き先を決める", "props": { "kind": "task" } },
+      { "id": "a2", "name": "予算を決める", "props": { "kind": "task", "owner": "A" } },
+      { "id": "b1", "name": "候補を 3 つ挙げる", "props": { "kind": "step" } },
+      { "id": "x1", "name": "日程の候補も出す", "props": { "kind": "task", "proposal": true, "proposal_note": "AI の提案" } },
+      { "id": "x2", "name": "持ち物の一覧を作る", "props": { "kind": "task", "proposal": true } }
+    ],
+    "edges": [
+      { "id": "c_a1", "rel": "contains", "from": "goal", "to": "a1" },
+      { "id": "c_a2", "rel": "contains", "from": "goal", "to": "a2" },
+      { "id": "c_b1", "rel": "contains", "from": "a1", "to": "b1" },
+      { "id": "c_x1", "rel": "contains", "from": "goal", "to": "x1" },
+      { "id": "c_x2", "rel": "contains", "from": "goal", "to": "x2" }
+    ]
+  },
+  "diagrams": [
+    {
+      "meta": { "id": "tree", "title": "計画のツリー", "projection": "flat", "theme": "mono-light", "grid": 20 },
+      "layers": [{ "id": "main", "label": "Main", "z": 0, "elevation": 0 }],
+      "groups": [],
+      "nodes": [
+        { "id": "goal", "entityId": "goal", "type": "rect", "x": 240, "y": 0, "w": 240, "h": 60, "layer": "main",
+          "ports": [{ "id": "in", "side": "top", "offset": 0.5, "kind": "in" }, { "id": "out", "side": "bottom", "offset": 0.5, "kind": "out" }] },
+        { "id": "a1", "entityId": "a1", "type": "rect", "x": 0, "y": 140, "w": 200, "h": 60, "layer": "main",
+          "ports": [{ "id": "in", "side": "top", "offset": 0.5, "kind": "in" }, { "id": "out", "side": "bottom", "offset": 0.5, "kind": "out" }] },
+        { "id": "a2", "entityId": "a2", "type": "rect", "x": 260, "y": 140, "w": 200, "h": 60, "layer": "main",
+          "ports": [{ "id": "in", "side": "top", "offset": 0.5, "kind": "in" }, { "id": "out", "side": "bottom", "offset": 0.5, "kind": "out" }] },
+        { "id": "b1", "entityId": "b1", "type": "rect", "x": 0, "y": 280, "w": 200, "h": 60, "layer": "main",
+          "ports": [{ "id": "in", "side": "top", "offset": 0.5, "kind": "in" }] },
+        { "id": "x1", "entityId": "x1", "type": "rect", "x": 520, "y": 140, "w": 200, "h": 60, "layer": "main", "style": { "dash": "6 4" },
+          "ports": [{ "id": "in", "side": "top", "offset": 0.5, "kind": "in" }] }
+      ],
+      "edges": [
+        { "id": "c_a1", "relationId": "c_a1", "from": "goal:out", "to": "a1:in", "kind": "elbow" },
+        { "id": "c_a2", "relationId": "c_a2", "from": "goal:out", "to": "a2:in", "kind": "elbow" },
+        { "id": "c_b1", "relationId": "c_b1", "from": "a1:out", "to": "b1:in", "kind": "elbow" },
+        { "id": "c_x1", "relationId": "c_x1", "from": "goal:out", "to": "x1:in", "kind": "elbow", "line": "dashed" }
+      ]
+    }
+  ]
+}

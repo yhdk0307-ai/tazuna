@@ -1,0 +1,55 @@
+/* tazuna-gate — 計画シートの見た目。色はモノトーン＋アクセント 1 色 */
+:root{--bg:#f7f6f3;--card:#fff;--fg:#24221e;--mute:#6d685f;--line:#dcd8cf;--acc:#c2410c;--acc-soft:#fff1e8;--ok:#2f6f4f;--warn:#9a6a00;--risk:#b42318}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1a18;--card:#252320;--fg:#ece8e0;--mute:#a59f94;--line:#3d3a35;--acc:#f08a4b;--acc-soft:#3a2a1f;--ok:#7cc4a0;--warn:#e0b24a;--risk:#f2867c;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:760px;margin:0 auto;padding:20px 16px 120px}
+h1{font-size:22px;line-height:1.4;margin:0 0 4px}
+.meta{color:var(--mute);font-size:12px;margin-bottom:12px}
+.why{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0 0 16px}
+.why summary{cursor:pointer;color:var(--mute);font-size:13px}
+.why blockquote{margin:8px 0;padding:0 0 0 10px;border-left:3px solid var(--line);white-space:pre-wrap}
+.why cite{display:block;color:var(--mute);font-size:12px;font-style:normal}
+.item{background:var(--card);border:1px solid var(--line);border-radius:8px;margin:10px 0}
+.item .item{margin:8px 0 0;background:transparent}
+.item>summary{list-style:none;cursor:pointer;padding:10px 12px;display:flex;gap:8px;align-items:baseline}
+.item>summary::-webkit-details-marker{display:none}
+.item>summary::before{content:"▸";color:var(--mute);font-size:12px}
+.item[open]>summary::before{content:"▾"}
+.num{color:var(--mute);font-variant-numeric:tabular-nums;font-size:13px;min-width:2.2em}
+.claim{flex:1;font-weight:600}
+.badge{font-size:11px;border:1px solid var(--acc);color:var(--acc);border-radius:999px;padding:0 7px;white-space:nowrap}
+.badge.done{border-color:var(--line);color:var(--mute)}
+.body{padding:0 12px 12px 12px}
+figure{margin:6px 0}
+figure img{max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff}
+figcaption{color:var(--mute);font-size:13px}
+figcaption a{color:var(--acc)}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;overflow:auto;font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;margin:6px 0}
+.codetitle{font-size:12px;color:var(--mute);margin-top:6px}
+ul.list{margin:6px 0;padding-left:20px}
+.note{border-left:3px solid var(--mute);background:var(--bg);padding:6px 10px;margin:6px 0;font-size:14px;border-radius:0 6px 6px 0}
+.note.info{border-color:var(--acc)} .note.warn{border-color:var(--warn)} .note.risk{border-color:var(--risk)} .note.ok{border-color:var(--ok)}
+.ask{border:2px solid var(--acc);border-radius:8px;padding:10px 12px;margin:8px 0;background:var(--acc-soft)}
+.ask.answered{border-color:var(--line);background:transparent}
+.ask .q{font-weight:700;margin-bottom:4px}
+.ask .q small{color:var(--mute);font-weight:400;margin-left:6px}
+.ask label{display:flex;gap:8px;align-items:baseline;padding:4px 0;cursor:pointer}
+.ask label small{color:var(--mute)}
+.rec{font-size:11px;background:var(--acc);color:#fff;border-radius:4px;padding:0 5px;margin-left:4px}
+textarea{width:100%;min-height:64px;font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg)}
+.cbtn{background:none;border:1px solid var(--line);border-radius:999px;color:var(--mute);font-size:12px;padding:1px 10px;cursor:pointer;margin-top:6px}
+.cbtn.has{border-color:var(--acc);color:var(--acc)}
+.cbox{margin-top:6px}
+.scope{color:var(--mute)}
+.overall{margin-top:20px}
+.overall h2{font-size:15px;margin:0 0 6px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 16px;display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
+.bar button{font:inherit;font-size:14px;border-radius:8px;padding:6px 14px;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+.bar button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:9}
+.sheet.on{display:flex}
+.sheet>div{background:var(--card);width:100%;max-width:760px;max-height:85vh;display:flex;flex-direction:column;gap:8px;padding:14px 16px;border-radius:12px 12px 0 0}
+.sheet textarea{flex:1;min-height:40vh;font:12.5px/1.55 ui-monospace,Menlo,monospace}
+.sheet .row{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.sheet .msg{color:var(--mute);font-size:13px;margin-right:auto}

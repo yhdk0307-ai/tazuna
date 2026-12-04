@@ -1,0 +1,1048 @@
+/* theme.css — モノクロ Palantir 風デザイントークン + エディタ UI
+   白/黒/灰基調・線画・抑えたミントのアクセント。light/dark 両対応。 */
+
+:root {
+  --de-bg: #ffffff;          /* ページ背景 */
+  --de-paper: #fafafa;       /* キャンバス面 */
+  --de-panel: #fbfbfa;       /* UI パネル（§96 白寄りに。もとは #f4f4f3） */
+  --de-ink: #1a1a1a;         /* 主線・本文 */
+  --de-line: #2e2e2e;        /* 図形ストローク */
+  --de-soft: #8a8a8a;        /* 副ラベル・薄い線 */
+  --de-muted: #b5b5b3;       /* さらに薄い */
+  --de-grid: #ececea;        /* グリッド */
+  --de-fill: #ffffff;        /* ノード面 */
+  --de-fill-alt: #f6f6f5;    /* グループ面 */
+  --de-accent: #3fb98f;      /* 抑えたミント（Palantir 風） */
+  --de-accent-soft: #d9f0e7; /* アクセント淡 */
+  --de-danger: #c0564f;
+  --de-select: #1a73e8;      /* 選択ハイライト（編集時のみ） */
+  --de-shadow: rgba(26, 26, 26, .08);
+  --de-font: "Avenir Next", "Helvetica Neue", "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --de-mono: "SF Mono", "Cascadia Code", Consolas, "Noto Sans Mono CJK JP", monospace;
+
+  /* ─── 図の文字サイズ（G13）─────────────────────────────────────────────
+     ノードラベルの基準サイズは **ここ 1 か所**が正本。CSS の font-size と
+     model.js の幅見積り（textWidthPx）が同じ数値を見るように、エディタが
+     起動時に --de-node-font-base × --de-text-scale を setNodeFontPx() へ渡す。
+     View ▸ 文字サイズ は --de-text-scale だけを差し替える（0.85 / 1 / 1.2 / 1.45）。 */
+  --de-node-font-base: 15;     /* px の数値だけ（calc 用・単位なし） */
+  --de-text-scale: 1;
+  --de-node-font: calc(var(--de-node-font-base) * var(--de-text-scale) * 1px);
+  --de-node-subfont: calc(var(--de-node-font) * .733);   /* 15px → 11px */
+  --de-edge-font: calc(var(--de-node-font) * .70);       /* 15px → 10.5px */
+}
+
+/* 既定は常にライト（OS のダーク設定には追従しない）。ダークは Theme ボタンの明示切替のみ。
+   ※以前は prefers-color-scheme で自動ダークにしていたが、初見時に意図せぬ見た目になるため廃止 */
+:root[data-theme="dark"] {
+  --de-bg: #131313; --de-paper: #191919; --de-panel: #1f1f1f;
+  --de-ink: #e8e8e6; --de-line: #d4d4d2; --de-soft: #9a9a98; --de-muted: #5c5c5a;
+  --de-grid: #242424; --de-fill: #1d1d1d; --de-fill-alt: #222221;
+  --de-accent: #4cc79c; --de-accent-soft: #1e3a30;
+  --de-shadow: rgba(0, 0, 0, .5);
+}
+
+/* ─── 図（SVG 内で使うクラス） ─── */
+.de-canvas { background: var(--de-paper); }
+.de-node-shape { fill: var(--de-fill); stroke: var(--de-line); stroke-width: 1.4; }
+.de-pen-line { stroke: var(--de-ink); }   /* §157 手描きの線 */
+.de-node-shape.accent { stroke: var(--de-accent); }
+.de-node-label { fill: var(--de-ink); font-family: var(--de-font); font-size: var(--de-node-font); font-weight: 600; }
+.de-node-sublabel { fill: var(--de-soft); font-family: var(--de-font); font-size: var(--de-node-subfont); letter-spacing: .04em; }
+.de-node-icon { stroke: var(--de-ink); fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+/* §13.2 露出バナー。閉じられるが、図の再読込で必ず出直す（見落とさせない） */
+.de-exposure {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 9998;
+  background: #7a1414; color: #fff; font: 12.5px/1.6 var(--de-font);
+  padding: 9px 40px 9px 14px; text-align: center;
+}
+.de-exposure button {
+  position: absolute; right: 10px; top: 7px;
+  background: none; border: 1px solid #fff; color: #fff; cursor: pointer; border-radius: 3px;
+}
+/* §13 ⚠ ここには公開範囲バッジ（.de-vis-private / .de-vis-public）の様式があった。
+   2026-09-26 に箱のバッジごと撤去（理由は flat_svg.js の §13 のコメント）。
+   右ペインの「公開範囲」行と §13.2 の露出警告（.de-exposure）は残っている。 */
+.de-port { fill: var(--de-fill); stroke: var(--de-line); stroke-width: 1.2; }
+.de-port:hover { stroke: var(--de-accent); stroke-width: 2; }
+.de-port-label { fill: var(--de-soft); font-family: var(--de-font); font-size: 9px; }
+/* §32.9 バスバーの帯ポート（手置きの de-port とは別物: 帯ごとに1個・色を使わない二重丸＋ティック） */
+.de-bus-port-ring { fill: var(--de-paper); stroke: var(--de-line); stroke-width: 1.3; }
+.de-bus-port-dot { fill: var(--de-line); stroke: none; }
+.de-bus-port-tick { stroke: var(--de-line); stroke-width: 1.3; }
+.de-edge { fill: none; stroke: var(--de-line); stroke-width: 1.3; }
+.de-edge.accent { stroke: var(--de-accent); stroke-width: 1.6; }
+.de-edge-hit { fill: none; stroke: transparent; stroke-width: 12; cursor: pointer; }
+.de-edge-label { fill: var(--de-ink); font-family: var(--de-font); font-size: var(--de-edge-font); font-weight: 500; letter-spacing: .12em; }   /* §110 札は tazuna 調（字間広め）。箱の本文はゴシックのまま */
+.de-edge-label-bg { fill: var(--de-paper); opacity: .92; }
+.de-group-shape { fill: var(--de-fill-alt); stroke: var(--de-soft); stroke-width: 1; }
+.de-group-label { fill: var(--de-soft); font-family: var(--de-font); font-size: 22px; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; }   /* §102 LP 調・読める大きさ */
+.de-plate { fill: var(--de-fill); stroke: var(--de-line); stroke-width: 1.4; }
+.de-plate-side { fill: var(--de-fill-alt); stroke: var(--de-line); stroke-width: 1.2; }
+.de-plate-label { fill: var(--de-ink); font-family: var(--de-font); font-size: 15px; font-weight: 700; letter-spacing: .18em; }
+.de-note-shape { fill: var(--de-paper); stroke: var(--de-soft); stroke-width: 1; }
+.de-grid-line { stroke: var(--de-grid); stroke-width: 1; }
+.de-selected { stroke: var(--de-select) !important; stroke-width: 2 !important; }
+.de-ghost { stroke: var(--de-accent); stroke-dasharray: 5 4; fill: none; stroke-width: 1.4; }
+/* 図の説明は既定で畳む（ユーザー指摘 2026-09-22「図の下の注釈が見苦しい」）。
+   本籍は右ペインのプロパティ「説明」で、キャンバスの ⓘ はその場で思い出すための補助。 */
+.de-caption { fill: var(--de-soft); font-family: var(--de-font); font-size: 12px; font-style: italic; }
+.de-captionbox > .de-caption { display: none; }
+.de-captionbox.de-open > .de-caption { display: block; }
+.de-caption-btn { cursor: pointer; }
+.de-caption-btn circle { fill: none; stroke: var(--de-soft); stroke-width: 1; }
+.de-caption-btn text { fill: var(--de-soft); font-family: var(--de-font); font-size: 11px; font-style: italic; }
+.de-caption-btn:hover circle, .de-caption-btn:focus circle { stroke: var(--de-ink); }
+.de-caption-btn:hover text, .de-caption-btn:focus text { fill: var(--de-ink); }
+.de-captionbox.de-open .de-caption-btn circle { fill: var(--de-soft); }
+.de-captionbox.de-open .de-caption-btn text { fill: var(--de-bg); }
+/* 説明は長文なので 1 行に押し込めず折り返す（他の要約行は 1 行のまま） */
+.de-caption-row .de-inspsum-v { white-space: normal; line-height: 1.5; }
+/* §97 説明は見出しの下の段に、欄の幅いっぱいで読む */
+.de-inspsum-row.de-caption-row, .de-body.de-float .de-inspsum-row.de-caption-row { display: block; }
+.de-caption-row .de-inspsum-v { margin-top: 4px; }
+
+/* ─── エディタ UI ─── */
+/* ⚠ 高さは **dvh**（動的ビューポート）で取る。`100vh` は iOS Safari では
+   **下部ツールバーを含まない**大きい方の高さを指すので、レイアウトの下端が常に
+   ツールバーの裏に隠れる。実測 2026-09-27（iPhone・390x844）: 画面下部の説明帯が
+   高さ 59〜79px の箱では**丸ごと隠れて「出ない」ように見え**、99px の箱では 11px＝
+   タイトル 1 行だけが覗き、139px の KAS と 119px の BEM だけがまともに読めていた
+   ——「KAS と BEM は出るが他は出ない」という報告の正体がこれ。
+   `100vh` を先に置いて dvh 非対応ブラウザの保険にする（後勝ちなので dvh が優先）。
+   さらに editor.js の syncAppHeight() が visualViewport で最終的に合わせる。 */
+.de-app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; width: 100vw; overflow: hidden; background: var(--de-bg); color: var(--de-ink); font-family: var(--de-font); }
+.de-header { flex: 0 0 auto; background: var(--de-panel); border-bottom: 1px solid var(--de-grid); z-index: 50; }
+.de-body { flex: 1; display: flex; min-height: 0; min-width: 0; position: relative; }
+
+/* メニューバー（最上部） */
+.de-menubar { display: flex; align-items: center; gap: 2px; padding: 2px 6px; border-bottom: 1px solid var(--de-grid); }
+.de-menu { position: relative; }
+.de-menu-label { border: 0; background: transparent; color: var(--de-ink); font-family: var(--de-font); font-size: 12.5px; padding: 5px 10px; cursor: pointer; border-radius: 4px; }
+.de-menu-label:hover { background: var(--de-grid); }
+.de-menu-dd { position: absolute; top: 100%; left: 0; min-width: 190px; background: var(--de-fill); border: 1px solid var(--de-soft); border-radius: 6px; box-shadow: 0 6px 20px var(--de-shadow); padding: 4px; z-index: 80; }
+.de-menu-item { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: var(--de-ink); font-family: var(--de-font); font-size: 12px; padding: 6px 10px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
+.de-menu-item:hover { background: var(--de-accent-soft); }
+.de-menu-sep { height: 1px; margin: 4px 6px; background: var(--de-grid); }
+.de-menu-header { padding: 6px 10px 2px; font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--de-soft); }
+/* §39 プロジェクトの短い名前（ヘッダ最上段の右端＝編集時はメニューバー、閲覧時はアイコンバー）。
+   かつてはここにパンくず（プロジェクト › 図 › 図…）を出していたが、現在地は VIEWS ツリーの
+   強調・掘った先の枠のラベル・← ボタンが既に示しており重複だったので、名前だけに削った。
+   専用行は作らない — 行を足すとキャンバスの高さを常時削る（実測 18〜20px）。 */
+.de-title {
+  margin-left: auto;        /* ボタンより後ろに置いて右端へ。名前の幅が変わってもボタンは動かない */
+  flex: 0 1 auto; min-width: 0; padding: 0 2px;
+  font-size: 12px; font-weight: 700; letter-spacing: .02em; color: var(--de-soft);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 34vw;
+}
+
+/* §96 メニュー（アイコン 4 つ）とアイコンバーを 1 行に */
+.de-header.de-onerow { display: flex; align-items: center; min-width: 0; }
+.de-onerow .de-menubar { flex: 0 0 auto; border-bottom: none; border-right: 1px solid var(--de-grid); padding: 0 4px; gap: 0; align-self: stretch; }
+.de-onerow .de-iconbar { flex: 1 1 auto; min-width: 0; }
+.de-onerow .de-menubar { gap: 4px; padding: 0 8px 0 6px; }
+/* §97 メニューの 4 つも他のアイコンと同じ □ の枠 */
+.de-onerow .de-menu-label { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; box-sizing: border-box;
+  border: 1px solid var(--de-soft); background: var(--de-fill); color: var(--de-ink); border-radius: 5px; }
+.de-onerow .de-menu-label:hover, .de-onerow .de-menu.open .de-menu-label { border-color: var(--de-ink); }
+.de-onerow .de-menu-label svg { display: block; }
+.de-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* アイコンバー（メニューバー下段・正方形ボタン） */
+.de-iconbar { display: flex; align-items: center; gap: 4px; padding: 5px 8px; flex-wrap: wrap; }
+.de-iconbtn { min-width: 30px; height: 30px; box-sizing: border-box; padding: 0 6px; border: 1px solid var(--de-soft); background: var(--de-fill); color: var(--de-ink); border-radius: 5px; font-size: 13px; font-family: var(--de-font); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: border-color .12s, background .12s; }
+.de-iconbtn:hover { border-color: var(--de-ink); }
+.de-iconbtn.active { background: var(--de-ink); color: var(--de-bg); border-color: var(--de-ink); }
+.de-iconbtn-wide { font-size: 11px; letter-spacing: .02em; }
+.de-iconbtn:disabled { opacity: .35; cursor: default; }
+.de-iconbtn:disabled:hover { border-color: var(--de-soft); }
+.de-iconbtn[hidden] { display: none; }   /* inline-flex が hidden 属性を打ち消すため（§45 生成図だけに出すボタン） */
+/* G16: アイコンバーに線画アイコンを置くとき用（iconSVG はクラスを付けないので、
+   ここで fill:none を与えないと塗り潰された黒い四角になる）。色は currentColor に
+   追従させるので、.active（反転）でも自然に白抜きになる。 */
+.de-iconbtn svg { stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+.de-sidebar { box-sizing: border-box; width: 230px; min-width: 200px; background: var(--de-panel); border-right: 1px solid var(--de-grid); display: flex; flex-direction: column; min-height: 0; }
+.de-entsec { flex: 0 0 auto; height: 38%; overflow-y: auto; }
+.de-vsplit { flex: 0 0 6px; cursor: row-resize; background: var(--de-grid); border-top: 1px solid var(--de-panel); border-bottom: 1px solid var(--de-panel); }
+.de-vsplit:hover { background: var(--de-soft); }
+.de-lowarea { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.de-lowpane { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 12px; }
+.de-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.de-title-old { display: none; }
+.de-viewport { flex: 1; position: relative; overflow: hidden; background: var(--de-paper); touch-action: none; }
+.de-viewport svg, .de-viewport canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* §40 ホバーの吹き出し。説明を読むために右ペインを開かせないための表示。
+   pointer-events:none が要る——付けないとカーソルの先に自分が居座り、hitTest が吹き出しを
+   掴んでちらつく（出る→下の箱を失う→消える→また出る）。 */
+.de-tip {
+  position: absolute; z-index: 6; pointer-events: none; box-sizing: border-box;
+  max-width: 340px; padding: 7px 9px;
+  background: var(--de-panel); color: var(--de-ink);
+  border: 1px solid var(--de-soft); border-radius: 5px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .18);
+  font-family: var(--de-font); font-size: 12px; line-height: 1.5;
+}
+.de-tip[hidden] { display: none; }
+.de-tip-head { font-weight: 700; word-break: break-word; }
+/* §72 吹き出しの見出しは種別（小さめ・弱め）。説明が無ければ「説明なし」を弱く出す */
+.de-tip .de-tip-head { font-size: 11px; color: var(--de-soft); letter-spacing: .02em; }
+.de-tip-desc.de-tip-none { color: var(--de-muted); font-style: italic; }
+/* 説明は最大 8 行で打ち切る（長い human 説明で吹き出しが画面を覆わないように） */
+.de-tip-desc {
+  margin-top: 3px; color: var(--de-ink);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; overflow: hidden;
+}
+/* §41 内訳（列名・キー・拡張子の件数）。説明ではなく「数えたら分かること」なので、
+   説明より弱く・パスより強い見た目にして、3 つが混ざらないようにする。 */
+.de-tip-comp { margin-top: 3px; color: var(--de-soft); font-size: 11.5px; }
+.de-tip-path { margin-top: 3px; color: var(--de-soft); font-family: var(--de-mono); font-size: 10.5px; word-break: break-all; }
+
+/* §40.6 スマホの説明帯。ホバーできない端末で、選んだものの説明を画面下部に出す。
+   ⚠ 既定は display:none。**出すかどうかを決めるのは下のメディアクエリ**＝
+   「ホバーできない端末か、狭い画面のとき」という**環境の宣言**で判定する。
+   JS で UA を見て端末を当てにいかない（当てにいくと必ず外れる端末が出る）。 */
+.de-infobar { display: none; }
+@media (max-width: 720px), (hover: none) {
+  .de-infobar[data-shown="1"] {
+    display: flex; align-items: flex-start; gap: 6px;
+    box-sizing: border-box; flex: 0 0 auto; max-height: 30dvh; overflow-y: auto;
+    /* ホームインジケータ（画面下端の横棒）の下に文字が入らないようにする */
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+    background: var(--de-panel); border-top: 1px solid var(--de-grid);
+    font-family: var(--de-font); font-size: 12.5px; line-height: 1.6; color: var(--de-ink);
+  }
+}
+.de-infobar-body { flex: 1 1 auto; min-width: 0; }
+.de-infobar-head { font-weight: 700; word-break: break-word; }
+.de-infobar-desc { margin-top: 2px; }
+.de-infobar-comp { margin-top: 2px; color: var(--de-soft); font-size: 12px; }
+.de-infobar-path { margin-top: 2px; color: var(--de-soft); font-family: var(--de-mono); font-size: 10.5px; word-break: break-all; }
+/* ✕ は指で押せる大きさ（44px 四方が目安）を確保する */
+.de-infobar-x {
+  flex: 0 0 auto; appearance: none; border: 0; background: none; color: var(--de-soft);
+  font-size: 18px; line-height: 1; cursor: pointer; padding: 6px 8px; min-width: 32px; min-height: 32px;
+}
+.de-jsonpanel { box-sizing: border-box; width: 380px; min-width: 260px; max-width: 55vw; background: var(--de-panel); border-left: 1px solid var(--de-grid); display: flex; flex-direction: column; min-height: 0; }
+/* JSON タブの textarea 専用。`.de-jsonpanel textarea` と書くと、同じパネルに同居する
+   インスペクタの textarea 全部に white-space:pre が漏れて長い説明が折り返さなくなる（G11 実測） */
+.de-jsonpanel .de-tabpane[data-tab="json"] textarea { flex: 1; border: 0; resize: none; background: var(--de-bg); color: var(--de-ink); font-family: var(--de-mono); font-size: 11px; line-height: 1.5; padding: 10px; outline: none; white-space: pre; }
+.de-jsonpanel textarea.invalid { background: color-mix(in srgb, var(--de-danger) 8%, var(--de-bg)); }
+
+.de-btn { appearance: none; border: 1px solid var(--de-soft); background: var(--de-fill); color: var(--de-ink); border-radius: 4px; padding: 5px 11px; font-size: 12px; font-family: var(--de-font); cursor: pointer; transition: border-color .12s, background .12s; }
+.de-btn:hover { border-color: var(--de-ink); }
+.de-btn:disabled { opacity: .35; cursor: default; }
+.de-btn:disabled:hover { border-color: var(--de-soft); }
+.de-btn.active { background: var(--de-ink); color: var(--de-bg); border-color: var(--de-ink); }
+.de-btn.accent { border-color: var(--de-accent); color: var(--de-accent); }
+.de-btn.accent:hover { background: var(--de-accent-soft); }
+/* §66 開いたソースの該当行 */
+.de-open-line.de-open-hl { background: var(--de-accent-soft); outline: 1px solid var(--de-accent); }
+/* §68 右ペインのコード表示 */
+.de-inspector[data-code-view] { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+.de-code-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.de-code-links { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.de-code-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.de-code-body pre.de-open-pre { margin: 0; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; font-size: 12px; }
+/* §71 コード表示（GitHub / VS Code 風）: §123 から暗い地・等幅 13px・行間 1.5・行番号の列・色分け・該当行の帯。横は折り返さずスクロール */
+/* §123 コードはライトの画面でもダーク調（ユーザー「コードはダーク調の方が読みやすい」）。両テーマ同じ値 */
+:root, :root[data-theme="dark"] { --de-code-bg: #0d1117; --de-code-ink: #e6edf3; --de-code-border: #30363d; --de-code-ln: #6e7681; --de-code-hl: rgba(187, 128, 9, 0.18);
+  --de-tk-kw: #ff7b72; --de-tk-str: #a5d6ff; --de-tk-com: #8b949e; --de-tk-num: #79c0ff; --de-tk-fn: #d2a8ff; --de-tk-const: #79c0ff; --de-tk-dec: #ffa657; }
+pre.de-open-pre.de-code, .de-code-body pre.de-open-pre.de-code, .de-modal-body pre.de-open-pre.de-code {
+  margin: 0; padding: 8px 0; background: var(--de-code-bg); color: var(--de-code-ink);
+  border: 1px solid var(--de-code-border); border-radius: 6px;
+  font: 13px/1.5 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  white-space: pre; word-break: normal; overflow-wrap: normal; overflow-x: auto; tab-size: 4; }
+/* §123 コードには光彩（透明な窓の字に付ける地の色の縁取り）を付けない。暗い地の上でにじんで読みにくかった */
+pre.de-open-pre.de-code, pre.de-open-pre.de-code * { text-shadow: none; }
+.de-code .de-open-line { display: flex; min-width: max-content; }
+.de-code .de-code-ln { flex: 0 0 auto; min-width: 3.5em; padding: 0 12px 0 8px; text-align: right; color: var(--de-code-ln);
+  user-select: none; -webkit-user-select: none; }
+.de-code .de-code-lc { flex: 1 0 auto; padding-right: 16px; white-space: pre; }
+.de-code .de-open-line.de-open-hl { background: var(--de-code-hl); outline: none; box-shadow: inset 3px 0 0 var(--de-accent); }
+/* §124 押した行（図の箱が光る）。行は押せる */
+.de-code-body .de-code .de-open-line { cursor: pointer; }
+.de-code .de-open-line.de-focus-line { background: rgba(56,139,253,.18); box-shadow: inset 3px 0 0 #58a6ff; }
+.de-code-head [data-role="focus-pin"] { opacity: .45; filter: grayscale(1); }
+.de-code-head [data-role="focus-pin"].on { opacity: 1; filter: none; }
+.de-tk-kw { color: var(--de-tk-kw); } .de-tk-str { color: var(--de-tk-str); } .de-tk-com { color: var(--de-tk-com); font-style: italic; }
+.de-tk-num { color: var(--de-tk-num); } .de-tk-fn { color: var(--de-tk-fn); } .de-tk-const { color: var(--de-tk-const); } .de-tk-dec { color: var(--de-tk-dec); }
+.de-btngroup { display: inline-flex; border-radius: 4px; overflow: hidden; }
+.de-btngroup .de-btn { border-radius: 0; margin-left: -1px; }
+.de-btngroup .de-btn:first-child { border-radius: 4px 0 0 4px; margin-left: 0; }
+.de-btngroup .de-btn:last-child { border-radius: 0 4px 4px 0; }
+
+.de-section { padding: 10px 12px; border-bottom: 1px solid var(--de-grid); }
+.de-section h3 { margin: 0 0 8px; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--de-soft); }
+/* MODEL 内の小セクション見出し（フォルダの木 / SCOPES / EXTERNAL）。h3 より一段弱い扱いにして
+   「同格の3セクション」ではなく「主役はフォルダの木、あとの2つは補助的な一覧」と読めるようにする。 */
+.de-subhead { margin: 10px 0 4px; font-size: 9.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--de-soft); opacity: .8; }
+/* 開発メモ 項目5-B: MODEL の木が全ファイルではないことを見出し直下で言う一言。h3 より弱く、
+   本文(11px)よりさらに弱いキャプション扱い。hover で内訳が出る（title 属性・cursor で示唆）。 */
+.de-model-coverage { margin: 0 0 8px; font-size: 10px; color: var(--de-soft); cursor: help; }
+.de-palette { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.de-palette button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; border: 1px solid var(--de-grid); border-radius: 4px; background: var(--de-fill); color: var(--de-ink); font-size: 10px; font-family: var(--de-font); cursor: pointer; }
+.de-palette:not(.de-edge-palette) button { touch-action: none; cursor: grab; }   /* §50 箱はキャンバスへドラッグして置ける（指でも＝スクロールに奪われない） */
+.de-palette button:hover { border-color: var(--de-accent); }
+.de-palette button.armed { border-color: var(--de-accent); background: var(--de-accent-soft); }
+.de-palette svg { width: 22px; height: 22px; stroke: var(--de-ink); fill: none; stroke-width: 1.5; }
+.de-edge-glyph { font-family: var(--de-mono); font-size: 14px; letter-spacing: -1px; line-height: 22px; height: 22px; color: var(--de-ink); }   /* §49 線の形をそのまま見せる */
+.de-section h3 + .de-palette + h3 { margin-top: 14px; }
+.de-iconpicker { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.de-iconpicker button { padding: 5px; border: 1px solid var(--de-grid); border-radius: 3px; background: var(--de-fill); cursor: pointer; }
+.de-iconpicker button:hover, .de-iconpicker button.selected { border-color: var(--de-accent); }
+.de-iconpicker svg { width: 16px; height: 16px; stroke: var(--de-ink); fill: none; stroke-width: 1.5; display: block; margin: auto; }
+
+/* 図一覧ツリー（左ナビ） */
+.de-navtree { display: flex; flex-direction: column; gap: 1px; }
+.de-navrow { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: var(--de-ink); font-family: var(--de-font); font-size: 11.5px; padding: 4px 8px; border-radius: 3px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.de-navrow:hover { background: var(--de-accent-soft); }
+.de-navrow.current { background: var(--de-accent-soft); color: var(--de-ink); font-weight: 700; }
+.de-navrow.current .de-folder-ic svg { stroke: var(--de-accent); }
+.de-entrydoor { flex: 0 0 auto; display: inline-flex; align-items: center; margin-left: 2px; }
+.de-entrydoor svg { width: 13px; height: 13px; stroke: var(--de-soft); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.de-navrow.current .de-entrydoor svg { stroke: var(--de-accent); }
+.de-btn-icon { display: inline-flex; align-items: center; justify-content: center; }
+.de-btn-icon svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* フォルダツリー＋検索（MBSE 台帳＝フォルダ階層） */
+.de-entsearch { width: 100%; box-sizing: border-box; margin-bottom: 6px; border: 1px solid var(--de-grid); border-radius: 3px; background: var(--de-bg); color: var(--de-ink); font-size: 11px; padding: 3px 6px; font-family: var(--de-font); }
+.de-entsearch:focus { outline: none; border-color: var(--de-accent); }
+.de-entrow { display: flex; align-items: center; gap: 4px; }
+.de-chev { flex: 0 0 16px; width: 16px; text-align: center; font-size: 13px; line-height: 1; color: var(--de-soft); cursor: pointer; border-radius: 2px; }
+.de-chev:hover { color: var(--de-ink); background: var(--de-grid); }
+.de-chev-leaf { cursor: default; }
+.de-chev-leaf:hover { background: transparent; }
+.de-folder-ic { flex: 0 0 14px; display: inline-flex; align-items: center; }
+.de-folder-ic svg { width: 14px; height: 14px; stroke: var(--de-soft); fill: none; stroke-width: 1.6; }
+.de-navrow.current .de-folder-ic svg { stroke: var(--de-bg); }
+.de-entname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.de-entcount { flex: 0 0 auto; color: var(--de-soft); font-size: 9px; }
+.de-navrow.current .de-entcount { color: var(--de-bg); }
+
+/* セクションヘッダの右寄せアクション（図: +/★） */
+.de-sechead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.de-sechead h3 { text-transform: uppercase; letter-spacing: .12em; font-size: 10px; font-weight: 700; color: var(--de-soft); }
+.de-sechead-acts { display: inline-flex; gap: 4px; }
+.de-btn-mini { padding: 1px 6px; font-size: 11px; line-height: 1.4; }
+
+/* 右パネルのタブ（プロパティ ⇄ JSON） */
+.de-tabs { display: flex; border-bottom: 1px solid var(--de-grid); background: var(--de-panel); }
+.de-tab { flex: 1; border: 0; background: transparent; color: var(--de-soft); font-family: var(--de-font); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; padding: 8px 6px; cursor: pointer; border-bottom: 2px solid transparent; }
+.de-tab:hover { color: var(--de-ink); }
+.de-tab.active { color: var(--de-ink); border-bottom-color: var(--de-accent); }
+.de-tabpane { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+.de-tabpane[data-tab="json"] { overflow: hidden; }
+
+/* 関係パネル（図内トレース） */
+.de-relations { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+.de-relrow { display: flex; align-items: center; gap: 6px; text-align: left; border: 1px solid var(--de-grid); background: var(--de-fill); color: var(--de-ink); border-radius: 3px; padding: 4px 7px; font-size: 11px; font-family: var(--de-font); cursor: pointer; }
+.de-relrow:hover { border-color: var(--de-accent); }
+.de-reldir { color: var(--de-accent); font-weight: 700; }
+.de-relother { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.de-relkind { color: var(--de-soft); font-size: 9.5px; letter-spacing: .04em; }
+
+.de-inspector label { display: block; font-size: 10px; color: var(--de-soft); margin: 8px 0 2px; letter-spacing: .06em; }
+.de-inspector input, .de-inspector select, .de-inspector textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--de-grid); border-radius: 3px; background: var(--de-bg); color: var(--de-ink); font-size: 12px; padding: 4px 6px; font-family: var(--de-font); }
+.de-inspector textarea { resize: vertical; min-height: 40px; line-height: 1.45; }
+.de-inspector input:focus, .de-inspector select:focus, .de-inspector textarea:focus { outline: none; border-color: var(--de-accent); }
+
+/* Summary（G10-B・GRAPH_CONTRACT §8）: 種類/階層/種別/説明を常時表示する 2 列の定義リスト。
+   ラベル列=小さい大文字グレー・値列=可変幅・折返し。説明はフォーカスまで枠なし。 */
+.de-inspsummary { display: flex; flex-direction: column; gap: 7px; padding-bottom: 10px; margin-bottom: 6px; border-bottom: 1px solid var(--de-grid); }
+.de-inspsum-row { display: grid; grid-template-columns: 62px 1fr; gap: 8px; align-items: start; }
+.de-inspsum-k { font-size: 9.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--de-soft); padding-top: 3px; margin: 0; }
+.de-inspsum-v { font-size: 12px; color: var(--de-ink); line-height: 1.5; padding-top: 2px; word-break: break-word; overflow-wrap: anywhere; }
+.de-inspsum-desc { align-items: start; }
+.de-desc-input {
+  white-space: pre-wrap; overflow-wrap: anywhere;   /* 長い説明は折り返す（右へ流れて切れない） */
+  width: 100%; box-sizing: border-box; resize: none; overflow: hidden; min-height: 22px;
+  border: 1px solid transparent; border-radius: 3px; background: transparent; color: var(--de-ink);
+  font-family: var(--de-font); font-size: 12px; line-height: 1.5; padding: 2px 4px; margin: 0;
+}
+.de-desc-input:hover { background: var(--de-grid); }
+.de-desc-input:focus { outline: none; border-color: var(--de-accent); background: var(--de-bg); }
+.de-desc-input::placeholder { color: var(--de-muted); }
+/* §9 説明の来歴バッジ（✓ 抽出 / ▲ AI / ⚠ AI・要再確認 / ✎ 人）。値の列（2 列目）へ回り込ませる */
+.de-desc-badge {
+  grid-column: 2; justify-self: start; margin: 1px 0 0 4px; padding: 1px 6px; border-radius: 9px;
+  font-size: 9.5px; font-weight: 700; letter-spacing: .04em; line-height: 1.6; cursor: help;
+  border: 1px solid var(--de-grid); background: var(--de-panel); color: var(--de-soft); white-space: nowrap;
+}
+.de-desc-badge-source { color: var(--de-soft); }
+.de-desc-badge-ai { color: var(--de-ink); border-color: var(--de-muted); }
+.de-desc-badge-stale { color: var(--de-accent); border-color: var(--de-accent); background: var(--de-accent-soft); }
+.de-desc-badge-human { color: var(--de-ink); border-color: var(--de-soft); }
+/* §72 AI に頼む（説明の下・値の列） */
+.de-desc-ask { grid-column: 2; justify-self: start; margin: 4px 0 0 2px; }
+
+/* インスペクタ折りたたみセクション（サブタイトルごとにトグル） */
+.de-inspsec { border-bottom: 1px solid var(--de-grid); }
+.de-inspsec-head { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; border: 0; background: transparent; color: var(--de-soft); font-family: var(--de-font); font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; padding: 8px 0; cursor: pointer; }
+.de-inspsec-head:hover { color: var(--de-ink); }
+.de-inspsec-caret { font-size: 11px; width: 12px; }
+.de-inspsec-body { padding-bottom: 8px; }
+
+/* ─── §11 対話層 P1: PROPOSALS タブ / op 判定 / ゴーストプレビュー ─── */
+.de-prophead { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.de-propfile { font-size: 10.5px; color: var(--de-soft); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.de-proprow { display: flex; align-items: baseline; gap: 6px; }
+.de-proprow .de-entname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.de-propcount { font-size: 9.5px; color: var(--de-soft); white-space: nowrap; }
+.de-proprow.current .de-propcount { color: var(--de-ink); }
+.de-propmeta { font-size: 11.5px; line-height: 1.7; color: var(--de-ink); margin: 0 0 8px; }
+.de-propmeta b { color: var(--de-soft); font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; display: block; margin-top: 8px; }
+.de-oprow { border: 1px solid var(--de-grid); border-radius: 4px; padding: 7px 8px; margin-bottom: 6px; background: var(--de-panel); }
+.de-oprow[data-verdict="accept"] { border-color: var(--de-accent); background: var(--de-accent-soft); }
+.de-oprow[data-verdict="reject"] { border-color: var(--de-muted); opacity: .62; }
+.de-opline { font-size: 11.5px; line-height: 1.5; color: var(--de-ink); word-break: break-word; overflow-wrap: anywhere; }
+.de-opnote { font-size: 10.5px; color: var(--de-soft); line-height: 1.6; margin-top: 3px; }
+.de-optitle { font-size: 13px; font-weight: 700; line-height: 1.45; color: var(--de-ink); word-break: break-word; }
+.de-opvalue { font-size: 12.5px; line-height: 1.6; color: var(--de-ink); margin-top: 3px; word-break: break-word; }
+.de-opvalue b { font-size: 11px; font-weight: 600; color: var(--de-soft); }
+.de-opline.de-opline-sub { font-size: 10.5px; color: var(--de-muted); margin-top: 4px; }
+.de-oprow.de-oprow-link { cursor: pointer; }
+.de-oprow.de-oprow-link:hover { border-color: var(--de-soft); }
+.de-oprow.de-op-active { box-shadow: inset 3px 0 0 var(--de-accent); }
+.de-opacts { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+.de-opacts .de-opreason { flex: 1; min-width: 0; font-size: 10.5px; padding: 2px 5px; }
+.de-opbtn { min-width: 26px; padding: 1px 7px; font-size: 12px; line-height: 1.5; }
+.de-opbtn.on { background: var(--de-ink); color: var(--de-bg); border-color: var(--de-ink); }
+.de-qrow { border-left: 2px solid var(--de-accent); padding-left: 8px; margin-bottom: 8px; }
+.de-qtext { font-size: 11.5px; line-height: 1.6; color: var(--de-ink); }
+.de-qtarget { font-size: 9.5px; color: var(--de-soft); }
+.de-qrow textarea { width: 100%; box-sizing: border-box; min-height: 34px; margin-top: 4px; font-size: 11.5px; }
+
+/* キャンバス: 影響を受ける既存要素は accent リング、追加される要素はゴースト（点線・半透明） */
+.de-preview-hit { stroke: var(--de-accent) !important; stroke-width: 2.5 !important; }
+/* §124 コードの行を含む箱（外側は細く・いちばん内側は太く） */
+.de-focus-hit { stroke: var(--de-accent) !important; stroke-width: 2 !important; stroke-dasharray: 5 3; }
+.de-focus-hit.de-focus-inner { stroke-width: 3.5 !important; stroke-dasharray: none; }
+.de-preview-ring { fill: none; stroke-dasharray: none; opacity: 1; }
+.de-ghost-layer { opacity: .62; }
+.de-ghost-shape { fill: var(--de-accent-soft); stroke: var(--de-accent); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.de-ghost-edge { stroke: var(--de-accent); stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
+.de-ghost-label { fill: var(--de-accent); font-family: var(--de-font); font-size: 11px; font-weight: 600; }
+
+/* Manual モーダル */
+.de-modal-overlay { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.35); padding: 20px; }
+.de-modal { background: var(--de-bg); color: var(--de-ink); border: 1px solid var(--de-soft); border-radius: 8px; box-shadow: 0 10px 40px var(--de-shadow); max-width: 560px; width: 100%; max-height: 84vh; display: flex; flex-direction: column; }
+.de-modal-head { padding: 12px 16px; border-bottom: 1px solid var(--de-grid); font-size: 14px; }
+.de-modal-body { padding: 14px 16px; overflow-y: auto; font-size: 12px; line-height: 1.9; color: var(--de-ink); }
+.de-modal-body h4 { margin: 12px 0 4px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--de-soft); }
+.de-modal-body kbd { border: 1px solid var(--de-muted); border-radius: 3px; padding: 0 4px; font-family: var(--de-mono); font-size: 10px; }
+.de-modal-body code { font-family: var(--de-mono); font-size: 11px; background: var(--de-panel); border-radius: 3px; padding: 0 3px; word-break: break-all; }
+.de-modal-body pre { font-family: var(--de-mono); font-size: 10.5px; line-height: 1.55; background: var(--de-panel); border: 1px solid var(--de-grid); border-radius: 4px; padding: 8px 10px; margin: 6px 0; overflow-x: auto; white-space: pre; }
+.de-modal-foot { padding: 10px 16px; border-top: 1px solid var(--de-grid); display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+
+/* §12 実体を開く（open）: インスペクタのボタンとビューア・モーダル */
+a.de-btn { text-decoration: none; display: inline-flex; align-items: center; }
+.de-open-cell { padding-top: 0; }
+.de-open-btn[disabled] { opacity: .45; cursor: not-allowed; }
+.de-modal-wide { max-width: 860px; }
+.de-open-head-path { display: block; margin-top: 3px; font-family: var(--de-mono); font-size: 10.5px; color: var(--de-soft); word-break: break-all; }
+.de-open-body { display: flex; flex-direction: column; gap: 6px; min-height: 180px; }
+.de-open-frame { flex: 1 1 auto; width: 100%; min-height: 56vh; border: 1px solid var(--de-grid); border-radius: 4px; background: #fff; }
+.de-open-img { max-width: 100%; height: auto; align-self: flex-start; border: 1px solid var(--de-grid); border-radius: 4px; }
+/* 取得した本文（textContent のみ）。携帯でも横スクロールを出さないよう折り返す */
+.de-modal-body pre.de-open-pre { max-height: 56vh; overflow: auto; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
+.de-open-note { margin: 0; font-size: 11.5px; line-height: 1.75; color: var(--de-soft); }
+.de-open-extlink { align-self: flex-start; }
+
+/* §35 Markdown プレビュー（GitHub 風・依存ゼロ自前レンダラ src/markdown.js の出力先）。
+   色は既存のテーマトークンだけを使う（直書きしない＝light/dark 両対応が自動で効く）。 */
+.de-md-wrap { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.de-md-toggle { align-self: flex-start; flex: 0 0 auto; }
+.de-md-pane.de-md { flex: 1 1 auto; min-height: 0; }
+.de-md {
+  font-family: var(--de-font); font-size: 13px; line-height: 1.65; color: var(--de-ink);
+  max-height: 56vh; overflow: auto; padding: 2px 2px 8px;
+}
+.de-md > *:first-child { margin-top: 0; }
+.de-md h1, .de-md h2, .de-md h3, .de-md h4, .de-md h5, .de-md h6 { margin: 18px 0 10px; font-weight: 700; line-height: 1.3; color: var(--de-ink); }
+.de-md h1 { font-size: 1.65em; padding-bottom: .26em; border-bottom: 1px solid var(--de-grid); }
+.de-md h2 { font-size: 1.35em; padding-bottom: .22em; border-bottom: 1px solid var(--de-grid); }
+.de-md h3 { font-size: 1.16em; }
+.de-md h4 { font-size: 1.04em; }
+.de-md h5, .de-md h6 { font-size: 1em; color: var(--de-soft); }
+.de-md p { margin: 8px 0; }
+.de-md ul, .de-md ol { margin: 8px 0; padding-left: 1.7em; }
+.de-md li { margin: 3px 0; }
+.de-md li > p { margin: 4px 0; }
+.de-md li.de-md-task { list-style: none; margin-left: -1.4em; }
+.de-md li.de-md-task input[type="checkbox"] { margin-right: 5px; vertical-align: middle; }
+.de-md blockquote { margin: 10px 0; padding: 1px 12px; border-left: 3px solid var(--de-muted); color: var(--de-soft); }
+.de-md blockquote > *:first-child { margin-top: 0; }
+.de-md blockquote > *:last-child { margin-bottom: 0; }
+.de-md hr { border: 0; border-top: 1px solid var(--de-grid); margin: 18px 0; }
+.de-md code { font-family: var(--de-mono); font-size: .9em; background: var(--de-panel); border-radius: 3px; padding: .1em .35em; }
+.de-md pre { font-family: var(--de-mono); font-size: 12px; line-height: 1.55; background: var(--de-panel); border: 1px solid var(--de-grid); border-radius: 6px; padding: 10px 12px; overflow-x: auto; margin: 10px 0; }
+.de-md pre code { background: none; padding: 0; border-radius: 0; white-space: pre; }
+.de-md table { border-collapse: collapse; width: max-content; max-width: 100%; margin: 10px 0; font-size: .92em; }
+.de-md th, .de-md td { border: 1px solid var(--de-grid); padding: 5px 11px; }
+.de-md th { font-weight: 700; background: var(--de-fill-alt); text-align: left; }
+.de-md tbody tr:nth-child(2n) { background: var(--de-fill-alt); }
+.de-md a { color: var(--de-accent); text-decoration: none; }
+.de-md a:hover { text-decoration: underline; }
+.de-md img { max-width: 100%; height: auto; border-radius: 4px; }
+.de-md del { color: var(--de-soft); }
+.de-md .de-md-truncated { color: var(--de-soft); font-style: italic; }
+
+.de-status { padding: 4px 12px; font-size: 11px; color: var(--de-soft); background: var(--de-panel); border-top: 1px solid var(--de-grid); display: flex; gap: 16px; }
+.de-status .err { color: var(--de-danger); }
+.de-inline-edit { position: absolute; box-sizing: border-box; margin: 0; border: none; background: transparent; color: var(--de-ink); font-family: var(--de-font); font-weight: 600; text-align: center; outline: none; resize: none; overflow: hidden; padding: 0 4px; z-index: 30; caret-color: var(--de-accent); white-space: pre-wrap; }   /* §59 箱にそのまま書く（枠・背景なし） */
+.de-help { font-size: 10.5px; color: var(--de-soft); line-height: 1.7; }
+.de-help kbd { border: 1px solid var(--de-muted); border-radius: 3px; padding: 0 4px; font-family: var(--de-mono); font-size: 9.5px; }
+
+.de-toolbar-label { font-size: 10px; color: var(--de-soft); letter-spacing: .06em; margin-right: -3px; }
+.de-banner { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: var(--de-panel); border: 1px solid var(--de-soft); border-radius: 6px; box-shadow: 0 4px 16px var(--de-shadow); font-size: 12px; color: var(--de-ink); max-width: 92%; }
+.de-toolbar-sep { width: 1px; align-self: stretch; margin: 2px 3px; background: var(--de-grid); }
+
+/* 左右ペインは border-box。幅を px で保存する（de-leftw / de-rightw）以上、1px の枠線が
+   getBoundingClientRect().width に足されて「保存した値と 1px ずれる」のを避ける（G13） */
+
+/* ─── 横スプリッタ（左右ペインの幅調整）＋レール折りたたみ（G13） ───
+   .de-vsplit（サイドバー内の上下分割）の横版。内側の縁に掴み手を置き、
+   中央のシェブロンで「レール（14px）へ畳む／戻す」。幅と畳みは localStorage に残す。 */
+.de-hsplit { flex: 0 0 6px; position: relative; cursor: col-resize; background: var(--de-grid); border-left: 1px solid var(--de-panel); border-right: 1px solid var(--de-panel); }
+.de-hsplit:hover { background: var(--de-soft); }
+.de-hsplit-btn {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: 16px; height: 38px; padding: 0; z-index: 6; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--de-soft); border-radius: 4px; background: var(--de-fill);
+  color: var(--de-soft); font-family: var(--de-font); font-size: 10px; line-height: 1;
+}
+.de-hsplit-btn:hover { color: var(--de-ink); border-color: var(--de-ink); }
+/* レール＝14px の細帯。中身は隠し、再展開はスプリッタ上のシェブロンで行う */
+.de-railed { overflow: hidden; }
+.de-railed > * { display: none !important; }
+
+/* ─── クリック/ドラッグでの誤テキスト選択を止める（G13） ───
+   `* { user-select: none }` は textarea のコピペまで壊すので使わない。
+   「選べてはいけないクロム」を明示列挙し、選べるべき場所は .de-selectable と
+   フォーム要素で戻す（許可リスト方式）。 */
+.de-viewport, .de-menubar, .de-menu-dd, .de-iconbar, .de-tabs, .de-sechead, .de-section h3,
+.de-navtree, .de-navrow, .de-entrow, .de-oprow, .de-prophead, .de-palette, .de-iconpicker,
+.de-vsplit, .de-hsplit, .de-hsplit-btn, .de-status, .de-inspsec-head, .de-inspsum-k,
+.de-desc-badge, .de-relations, .de-modal-head, .de-modal-foot, .de-banner {
+  -webkit-user-select: none; user-select: none;
+}
+.de-selectable, .de-selectable *, textarea, input, .de-inspsum-v {
+  -webkit-user-select: text; user-select: text;
+}
+
+/* ─── パネル折りたたみ / モバイル ─── */
+.de-collapsed { display: none !important; }
+@media (max-width: 720px) {
+  .de-iconbar { padding: 4px 6px; gap: 3px; }
+  .de-iconbtn { min-width: 28px; height: 28px; font-size: 12px; }
+  /* 携帯。出すのは短い名前（"ある実リポジトリ"）だけなので、ここで幅を絞っても切れない。 */
+  .de-title { font-size: 11px; max-width: 40vw; }
+  /* 狭い画面ではパネルをオーバーレイ化（開いてもキャンバスが覗く）。top はエディタが動的に設定 */
+  .de-sidebar { position: fixed; left: 0; top: 0; bottom: 0; z-index: 40; box-shadow: 2px 0 14px var(--de-shadow); }
+  /* §84 右ペインは画面の下半分のシート。上半分に図が残る（以前は左 18vw から右端まで＝図の 8 割を覆っていた）。
+     開いている間は .de-main の下に同じ高さの余白を取り、図の欄そのものを上半分に縮める（選んだ箱が隠れない）。 */
+  .de-jsonpanel { position: fixed; left: 0; right: 0; bottom: 0; top: auto !important; height: 50dvh; z-index: 40; max-width: none; width: auto;
+    border-left: 0; border-top: 1px solid var(--de-grid); border-radius: 12px 12px 0 0; box-shadow: 0 -2px 14px var(--de-shadow); }
+  .de-body.de-sheet-open .de-main { padding-bottom: 50dvh; box-sizing: border-box; }
+  .de-body.de-sheet-open .de-infobar { display: none !important; }   /* シートに同じ説明が出る */
+  /* 携帯ではペインがオーバーレイ（position:fixed＝フローの外）なので、掴み手だけが
+     本体フローに 6px の帯として残ってしまう。畳み/展開は ☰ と { } に任せて消す。
+     幅のインライン指定もエディタ側（applyPaneLayout）が携帯では剥がす＝横スクロールを出さない */
+  .de-hsplit { display: none; }
+  .de-modal-overlay { padding: 8px; }
+  .de-modal { max-height: 92vh; }
+  .de-modal-body { padding: 12px 12px; font-size: 12.5px; line-height: 1.85; }
+}
+
+/* G17 近傍フォーカス: 選択したものと直接つながっているものだけを残し、他は淡くする。
+   消さずに淡くするのは、全体の形が消えると位置関係の手がかりまで失われるため。
+   図形・文字・アイコンをまとめて落としたいので、グループ単位の opacity で当てる。 */
+g[data-kind="node"].de-faded,
+g[data-kind="edge"].de-faded { opacity: .16; transition: opacity .12s ease; }
+/* §76 layout.quietEdges: 選んでいないときは線を薄く、選んだ箱の線だけ濃く */
+.de-quiet-edges g[data-kind="edge"]:not(.de-near):not(.de-faded) { opacity: .28; }
+.de-quiet-edges g[data-kind="edge"].de-near .de-edge { stroke-width: 2.2; }
+g[data-kind="node"]:not(.de-faded),
+g[data-kind="edge"]:not(.de-faded) { transition: opacity .12s ease; }
+
+/* §18 来歴: 決定論的に抽出されたもの（細線）と、人が描いたもの（太線）を分ける。
+   人と AI は分けない — 読み手には「機械が事実から出したか / 誰かが意味づけたか」の違いだけが
+   意味を持つ（内訳は右ペインの provenance で見られる）。
+   破線・波線は「点線＝予定」「破線＝弱い関係」のような別の意味と衝突するうえ、縮小すると
+   見分けにくい。色にも載せない（印刷・スクショ・色覚特性で落ちる）。太さは意味が衝突せず、
+   縮小しても残る。 */
+g[data-origin="authored"] .de-node-shape { stroke-width: 2.6; }
+g[data-origin="authored"] .de-edge { stroke-width: 2.4; }
+g[data-origin="authored"] .de-edge.accent { stroke-width: 2.8; }
+g[data-origin="extracted"] .de-node-shape { stroke-width: 1.2; }
+g[data-origin="extracted"] .de-edge { stroke-width: 1.6; }   /* §99 1.1 では細すぎて向きが読めない（矢じりも線の太さに比例して大きくなる） */
+/* 選択時の強調は来歴より優先（!important は既存の .de-selected が持っている） */
+
+/* ⚠ ここに図の内訳バッジ（`28 自動 ／ 4 手描き`）の CSS があった。2026-09-22 に撤去
+   （ユーザー指摘:「28 自動って何ですか？ いらないです」）。来歴そのものは上の線の太さで
+   出し続けている（細線＝自動 / 太線＝手描き）。消したのは数の表示だけ。 */
+
+/* §48 人が描いた図を AI に渡すダイアログ */
+.de-handoff-field { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; font-size: 11px; color: var(--de-soft); }
+.de-handoff-field input { font: 13px var(--de-font); color: var(--de-ink); background: var(--de-fill); border: 1px solid var(--de-soft); border-radius: 4px; padding: 6px 8px; }
+.de-handoff-dest { display: flex; gap: 8px; align-items: flex-start; padding: 8px; margin: 6px 0; border: 1px solid var(--de-grid); border-radius: 6px; cursor: pointer; line-height: 1.5; }
+.de-handoff-dest:has(input:disabled) { opacity: .5; cursor: not-allowed; }
+.de-handoff-dest small { color: var(--de-soft); }
+.de-handoff-field[hidden], .de-reflect[hidden] { display: none; }
+.de-reflect pre { max-height: 32vh; }
+.de-reflect-opt { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; line-height: 1.5; margin: 4px 0 8px; }
+.de-copy-text { width: 100%; min-height: 40vh; box-sizing: border-box; font: 11px/1.5 var(--de-mono); color: var(--de-ink); background: var(--de-fill); border: 1px solid var(--de-soft); border-radius: 4px; padding: 8px; user-select: text; -webkit-user-select: text; }
+.de-handoff-err { color: #c0392b; font-size: 12px; min-height: 1.4em; }
+
+/* §50 パレットからドラッグ中に指先へ付いてくる札 */
+.de-drag-ghost { position: fixed; z-index: 300; pointer-events: none; padding: 4px 10px; border: 1px solid var(--de-accent); border-radius: 4px; background: var(--de-accent-soft); color: var(--de-ink); font: 12px var(--de-font); }
+
+/* §52 Palette の小見出し（基本図形 / システム部品）と、書式の色の行 */
+.de-palette-head { grid-column: 1 / -1; font-size: 10px; letter-spacing: .08em; color: var(--de-soft); margin: 6px 0 0; }
+.de-palette svg path, .de-palette svg rect, .de-palette svg circle, .de-palette svg ellipse { stroke: var(--de-ink); fill: none; stroke-width: 1.5; }
+.de-color-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.de-color-row input[type="color"] { width: 36px; height: 26px; padding: 0; border: 1px solid var(--de-soft); border-radius: 4px; background: none; }
+.de-color-state { font: 11px var(--de-mono); color: var(--de-soft); min-width: 56px; }
+
+/* §53 Palette はアイコンだけ（名前はホバー）。1 行に 4 個並べて詰める */
+.de-palette { grid-template-columns: repeat(4, 1fr); }
+.de-palette button { padding: 8px 2px; min-height: 40px; justify-content: center; }
+.de-edge-palette .de-edge-glyph { font-size: 13px; }
+/* §53 範囲選択の枠とサイズ変更ハンドル */
+.de-marquee { fill: var(--de-accent-soft); fill-opacity: .35; stroke: var(--de-accent); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+.de-rs-handle { fill: var(--de-bg); stroke: var(--de-select); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+
+/* §54 配置（整列・等間隔・重なり順）のボタン列 */
+.de-arrange-row { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 6px; }
+.de-arrange-row .de-btn-mini { min-width: 30px; font-size: 14px; }
+.de-arrange-row .de-btn-mini:disabled { opacity: .35; cursor: not-allowed; }
+
+/* §55 線の経路（カギ線・直線・曲線）の選択 */
+.de-route-palette { grid-template-columns: repeat(3, 1fr); margin-bottom: 6px; }
+.de-route-palette svg path { stroke: var(--de-ink); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.de-route-palette button.current { border-color: var(--de-ink); box-shadow: inset 0 0 0 1px var(--de-ink); }
+
+/* §59 Palette のモード切り替え（Basic / System / Templates）と Basic の線種・先端 */
+.de-palmode { display: flex; gap: 0; margin: 0 0 10px; border: 1px solid var(--de-grid); border-radius: 6px; overflow: hidden; }
+.de-palmode button { flex: 1; padding: 6px 2px; border: none; background: var(--de-fill); color: var(--de-soft); font-size: 11px; font-family: var(--de-font); cursor: pointer; }
+.de-palmode button + button { border-left: 1px solid var(--de-grid); }
+.de-palmode button.active { background: var(--de-accent-soft); color: var(--de-ink); font-weight: 600; }
+.de-palpart[hidden] { display: none !important; }
+.de-palpart > h3 { margin-top: 10px; }
+.de-palpart:first-of-type > h3 { margin-top: 0; }
+.de-route-palette { grid-template-columns: repeat(4, 1fr); }
+.de-line-palette svg path, .de-head-palette svg path, .de-head-palette svg circle, .de-template-palette svg * { stroke: var(--de-ink); fill: none; }
+.de-line-palette svg path[stroke-width="3"] { stroke-width: 3; }
+.de-line-palette svg path[stroke-width="1"] { stroke-width: 1; }
+.de-head-palette svg .fill { fill: var(--de-ink); }
+.de-line-palette button.current, .de-head-palette button.current { border-color: var(--de-ink); box-shadow: inset 0 0 0 1px var(--de-ink); }
+.de-template-palette svg { width: 26px; height: 26px; }
+.de-template-palette button { min-height: 46px; }
+
+.de-tab[hidden] { display: none !important; }   /* §60 PROPOSALS タブは提案を読んだときだけ */
+
+/* §77 コメントの件数の印 */
+.de-comment-badge rect { fill: #c2410c; stroke: var(--de-bg, #fff); stroke-width: 1.5; }
+.de-comment-badge text { fill: #fff; font: 600 11px var(--de-font); pointer-events: none; }
+.de-comment-badge { cursor: pointer; }
+.de-comments { margin: 10px 0 6px; padding: 8px 10px; border: 1px solid var(--de-line, #ddd); border-radius: 6px; }
+.de-comments-head { font-weight: 700; font-size: 12px; margin-bottom: 6px; }
+.de-comment { border-left: 3px solid #c2410c; padding: 3px 8px; margin: 6px 0; }
+.de-comment-done { border-left-color: var(--de-muted, #bbb); opacity: .6; }
+.de-comment-done .de-comment-text { text-decoration: line-through; }
+.de-comment-text { white-space: pre-wrap; word-break: break-word; font-size: 12.5px; }
+.de-comment-meta { color: var(--de-soft, #888); font-size: 11px; display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+.de-comment-input { width: 100%; box-sizing: border-box; margin-top: 6px; font: inherit; font-size: 12.5px; }
+.de-comment-acts { display: flex; gap: 6px; margin-top: 4px; }
+
+/* §78 STL を中央に 3D 表示（図の viewport は隠すだけ・上の帯は無い）。右の欄の見た目は stl_view.js の STL_CSS */
+.de-stl-host { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; background: var(--de-paper); }
+.de-stl-name { font-weight: 600; word-break: break-all; margin: 2px 0; }
+/* §78.3 STL 表示中、ツリーの .stl 行に出す「＋」（いまの 3D 表示に足す） */
+.de-stl-add { margin-left: auto; border: 1px solid var(--de-muted); background: var(--de-bg); color: inherit; border-radius: 4px;
+  padding: 0 6px; font: inherit; line-height: 1.4; cursor: pointer; flex: none; }
+.de-stl-add[data-shown="1"] { border-color: var(--de-accent); }   /* 表示中（押すと複製） */
+
+/* §79 検索: どこで当たったか */
+.de-search-why { display: block; margin-left: 22px; color: var(--de-soft, #888); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.de-search-count { margin: 2px 6px 4px; }
+
+/* §80 ツアー（読む順番） */
+.de-main { position: relative; }
+/* §85 ツアー: 左の一覧（▶ と名前）と、図の下に浮かぶ再生バー */
+.de-tourbar { position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; z-index: 30;
+  box-sizing: border-box; width: min(760px, calc(100% - 16px)); max-height: 45%; display: flex; flex-direction: column;
+  background: var(--de-panel); color: var(--de-ink); border: 2px solid #c2410c; border-radius: 12px;
+  padding: 10px 14px; box-shadow: 0 6px 24px var(--de-shadow); font-family: var(--de-font); }
+.de-tourbar[hidden] { display: none; }
+.de-touring .de-infobar { display: none !important; }   /* バーに同じ説明が出る */
+@media (max-width: 720px) { .de-body.de-sheet-open .de-tourbar { bottom: calc(50dvh + 8px); } }
+.de-tour-head { font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+.de-tour-head select { min-width: 0; max-width: 60%; }
+.de-tour-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.de-tour-count { color: #c2410c; margin-left: auto; white-space: nowrap; }
+.de-tour-title { font-weight: 700; font-size: 16px; margin-top: 6px; }
+.de-tour-note { font-size: 15px; line-height: 1.75; margin: 4px 0 8px; white-space: pre-wrap; overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+.de-tour-nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.de-tour-nav .de-tour-open { margin-left: auto; }
+/* §95 吹き出し・光る枠・進み具合の点・スピーカーのボタン */
+.de-tourbar { width: min(400px, calc(100% - 16px)); border: none; border-radius: 14px; padding: 14px 16px 12px;
+  box-shadow: 0 10px 32px rgba(15, 18, 22, .28), 0 0 0 1px rgba(194, 65, 12, .35); }
+.de-tourbar::before { content: ''; position: absolute; width: 14px; height: 14px; background: var(--de-panel);
+  transform: rotate(45deg); box-shadow: -1px -1px 0 rgba(194, 65, 12, .35); display: none; }
+.de-tourbar[data-side="below"]::before { display: block; top: -7px; left: calc(var(--de-tour-ax, 50%) - 7px); }
+.de-tourbar[data-side="above"]::before { display: block; bottom: -7px; left: calc(var(--de-tour-ax, 50%) - 7px); transform: rotate(225deg); }
+.de-tourbar[data-side="right"]::before { display: block; left: -7px; top: calc(var(--de-tour-ay, 50%) - 7px); transform: rotate(-45deg); }
+.de-tourbar[data-side="left"]::before { display: block; right: -7px; top: calc(var(--de-tour-ay, 50%) - 7px); transform: rotate(135deg); }
+.de-tourbar[data-side] { transition: left .25s ease, top .25s ease; }
+.de-tour-title { font-size: 17px; margin-top: 4px; }
+.de-tour-note { font-size: 14.5px; line-height: 1.8; }
+.de-tour-count { font-weight: 600; font-size: 12px; }
+.de-tour-dots { display: flex; flex-wrap: wrap; gap: 5px; margin: 2px 0 10px; }
+.de-tour-dot { width: 8px; height: 8px; padding: 0; border-radius: 50%; border: none; cursor: pointer; background: var(--de-muted, #c9c9c7); }
+.de-tour-dot.done { background: rgba(194, 65, 12, .45); }
+.de-tour-dot.on { background: #c2410c; width: 20px; border-radius: 4px; }
+.de-tour-nav .de-btn { border-radius: 8px; }
+.de-tour-nav [data-role="tour-next"] { background: #c2410c; color: #fff; border-color: #c2410c; font-weight: 700; }
+.de-tour-nav [data-role="tour-next"]:disabled { opacity: .45; }
+.de-tour-shade { position: absolute; z-index: 29; overflow: hidden; pointer-events: none; }
+.de-tour-shade[hidden] { display: none; }
+.de-tour-spot { position: absolute; border-radius: 8px; border: 2px solid #f08a3c;
+  box-shadow: 0 0 0 9999px rgba(15, 18, 22, .38), 0 0 0 4px rgba(240, 138, 60, .28), 0 0 22px 6px rgba(240, 138, 60, .55);
+  transition: left .3s ease, top .3s ease, width .3s ease, height .3s ease; animation: de-tour-pulse 1.8s ease-in-out infinite; }
+@keyframes de-tour-pulse { 50% { box-shadow: 0 0 0 9999px rgba(15, 18, 22, .38), 0 0 0 7px rgba(240, 138, 60, .18), 0 0 30px 10px rgba(240, 138, 60, .45); } }
+@media (prefers-reduced-motion: reduce) { .de-tour-spot, .de-tourbar[data-side] { animation: none; transition: none; } }
+.de-btn-tour { display: inline-flex; align-items: center; justify-content: center; color: #c2410c; }
+.de-btn-tour svg { display: block; }
+.de-tourdlg-voice select { max-width: 220px; font: inherit; }
+/* §82 「AI に頼む」はロボットの顔をやめて字だけにする */
+.de-btn-ai { font-weight: 700; font-size: 12px; letter-spacing: .02em; min-width: 26px; }
+
+/* §90 ツアーを選ぶ窓（メニュー下段「ツアー」から） */
+.de-tourdlg-back { position: absolute; inset: 0; z-index: 40; background: rgba(0, 0, 0, 0.35); display: flex; align-items: center; justify-content: center; }
+.de-tourdlg { box-sizing: border-box; width: min(440px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto;
+  background: var(--de-panel); color: var(--de-ink); border-radius: 12px; padding: 14px 16px; box-shadow: 0 8px 32px var(--de-shadow);
+  display: flex; flex-direction: column; gap: 10px; font-family: var(--de-font); }
+.de-tourdlg-head { display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 700; }
+.de-tourdlg-list { display: flex; flex-direction: column; gap: 6px; }
+.de-tourdlg-row { display: flex; align-items: center; gap: 8px; text-align: left; font: inherit; font-size: 14px; padding: 10px 12px;
+  border: 1px solid var(--de-grid); border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
+.de-tourdlg-row[aria-pressed="true"] { border: 2px solid #c2410c; font-weight: 700; }
+.de-tourdlg-name { flex: 1 1 auto; overflow-wrap: anywhere; }
+.de-tourdlg-count { color: var(--de-soft); white-space: nowrap; font-size: 12px; }
+.de-tourdlg-opts { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
+.de-tourdlg-play { align-self: flex-end; font-size: 15px; font-weight: 700; padding: 8px 18px; background: #c2410c; color: #fff; border: none; border-radius: 8px; cursor: pointer; }
+
+/* §91 浮かぶパネル（▣）。左右のペインを本体の上に浮かべ、図は全幅に広げる。携帯（<=720px）はいつもペイン
+   §92 既定はパネル。角は丸めない。影は filter（左は上下 2 枚の板それぞれに落ちる）。字は少し大きく、説明文はそのまま */
+.de-floathead { display: none; }
+/* §97 左は見出しの行がタブ。ペインの間も見出し（タブ）だけは出す。たたむ ▾ と掴むのはパネルのときだけ */
+.de-sidebar > .de-floathead { display: flex; align-items: center; flex: 0 0 auto; border-bottom: 1px solid var(--de-grid); }
+.de-sidebar > .de-floathead .de-floathead-btn { display: none; }
+.de-lefttabs { flex: 1 1 auto; border-bottom: 0; background: transparent; }
+.de-sidebar > .de-entsec { flex: 1 1 auto; height: auto; }
+.de-sidebar > .de-entsec.de-tabhide { display: none; }
+.de-palwin-head { display: flex; align-items: center; flex: 0 0 auto; padding: 6px 6px 6px 12px; font-size: 11px; font-weight: 700; letter-spacing: .1em; color: var(--de-soft); border-bottom: 1px solid var(--de-grid); }
+.de-palwin-head > span { flex: 1 1 auto; }
+.de-palwin-head .de-floathead-btn { appearance: none; border: 0; background: none; color: inherit; cursor: pointer; font-size: 15px; padding: 0 6px; }
+.de-palwin { flex: 0 0 42%; }
+.de-sidebar > .de-vsplit[hidden] { display: none; }
+.de-floatedge { display: none; }
+@media (min-width: 721px) {
+  .de-body.de-float > .de-hsplit { display: none; }
+  .de-body.de-float > .de-sidebar, .de-body.de-float > .de-jsonpanel {
+    position: absolute; z-index: 35; max-width: none; min-height: 0; border-radius: 0; overflow: hidden; resize: vertical;
+    filter: drop-shadow(0 6px 16px rgba(20, 22, 26, .16)); }
+  .de-body.de-float > .de-jsonpanel { border: 1px solid var(--de-grid); background: var(--de-panel); }
+  /* 左: 入れ物は透明。見出し＋MODEL が上の板、VIEWS / PALETTE が下の板。あいだの帯（12px）は上下の比を変える掴み手 */
+  .de-body.de-float > .de-sidebar { border: 0; background: transparent; }
+  .de-body.de-float > .de-sidebar > .de-lowarea { background: var(--de-panel); border: 1px solid var(--de-grid); }
+  /* §97 左の窓は透明。字は図の上でも読めるように地の色の縁取りを付ける */
+  .de-body.de-float > .de-sidebar > .de-floathead { border: 0; border-bottom: 1px solid color-mix(in srgb, var(--de-soft) 45%, transparent); padding-left: 2px; }
+  .de-body.de-float > .de-sidebar > .de-floathead .de-floathead-btn { display: inline-block; }
+  .de-body.de-float > .de-sidebar > :not(.de-lowarea):not(.de-floatedge) { --de-panel: transparent; background: transparent;
+    text-shadow: 0 0 2px var(--de-paper), 0 0 4px var(--de-paper), 0 0 7px var(--de-paper); }
+  .de-body.de-float > .de-sidebar .de-entsearch { background: color-mix(in srgb, var(--de-paper) 70%, transparent); }
+  .de-body.de-float > .de-sidebar > .de-lowarea { flex: 0 0 42%; }
+  .de-body.de-float > .de-sidebar > .de-vsplit { flex: 0 0 12px; background: transparent; border: 0; }
+  /* §96 パネルは少し透ける（後ろの図がぼけて見える）。親に filter があると backdrop-filter が後ろを見られないので、
+     影は filter でなく box-shadow で付ける */
+  .de-body.de-float > .de-sidebar, .de-body.de-float > .de-jsonpanel { filter: none; }
+  .de-body.de-float > .de-jsonpanel, .de-body.de-float > .de-sidebar > .de-lowarea {
+    --de-panel: rgba(251, 251, 250, .8); -webkit-backdrop-filter: blur(12px) saturate(1.15); backdrop-filter: blur(12px) saturate(1.15); }
+  :root[data-theme="dark"] .de-body.de-float > .de-jsonpanel, :root[data-theme="dark"] .de-body.de-float > .de-sidebar > .de-lowarea {
+    --de-panel: rgba(31, 31, 31, .82); }
+  .de-body.de-float > .de-jsonpanel, .de-body.de-float > .de-sidebar > .de-lowarea { box-shadow: 0 6px 16px rgba(20, 22, 26, .16); }
+  .de-body.de-float .de-floathead { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; cursor: move;
+    padding: 7px 8px 7px 12px; border-bottom: 1px solid var(--de-grid); font-size: 13px; font-weight: 700; color: var(--de-soft);
+    -webkit-user-select: none; user-select: none; touch-action: none; }
+  .de-floathead-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .de-floathead-btn { appearance: none; border: 0; background: none; color: inherit; cursor: pointer; font-size: 13px; padding: 2px 6px; }
+  /* §92 内側の縁で横幅を変える */
+  .de-body.de-float .de-floatedge { display: block; position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; z-index: 2; }
+  .de-body.de-float .de-floatedge-left { right: 0; }
+  .de-body.de-float .de-floatedge-right { left: 0; }
+  .de-body.de-float .de-floatedge:hover { background: color-mix(in srgb, var(--de-accent) 35%, transparent); }
+  .de-body.de-float > .de-float-min { resize: none; height: auto !important; }
+  .de-body.de-float > .de-float-min > :not(.de-floathead) { display: none !important; }
+  .de-body.de-float > .de-float-min > .de-floathead { border-bottom: 1px solid var(--de-grid); }
+  /* §92 字を少し大きく（一覧・タブ・見出し・項目）。説明文（字の多い所）は今の大きさのまま */
+  .de-body.de-float .de-navrow { font-size: 13px; padding: 5px 8px; }
+  .de-body.de-float .de-section h3, .de-body.de-float .de-sechead h3 { font-size: 11px; }
+  .de-body.de-float .de-tab { font-size: 12px; }
+  .de-body.de-float .de-entsearch { font-size: 12.5px; padding: 4px 7px; }
+  .de-body.de-float .de-inspsum-k { font-size: 10.5px; }
+  .de-body.de-float .de-inspsum-row { grid-template-columns: 70px 1fr; }
+  .de-body.de-float .de-inspsum-v { font-size: 13.5px; }
+  .de-body.de-float .de-inspsum-desc .de-inspsum-v, .de-body.de-float .de-caption-row .de-inspsum-v { font-size: 12px; }
+  .de-body.de-float .stl-pane { font-size: 13.5px; }
+  .de-body.de-float .stl-sec > h4 { font-size: 12px; }
+  .de-body.de-float .stl-sub { font-size: 12px; }
+  /* §92→§94 画面の地はグレー、枠は明るい面、箱は 2 重の影で浮かせる（ライトのとき。ダークは影が見えないので今のまま）。
+     方眼は箱を動かしている間（.de-moving）だけ出す */
+  :root:not([data-theme="dark"]) .de-body.de-float { --de-paper: #c4c7cb; }   /* §104 地の色（縁取りの色にも使う） */
+  :root:not([data-theme="dark"]) .de-body.de-float .de-viewport { --de-grid: transparent; }
+  :root:not([data-theme="dark"]) .de-body.de-float.de-moving .de-viewport { --de-grid: #cfd2d6; }
+  /* §110 浮きを減らす: 枠の面は地に近い明るい灰、影は無くし 1px の淡い緑灰の縁で区切る。
+     箱は縁をはっきり（1.8px）、影は近く薄く（遠い大きな影が「浮いて」見せていた） */
+  :root:not([data-theme="dark"]) .de-body.de-float .de-group-shape { filter: none; }
+  :root:not([data-theme="dark"]) .de-body.de-float .de-group-shape:not([fill]) { fill: #e3e5e7; fill-opacity: .82; }   /* 色を指定した枠はその色 */
+  :root:not([data-theme="dark"]) .de-body.de-float .de-group-shape:not([stroke]) { stroke: #8d9a93; stroke-width: 1; }
+  :root:not([data-theme="dark"]) .de-body.de-float .de-node-shape { stroke-width: 1.8;
+    filter: drop-shadow(0 1px 1.5px rgba(20, 22, 26, .16)); }
+  :root:not([data-theme="dark"]) .de-body.de-float.de-moving .de-node-shape { filter: none; }   /* 動かす間は軽く */
+}
+.de-iconbtn[aria-pressed="true"] { background: var(--de-ink); color: var(--de-panel); }
+
+/* §98 見た目: 字とボタンを大きく・左はスクロールバーを透かして下へ消える・背景に控えめな光の奥行き */
+.de-iconbtn { min-width: 34px; height: 34px; font-size: 14px; border-radius: 6px; }
+.de-iconbtn svg { width: 18px; height: 18px; }
+.de-iconbtn-wide { font-size: 12px; }
+.de-onerow .de-menu-label { width: 34px; height: 34px; border-radius: 6px; }
+.de-onerow .de-menu-label svg { width: 19px; height: 19px; }
+.de-iconbar { gap: 5px; }
+@media (min-width: 721px) {
+  .de-body.de-float .de-navrow { font-size: 14.5px; padding: 6px 8px; }
+  .de-body.de-float .de-tab { font-size: 13px; padding: 10px 6px; }
+  .de-body.de-float .de-entsearch { font-size: 14px; padding: 6px 9px; border-radius: 6px; }
+  .de-body.de-float .de-model-coverage { font-size: 12px; }
+  .de-body.de-float .de-subhead { font-size: 11.5px; }
+  .de-body.de-float .de-btn-mini { min-width: 28px; height: 28px; font-size: 13px; }
+  .de-body.de-float .de-btn-mini svg { width: 18px; height: 18px; }
+  .de-body.de-float .de-floathead { font-size: 14px; }
+  .de-body.de-float .de-inspsum-k { font-size: 12px; }
+  .de-body.de-float .de-inspsum-v { font-size: 14.5px; }
+  .de-body.de-float .de-inspsum-desc .de-inspsum-v, .de-body.de-float .de-caption-row .de-inspsum-v { font-size: 13.5px; line-height: 1.65; }
+  .de-body.de-float .stl-pane { font-size: 14.5px; }
+  .de-body.de-float .stl-sec > h4 { font-size: 13px; }
+  .de-body.de-float .stl-sub { font-size: 12.5px; }
+  .de-body.de-float .stl-parts li { padding-top: 3px; padding-bottom: 3px; }
+  .de-body.de-float .stl-parts li button { font-size: 15px; padding: 0 4px; }
+  .de-body.de-float .de-stl-add { min-width: 26px; height: 26px; font-size: 15px; border-radius: 6px; }
+  /* 左: スクロールバーは地を透かし、つまみだけ細く。下の縁の線は消し、下へ行くほど字が消える */
+  .de-body.de-float > .de-sidebar, .de-body.de-float > .de-sidebar * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--de-soft) 55%, transparent) transparent; }
+  .de-body.de-float > .de-sidebar ::-webkit-scrollbar { width: 6px; height: 6px; background: transparent; }
+  .de-body.de-float > .de-sidebar ::-webkit-scrollbar-track { background: transparent; }
+  .de-body.de-float > .de-sidebar ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--de-soft) 55%, transparent); border-radius: 3px; }
+  .de-body.de-float > .de-sidebar ::-webkit-scrollbar-button { display: none; }
+  .de-body.de-float > .de-sidebar { resize: none; }
+  .de-body.de-float > .de-sidebar > .de-entsec, .de-body.de-float > .de-sidebar > .de-lowpane { border: 0; }
+  .de-body.de-float > .de-sidebar > .de-entsec, .de-body.de-float > .de-sidebar > .de-tabpane {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent);
+            mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent); padding-bottom: 40px; }
+  /* §110 地と光は 1 つ（--de-stage）を 2D・CAD（3D）の全用途で使う。定義は下の :root */
+  .de-body.de-float .de-viewport { background: var(--de-stage); }
+  .de-body.de-float .de-canvas { background: transparent; }   /* §110 キャンバスが紙の色で塗り、§104 の光が 2D では見えていなかった */
+}
+
+/* §99 束ねた線の札（references ×8 など）は、箱を選んだとき・線にホバーしたときだけ出す（いつも出すと線を隠す） */
+.de-elab-lift { opacity: 0; transition: opacity .12s; pointer-events: none; }
+g[data-kind="edge"]:hover .de-elab-lift, g[data-kind="edge"].de-near .de-elab-lift, g[data-kind="edge"].de-selected .de-elab-lift { opacity: 1; }
+.de-node-label-2 { fill: var(--de-soft); font-weight: 500; letter-spacing: .01em; }
+
+/* §110 地と光（全用途で 1 つ）: 灰の地に、上の中央から楕円の光。中央ほど明るく、端と下は少し沈む。
+   2D（浮かぶパネルの図）と CAD（STL の舞台）が同じ変数を読むので、どちらかだけ変わることがない */
+:root {
+  --de-stage:   /* §113 光は手前から中央へ。§115 中央はほぼ白・周りは濃いグレーまで沈め、差をはっきりさせた（§114 では弱かった）。§116 光の広がりを大きく */
+    radial-gradient(85% 80% at 50% 46%, rgba(255, 255, 255, .95) 0%, rgba(255, 255, 255, .6) 50%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(28% 34% at 10% 16%, rgba(255, 255, 255, .5) 0%, rgba(255, 255, 255, 0) 100%),   /* §121 副光: 大見出し・左の欄の上 */
+    radial-gradient(26% 30% at 86% 30%, rgba(255, 255, 255, .45) 0%, rgba(255, 255, 255, 0) 100%),  /* §121 副光: 右の欄の上 */
+    radial-gradient(130% 120% at 50% 46%, rgba(0, 0, 0, 0) 55%, rgba(20, 24, 30, .5) 100%),
+    linear-gradient(180deg, #c3c6ca 0%, #a9adb3 100%);
+}
+:root[data-theme="dark"] {
+  --de-stage:
+    radial-gradient(85% 80% at 50% 46%, rgba(255, 255, 255, .2) 0%, rgba(255, 255, 255, .08) 50%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(28% 34% at 10% 16%, rgba(255, 255, 255, .08) 0%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(26% 30% at 86% 30%, rgba(255, 255, 255, .07) 0%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(130% 120% at 50% 46%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, .55) 100%),
+    linear-gradient(180deg, #1f2022 0%, #161718 100%);
+}
+.de-body.de-stl-on .de-stl-host { background: var(--de-stage); }
+/* §120 携帯（≤720px・浮かぶパネルではなく下のシート）でも 2D の地と光は同じ（--de-stage）。
+   キャンバスは透明にし、方眼は消す。枠の面も PC と同じ明るい灰 */
+@media (max-width: 720px) {
+  .de-body .de-viewport { background: var(--de-stage); }
+  .de-body .de-canvas { background: transparent; }
+  :root:not([data-theme="dark"]) .de-body .de-viewport { --de-grid: transparent; }
+  :root:not([data-theme="dark"]) .de-body .de-group-shape { filter: none; }
+  :root:not([data-theme="dark"]) .de-body .de-group-shape:not([fill]) { fill: #e3e5e7; fill-opacity: .82; }
+}
+/* §99 見出し（MODEL / VIEWS / PROPERTIES / CONTENTS / JSON）は大きく */
+@media (min-width: 721px) {
+  .de-body.de-float .de-tab { font-size: 14px; font-weight: 500; letter-spacing: .22em; }
+  .de-body.de-float .de-floathead { font-size: 14px; font-weight: 500; letter-spacing: .22em; }
+}
+
+/* §100 ヘッダは LP と同じ深い緑の黒。字・枠は明るく反転する（ドロップダウンも同じ色の系統） */
+.de-header {
+  --de-panel: #0e1a15; --de-bg: #0e1a15; --de-fill: #14241d; --de-fill-alt: #182a22;
+  --de-ink: #e8eee9; --de-soft: rgba(232, 238, 233, .42); --de-grid: rgba(232, 238, 233, .10);
+  --de-accent-soft: rgba(111, 174, 143, .22);
+  background: var(--de-panel); border-bottom-color: #0e1a15; }
+.de-header .de-iconbtn, .de-header.de-onerow .de-menu-label { border-color: rgba(232, 238, 233, .22); background: transparent; }
+.de-header .de-iconbtn:hover, .de-header.de-onerow .de-menu-label:hover { border-color: rgba(232, 238, 233, .7); }
+.de-header .de-iconbtn.active, .de-header .de-iconbtn[aria-pressed="true"] { background: #e8eee9; color: #0e1a15; border-color: #e8eee9; }
+/* §100 道具名と大見出しは LP のトンマナ: 大文字・字間を広く・細め（太字の塊にしない） */
+.de-brand { -webkit-user-select: none; user-select: none; flex: 0 0 auto; align-self: center; padding: 0 22px 0 18px;
+  font-size: 12.5px; font-weight: 600; letter-spacing: .34em; text-transform: uppercase; color: #ffffff; font-family: var(--de-font); }
+.de-hero { flex: 0 0 auto; padding: 16px 14px 8px; }
+.de-hero-word { font-size: 24px; line-height: 1.15; font-weight: 300; letter-spacing: .22em; color: var(--de-ink); font-family: var(--de-font); text-transform: uppercase; overflow-wrap: anywhere; }
+.de-hero-sub { margin-top: 8px; font-size: 11.5px; letter-spacing: .14em; color: #1f4d3a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root[data-theme="dark"] .de-hero-sub { color: #6fae8f; }
+@media (max-width: 720px) { .de-hero { display: none; } }
+
+/* §103 右の窓も左と同じく透明。字は図の上でも読めるよう地の色の縁取り。入力欄だけ薄い地を残す */
+@media (min-width: 721px) {
+  .de-body.de-float > .de-jsonpanel { --de-panel: transparent; background: transparent; border: 0; box-shadow: none;
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    text-shadow: none; }   /* §148 右の窓の字に縁取りを付けない（明るい地の上で黒くぼやけて見えるため）。窓は透明のまま */
+  .de-body.de-float > .de-jsonpanel .de-floathead { border-bottom: 1px solid color-mix(in srgb, var(--de-soft) 45%, transparent); }
+  .de-body.de-float > .de-jsonpanel :is(input, textarea, select) { background: color-mix(in srgb, var(--de-paper) 70%, transparent); }
+  .de-body.de-float > .de-jsonpanel ::-webkit-scrollbar { width: 6px; background: transparent; }
+  .de-body.de-float > .de-jsonpanel ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--de-soft) 40%, transparent); border-radius: 3px; }
+  .de-body.de-float > .de-jsonpanel * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--de-soft) 40%, transparent) transparent; }
+}
+/* §104 右の窓も下の枠は無く、下へ行くほど字が消えていく（左と同じ） */
+@media (min-width: 721px) {
+  .de-body.de-float > .de-jsonpanel { resize: none; }
+  .de-body.de-float > .de-jsonpanel :is(.de-tabpane, .de-section, .de-inspsec, .de-inspsummary) { border-bottom: 0; }
+  .de-body.de-float > .de-jsonpanel .de-tabpane {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent);
+            mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent); padding-bottom: 40px; }
+}
+
+/* §105 携帯ではヘッダを 1 行に。入りきらないアイコンは横にフリックして出す（スクロールバーは見せない）。
+   メニューの下拉げはスクロールの箱に切られないよう fixed にし、位置は元の場所（top/left: auto）のまま */
+@media (max-width: 720px) {
+  .de-header.de-onerow { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .de-header.de-onerow::-webkit-scrollbar { display: none; }
+  .de-header.de-onerow > * { flex: 0 0 auto; }
+  .de-onerow .de-menubar, .de-onerow .de-iconbar { flex-wrap: nowrap; }
+  .de-onerow .de-iconbar { padding: 6px 8px; }
+  .de-brand { padding: 0 10px 0 12px; font-size: 11px; letter-spacing: .28em; }
+  .de-onerow .de-menu-dd { position: fixed; top: auto; left: auto; }
+  .de-onerow .de-title { padding-right: 10px; }
+}
+
+/* §112 説明欄の 🔊 と、ツアーの説明（共用） */
+.de-desc-speak { margin-left: 6px; padding: 0 6px; min-width: 26px; height: 22px; border: 1px solid var(--de-line); border-radius: 11px; background: transparent; color: var(--de-ink); font-size: 12px; cursor: pointer; vertical-align: middle; }
+.de-desc-speak[aria-pressed="true"] { background: var(--de-ink); color: var(--de-panel); }
+.de-desc-tour { grid-column: 1 / -1; margin-top: 6px; }
+.de-desc-tour-k { display: block; font-size: 11px; font-weight: 500; letter-spacing: .18em; color: var(--de-soft); }
+.de-desc-tour-v { white-space: pre-wrap; line-height: 1.6; font-size: 13px; }
+
+/* §125 1 枠だけの表示（?pane=diagram|flow|text|code）。ヘッダと左右の欄を隠し、見出しの帯 1 本と枠 1 つだけ */
+.de-app.de-solo > .de-header { display: none; }
+.de-solo .de-sidebar, .de-solo .de-hsplit, .de-solo .de-hero { display: none !important; }
+.de-solo-diagram .de-jsonpanel, .de-solo-flow .de-jsonpanel { display: none !important; }
+.de-solo-text .de-main, .de-solo-code .de-main { display: none !important; }
+.de-solo-text .de-jsonpanel, .de-solo-code .de-jsonpanel {
+  display: flex !important; position: static !important; flex: 1 1 auto !important; width: auto !important; min-width: 0 !important; max-width: none !important;
+  height: auto !important; transform: none !important; border-left: 0; }
+.de-solo .de-jsonpanel .de-floathead, .de-solo .de-jsonpanel .de-tabs, .de-solo .de-floatedge { display: none !important; }
+.de-solo .de-tabpane[data-tab="props"] { display: block !important; flex: 1 1 auto; min-height: 0; overflow: auto; }
+.de-solo .de-tabpane[data-tab="json"] { display: none !important; }
+.de-solobar { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px 0 14px; box-sizing: border-box;
+  background: #0e1a15; color: #e8eee9; font-family: var(--de-font); -webkit-user-select: none; user-select: none; }
+.de-solobar-t { font-size: 11.5px; font-weight: 500; letter-spacing: .22em; white-space: nowrap; }
+.de-solobar-sub { flex: 1 1 auto; min-width: 0; font-size: 11.5px; opacity: .55; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.de-solobar .de-btn { height: 26px; min-width: 30px; padding: 0 6px; background: transparent; color: #e8eee9; border: 1px solid rgba(232, 238, 233, .22); }
+.de-solobar .de-btn:hover { border-color: rgba(232, 238, 233, .7); }
+.de-solobar [data-role="solo-pin"] { opacity: .5; filter: grayscale(1); }
+.de-solobar [data-role="solo-pin"].on { opacity: 1; filter: none; background: rgba(232, 238, 233, .16); }
+/* コードだけの枠は地まで暗く（✕ で説明へ戻る先が無いので消す） */
+.de-solo-code .de-jsonpanel { background: var(--de-code-bg) !important; }
+.de-solo-code [data-role="code-close"] { display: none; }
+.de-solo-code .de-code-head, .de-solo-code .de-code-head b { color: #e6edf3; }
+.de-solo-code .de-open-head-path, .de-solo-code .de-help, .de-solo-code .de-open-note { color: #8b949e; }
+.de-solo-code .de-code-body { flex: 1 1 auto; }
+
+/* §126 分割表示。図の画面（.de-body）の上に 2 列の枠を重ねる。境界は 6px の掴み */
+.de-split { position: absolute; inset: 0; z-index: 40; display: flex; background: #0e1a15; }
+.de-body.de-split-on > :not(.de-split) { visibility: hidden; }
+.de-split-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 1 1 0; }
+.de-split-pane { flex: 1 1 0; min-height: 0; width: 100%; border: 0; display: block; background: var(--de-bg); }
+.de-split-v, .de-split-h { flex: 0 0 6px; background: #0e1a15; touch-action: none; }
+.de-split-v { cursor: col-resize; }
+.de-split-h { cursor: row-resize; }
+.de-split-v:hover, .de-split-h:hover, .de-split-drag .de-split-v, .de-split-drag .de-split-h { background: #2f5a46; }
+.de-split-drag .de-split-pane { pointer-events: none; }
+.de-header [data-role="toggle-split"][aria-pressed="true"] { background: #e8eee9; color: #0e1a15; }
+.de-split-tabs { display: none; }
+/* §127 携帯は 1 枠ずつ。上のタブで切り替える（4 枠とも読み込んだままなので選択は保たれる） */
+.de-split.de-split-mobile { flex-direction: column; }
+.de-split-mobile .de-split-col { display: contents; }
+.de-split-mobile .de-split-v, .de-split-mobile .de-split-h { display: none; }
+.de-split-mobile .de-split-pane { display: none; flex: 1 1 auto !important; }
+.de-split-mobile[data-tab="diagram"] .de-split-pane[data-pane="diagram"], .de-split-mobile[data-tab="flow"] .de-split-pane[data-pane="flow"],
+.de-split-mobile[data-tab="text"] .de-split-pane[data-pane="text"], .de-split-mobile[data-tab="code"] .de-split-pane[data-pane="code"] { display: block; }
+.de-split-mobile .de-split-tabs { display: flex; flex: 0 0 auto; order: -1; background: #0e1a15; }
+.de-split-tab { flex: 1 1 0; height: 40px; border: 0; background: transparent; color: rgba(232, 238, 233, .55); font: 500 12.5px/1 var(--de-font);
+  letter-spacing: .12em; border-bottom: 2px solid transparent; cursor: pointer; }
+.de-split-tab[aria-selected="true"] { color: #e8eee9; border-bottom-color: #6fae8f; }
+
+/* §128 枠の無い図では重要度を大きさでなく縁で見せる（重要 = 太い縁・主役 = もっと太い深緑の縁） */
+/* 来歴（§ authored/extracted）や浮かぶパネルの縁より強く、選択の印（.de-selected）よりは弱く */
+g[data-kind="node"] .de-node-shape.de-imp-2:not(.de-selected) { stroke-width: 2.8px !important; }
+g[data-kind="node"] .de-node-shape.de-imp-3:not(.de-selected) { stroke-width: 3.6px !important; stroke: #1f4d3a !important; }
+:root[data-theme="dark"] g[data-kind="node"] .de-node-shape.de-imp-3:not(.de-selected) { stroke: #6fae8f !important; }
+
+/* §151 工程線（layout.algorithm: "process"）: ドットと線。色は黒・灰と、進行中のアクセント 1 色だけ */
+.de-proc-line { fill: none; stroke: var(--de-line); stroke-linecap: round; stroke-linejoin: round; }
+.de-proc-line-todo { opacity: .28; }
+.de-proc-dot { fill: none; stroke: var(--de-line); }
+.de-proc-done .de-proc-dot, .de-proc-plain .de-proc-dot { fill: var(--de-line); stroke: none; }
+.de-proc-now .de-proc-dot { fill: var(--de-accent); stroke: none; }
+.de-proc-halo { fill: var(--de-accent); opacity: .22; }
+.de-proc-label { fill: var(--de-ink); font-family: var(--de-font); font-weight: 700; }
+.de-proc-sub { fill: var(--de-ink); opacity: .62; font-family: var(--de-font); font-weight: 400; }
+.de-proc-now .de-proc-sub, .de-proc-wait .de-proc-sub { opacity: 1; font-weight: 700; }
+.de-proc-hit { fill: transparent; stroke: none; }
+/* §152 シーケンス図 */
+.de-seq-frame { fill: var(--de-fill); stroke: var(--de-line); stroke-width: 1.4; }   /* §161 場面は登場者の箱と同じ枠の帯 */
+.de-seq-lane { stroke: var(--de-line); opacity: .55; }
+.de-seq-title { fill: var(--de-ink); font-family: var(--de-font); font-weight: 700; }
+.de-seq-line { fill: none; stroke: var(--de-line); }
+.de-seq-head, .de-seq-from { fill: var(--de-line); stroke: none; }
+.de-seq-msg.accent .de-seq-line { stroke: var(--de-accent); }
+.de-seq-msg.accent .de-seq-head, .de-seq-msg.accent .de-seq-from { fill: var(--de-accent); }
+.de-seq-label { fill: var(--de-ink); font-family: var(--de-font); font-weight: 500; letter-spacing: .12em; }
+.de-seq-pill { fill: var(--de-paper); stroke: var(--de-muted); }   /* §161 ダッシュボードの線の札と同じ */
+.de-seq-msg.accent .de-seq-pill { fill: var(--de-accent-soft); stroke: var(--de-accent); }
+.de-seq-name { fill: var(--de-ink); font-family: var(--de-font); font-weight: 700; }
+.de-seq-sub { fill: var(--de-ink); opacity: .62; font-family: var(--de-font); font-weight: 400; }
+.de-seq-hit { fill: transparent; stroke: none; }
+/* §160 状態の札（縦の線の上の角丸。字は名前より 1 段小さく） */
+.de-seq-state-box { fill: var(--de-fill); stroke: var(--de-line); }
+.de-seq-state.accent .de-seq-state-box { stroke: var(--de-accent); }
+.de-quiet-edges g[data-kind="edge"].de-seq-state:not(.de-near):not(.de-faded) { opacity: 1; }
+/* §161 登場者の行は画面の上に貼り付く。帯は貼り付いた時だけ出して、下の線と字を隠す */
+.de-seq-band { fill: var(--de-paper); stroke: none; opacity: 0; }
+.de-seq-headrow.de-stuck .de-seq-band { opacity: 1; }
+.de-quiet-edges g[data-kind="edge"].de-seq-msg:not(.de-near):not(.de-faded) { opacity: 1; }   /* やりとりは図の主役。線が多くても薄くしない */
+/* §159 埋め込み（?embed=1）: 中央の図とツアーの吹き出しだけ。メニュー・左右の窓・つまみ・状態行・説明帯は出さない */
+.de-embed .de-header, .de-embed .de-sidebar, .de-embed .de-hsplit, .de-embed .de-jsonpanel,
+.de-embed .de-status, .de-embed .de-infobar, .de-embed .de-solobar { display: none !important; }

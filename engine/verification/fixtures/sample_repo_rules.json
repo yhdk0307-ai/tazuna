@@ -1,0 +1,124 @@
+{
+ "_comment": "架空のリポジトリ（sample_repo/）の抽出規則。verify.mjs の「抽出した見本の図」系の検査がこの組み合わせ（rules + overlay → sample_graph.json）を使う。作り直しは node verification/sample_graph.mjs（--check で差分検査）。",
+ "lang": "ja",
+ "exclude": ["node_modules", "dist", "**/*.snapshot.json"],
+ "roles": [
+  { "match": "tools/**", "type": "tool", "icon": "tool", "tags": ["layer:DEVELOPMENT"] },
+  { "match": "app/src/**", "type": "module", "icon": "code" },
+  { "match": "**/*.test.*", "type": "test", "icon": "flask" },
+  { "match": "skills/**", "type": "skill", "icon": "puzzle" },
+  { "match": "docs/**", "type": "doc", "icon": "doc", "tags": ["layer:FOUNDATION"] },
+  { "match": "*.md", "type": "doc", "icon": "doc" },
+  { "match": ".github/workflows/*", "type": "ci", "icon": "gear" },
+  { "match": "package.json", "type": "config", "icon": "tool" },
+  { "match": "/site", "tags": ["layer:PUBLISH"] },
+  { "match": "/reports", "tags": ["layer:PUBLISH"] },
+  { "match": "/app", "tags": ["layer:DEVELOPMENT"] },
+  { "match": "/.github", "tags": ["layer:FOUNDATION"] }
+ ],
+ "relations": [
+  {
+   "rel": "publishes",
+   "match": ".github/workflows/publish.yml",
+   "_comment": "PUBLISH_PUBLIC の 1 行だけが公開先へ。それ以外の src|dest 行は非公開の配信先へ。",
+   "pattern": "^\\s*(site/interactive)\\|(site)\\s*$",
+   "from": "$1",
+   "to": "host_public:$2",
+   "description": "publish.yml の配信表の行（src|dest）"
+  },
+  {
+   "rel": "publishes",
+   "match": ".github/workflows/publish.yml",
+   "pattern": "^\\s*(?!site/interactive\\|)([A-Za-z0-9_./-]+/interactive)\\|([A-Za-z0-9_./-]+)\\s*$",
+   "from": "$1",
+   "to": "host_private:$2",
+   "description": "publish.yml の配信表の行（src|dest）"
+  },
+  {
+   "rel": "hostedOn",
+   "match": ".github/workflows/publish.yml",
+   "pattern": "secrets\\.(EXAMPLE_HOST_TOKEN)",
+   "from": ".github/workflows/publish.yml",
+   "to": "cloud_host:pages",
+   "description": "CI の secrets という機械可読な証拠"
+  },
+  {
+   "rel": "depends",
+   "match": ".github/workflows/ci.yml",
+   "pattern": "secrets\\.(EXAMPLE_API_TOKEN)",
+   "from": ".github/workflows",
+   "to": "example_api:v1",
+   "description": "CI の secrets という機械可読な証拠"
+  },
+  {
+   "rel": "depends",
+   "match": "package.json",
+   "pattern": "\"(dependencies)\"\\s*:",
+   "from": "package.json",
+   "to": "npm:packages",
+   "description": "依存マニフェストという機械可読な証拠"
+  }
+ ],
+ "visibility": "private",
+ "externals": {
+  "host_public": { "baseUrl": "https://pages.example.com/", "public": true, "name": "Public host", "description": "誰でも読める配信先。site だけを置く。", "category": "publishing" },
+  "host_private": { "baseUrl": "https://private.example.org/", "public": false, "name": "Private host", "description": "ログインが要る配信先。自分用のものはすべてここ。", "category": "publishing" },
+  "cloud_host": { "baseUrl": "https://cloud.example.net/", "public": true, "name": "Cloud host", "description": "二つの配信先を動かす基盤。", "category": "hosting" },
+  "example_api": { "baseUrl": "https://api.example.com/", "public": true, "name": "Example API", "description": "CI が使う外部 API。", "category": "ai" },
+  "npm": { "baseUrl": "https://www.npmjs.com/", "public": true, "name": "npm registry", "description": "package.json の依存の取得元。", "category": "registry" }
+ },
+ "hrefs": [
+  { "match": "site/interactive/*", "url": "https://pages.example.com/site/${name}" },
+  { "match": "app/interactive/*", "url": "https://private.example.org/review/app/${name}" },
+  { "match": "reports/perf_2026/interactive/*", "url": "https://private.example.org/pub/reports/perf_2026/${name}" }
+ ],
+ "summaries": [
+  {
+   "id": "overview_auto", "title": "System Overview (auto, by scope)", "projection": "flat",
+   "boxes": "scopes", "layerBy": "tag:layer:", "layers": ["FOUNDATION", "DEVELOPMENT", "PUBLISH"],
+   "includeExternals": "aggregate", "externalsLayer": "PUBLISH",
+   "rels": ["imports", "links", "publishes"],
+   "layout": { "algorithm": "layered", "direction": "TB",
+      "_comment_bundle": "§99 要約図の既定は束ねない（bundle:false・quietEdges）。この見本は束ね線（§23.3 trunk・§32.8 busbar）の検査に使うので明示で束ねる",
+      "bundle": true,
+      "quietEdges": false,
+      "_comment_sizing": "§102 要約図の既定は重要度で箱をそろえる（sizing:importance）。この見本は束ね線と経由点の検査の幾何に合わせてあるので、従来の箱の大きさのまま",
+      "sizing": "none"
+    },
+   "frame": { "label": "sample", "pad": 110 }
+  },
+  {
+   "id": "externals_auto", "title": "External Interfaces (auto)", "projection": "flat",
+   "boxes": "scopes", "includeExternals": true, "dropIsolated": true,
+   "rels": ["publishes", "depends", "hostedOn"],
+   "layout": { "algorithm": "layered", "direction": "TB" },
+   "frame": { "label": "sample", "pad": 110 },
+   "layerBy": "tag:layer:", "layers": ["publishing", "hosting", "registry", "ai"]
+  }
+ ],
+ "scopes": [
+  { "id": "skills", "name": "Skills", "icon": "skill", "layer": "FOUNDATION", "description": "このリポジトリが持つ「できること」。手順書を呼ぶと、その分野の作法が読み込まれる。", "include": ["/skills/**"] },
+  { "id": "rules", "name": "Rules", "icon": "shield-check", "layer": "FOUNDATION", "description": "動かし方を定める規範。エージェントへの指示書と、それを機械が回す CI。", "include": ["/AGENTS.md", "/package.json", "/.github/**"] },
+  { "id": "policy", "parent": "rules", "name": "Policy", "icon": "shield-check", "description": "指示書と Issue のテンプレート。", "include": ["/AGENTS.md", "/package.json", "/.github/ISSUE_TEMPLATE/**"] },
+  { "id": "ci", "parent": "rules", "name": "CI", "icon": "settings-2", "description": "テストと配信を回すワークフローと、その番人。", "include": ["/.github/workflows/**", "/.github/scripts/**"] },
+  { "id": "docs", "name": "Docs", "icon": "files", "layer": "FOUNDATION", "description": "使い方・構成・API の説明と、共通の参考資料。", "include": ["/README.md", "/docs/**"] },
+  { "id": "guides", "parent": "docs", "name": "Guides", "icon": "doc", "description": "入口の README と、使い方・構成・API の文書。", "include": ["/README.md", "/docs/*.md"] },
+  { "id": "reference", "parent": "docs", "name": "Reference", "icon": "files", "description": "用語集とラベルの定義。", "include": ["/docs/reference/**"] },
+  { "id": "bootstraps", "parent": "docs", "name": "Bootstraps", "icon": "rocket", "description": "新しい環境で同じものを立ち上げる手順。", "include": ["/docs/bootstraps/**"] },
+  { "id": "app", "name": "Notebook App", "icon": "app-window", "layer": "DEVELOPMENT", "description": "ノートアプリ本体。解析・描画・保存・HTTP API に分かれる。", "include": ["/app/**"] },
+  { "id": "core", "parent": "app", "name": "Core", "icon": "cpu", "description": "解析とノートのモデル。他の全部がここに依存する。", "include": ["/app/src/core/**"] },
+  { "id": "ui", "parent": "app", "name": "UI", "icon": "layout", "description": "ノートを画面に描く部分。", "include": ["/app/src/ui/**"] },
+  { "id": "store", "parent": "app", "name": "Store", "icon": "database", "description": "保存とキャッシュ。", "include": ["/app/src/store/**"] },
+  { "id": "api", "parent": "app", "name": "API", "icon": "api", "description": "サーバとの通信と URL の定義。", "include": ["/app/src/api/**"] },
+  { "id": "tests", "parent": "app", "name": "Tests", "icon": "flask", "description": "コアと描画の検査。", "include": ["/app/tests/**"] },
+  { "id": "assets", "parent": "app", "name": "Assets", "icon": "package", "description": "README・データ・公開用のプレビュー。", "include": ["/app/README.md", "/app/data/**", "/app/interactive/**"] },
+  { "id": "graph_kit", "name": "Graph Kit", "icon": "sitemap", "layer": "DEVELOPMENT", "description": "このリポジトリの構造を図にする道具と、その書き出し。", "include": ["/tools/**"] },
+  { "id": "engine", "parent": "graph_kit", "name": "Engine", "icon": "cpu", "description": "図を読み、並べ、描く本体。", "include": ["/tools/graph_kit/src/**", "/tools/graph_kit/README.md", "/tools/graph_kit/*.json", "/tools/graph_kit/interactive/**"] },
+  { "id": "checks", "parent": "graph_kit", "name": "Verification", "icon": "checks", "description": "本体の出力を見本と比べる検査。", "include": ["/tools/graph_kit/verify/**"] },
+  { "id": "exporter", "parent": "graph_kit", "name": "Exporter", "icon": "package", "description": "道具を配る形に書き出す。", "include": ["/tools/README.md", "/tools/exporter/**"] },
+  { "id": "notes", "name": "Notes", "icon": "bulb", "layer": "DEVELOPMENT", "description": "アイデアの受け箱。", "include": ["/notes/**"] },
+  { "id": "data", "name": "Data", "icon": "database", "layer": "DEVELOPMENT", "description": "生のデータ。", "include": ["/data/**"] },
+  { "id": "site", "name": "Site", "icon": "world", "layer": "PUBLISH", "description": "公開する入口のページ。", "include": ["/site/**"] },
+  { "id": "reports", "name": "Reports", "icon": "file-report", "layer": "PUBLISH", "description": "計測の報告書。非公開の配信先へ送る。", "include": ["/reports/**"] }
+ ]
+}

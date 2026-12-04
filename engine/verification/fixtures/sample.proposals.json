@@ -1,0 +1,90 @@
+{
+  "_comment": "G12-A 対話層 P1 の検証フィクスチャ（GRAPH_CONTRACT.md §11.1）。ブラウザ側（verify.mjs）と Node 側（apply.test.mjs）が同じファイルを読む＝UI と apply.mjs が同じ op 語彙を見ていることを構造的に担保する。ターゲットは verification/fixtures/sample_structure.json（架空の見本）の id。",
+  "proposals": [
+    {
+      "id": "P-0001",
+      "author": "ai",
+      "createdAt": "2026-09-16T10:00:00Z",
+      "title": "artifacts/ 周辺の説明とレイヤータグを補う",
+      "intent": "説明が空のノードに『なぜ在るか』を 1 行で入れ、公開スライスに layer タグを付ける。",
+      "rationale": "README.md の公開ルール表と .ci/publish.yml の対応表を読んだ。",
+      "ops": [
+        {
+          "op": "set-props",
+          "kind": "node",
+          "target": "E-outputs",
+          "props": {
+            "description": "site へ送る公開スライスの供給元。publish/ が完成品、drafts/ が開発中。",
+            "descriptionSource": "ai",
+            "descriptionBasis": "1a2b3c4d"
+          },
+          "note": "publish.yml の対応表に出てくる 2 系統をそのまま書いた"
+        },
+        {
+          "op": "set-tags",
+          "target": "E-outputs",
+          "add": ["layer:PUBLISH"],
+          "remove": [],
+          "note": "site へ publish される側なので PUBLISH"
+        },
+        {
+          "op": "add-node",
+          "node": {
+            "id": "E-reports",
+            "name": "artifacts/reports",
+            "type": "output",
+            "parent": "E-outputs",
+            "props": { "description": "技術レポートの置き場。1 件ごとに対応表へ追加する。" }
+          },
+          "note": "README.md の表にあるが graph に無い"
+        },
+        {
+          "op": "add-edge",
+          "edge": { "id": "publishes~reports~viewer", "rel": "publishes", "from": "E-reports", "to": "E-viewer" },
+          "note": "/pub/reports/<slug>_<日付>/ へ出る"
+        },
+        {
+          "op": "set-props",
+          "kind": "node",
+          "target": "no/such/node",
+          "props": { "description": "参照切れの op（warning であって error ではない）" },
+          "note": "グラフが先に変わった場合の挙動を確かめるための意図的な dangling"
+        }
+      ],
+      "questions": [
+        { "id": "Q1", "target": "E-outputs", "text": "artifacts/ は DEVELOPMENT と PUBLISH のどちらの層に置くべき？" },
+        { "id": "Q2", "target": "E-tools", "text": "tools/ 配下は 1 ノードにまとめる？ それともツールごとに分ける？" }
+      ]
+    },
+    {
+      "id": "P-0002",
+      "author": "ai",
+      "createdAt": "2026-09-16T10:05:00Z",
+      "title": "公開パイプラインだけを見るビューを足す",
+      "intent": "publishes 関係だけを抜いた俯瞰ビューを 1 枚増やす。",
+      "rationale": "Imports が 87 ノードで読めない一方、publishes は 8 本しかない。",
+      "ops": [
+        {
+          "op": "add-view",
+          "view": {
+            "meta": { "id": "pub_only", "title": "Publishes only", "projection": "flat" },
+            "select": { "rels": ["publishes"] },
+            "layout": { "algorithm": "layered", "direction": "LR" }
+          },
+          "note": "既定ビュー id（dir/imports/…）とは衝突しない"
+        },
+        {
+          "op": "set-view",
+          "view": "overview",
+          "patch": { "layout": { "algorithm": "force" } },
+          "note": "overview を force にしてみる"
+        },
+        {
+          "op": "remove-edge",
+          "target": "o5",
+          "note": "gh_workflows → viewer は publish_flow で見えるので overview からは外したい"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,334 @@
+{
+ "_comment": "権限移譲の表のひな形（auto.mjs setup が preset の答えで <hub>/delegation.json と CLAUDE.md の印の間を書く）。秘書の 3 件は秘書を使うときだけ、secretary-press と merge-mail-secretary は duet のときだけ入る。<hub>・<sheets> は置き場所に置き換わる",
+ "presets": {
+  "small": [
+   "merge-sheets",
+   "merge-cards",
+   "merge-status",
+   "merge-patrol",
+   "merge-nudge",
+   "merge-mail-close",
+   "merge-decided",
+   "merge-summary"
+  ],
+  "standard": [
+   "merge-sheets",
+   "merge-cards",
+   "merge-status",
+   "merge-patrol",
+   "merge-nudge",
+   "merge-mail-close",
+   "merge-decided",
+   "merge-summary",
+   "merge-case",
+   "merge-thread",
+   "deploy",
+   "decide-cost",
+   "decide-retry",
+   "keep-going",
+   "notice-first",
+   "self-wake",
+   "route-nudge",
+   "route-assign",
+   "merge-ideas",
+   "secretary",
+   "secretary-press",
+   "merge-mail-secretary"
+  ],
+  "wide": [
+   "merge-sheets",
+   "merge-cards",
+   "merge-status",
+   "merge-patrol",
+   "merge-nudge",
+   "merge-mail-close",
+   "merge-decided",
+   "merge-summary",
+   "merge-case",
+   "merge-thread",
+   "deploy",
+   "decide-cost",
+   "decide-retry",
+   "keep-going",
+   "notice-first",
+   "self-wake",
+   "route-nudge",
+   "route-assign",
+   "merge-ideas",
+   "secretary",
+   "secretary-press",
+   "merge-mail-secretary",
+   "ci-local"
+  ]
+ },
+ "only": {
+  "secretary": {
+   "secretary": [
+    "chat",
+    "duet"
+   ]
+  },
+  "secretary-press": {
+   "secretary": [
+    "duet"
+   ]
+  },
+  "merge-mail-secretary": {
+   "secretary": [
+    "duet"
+   ]
+  }
+ },
+ "items": [
+  {
+   "id": "merge-sheets",
+   "what": "計画シートだけの PR をマージ",
+   "who": "全スレッド",
+   "kind": "merge",
+   "check": "変えたのが計画シートのフォルダ直下だけ",
+   "stop": "PR にラベル hold",
+   "rule": "計画シートの PR は自動でマージする",
+   "paths": [
+    "<sheets>/*"
+   ]
+  },
+  {
+   "id": "merge-cards",
+   "what": "札（承認待ち）を足すだけの PR をマージ",
+   "who": "全スレッド",
+   "kind": "merge",
+   "check": "approvals/ 直下の追加だけ・auto.mjs approvals --only-waiting が 0",
+   "stop": "PR にラベル hold",
+   "rule": "承認待ちの札の PR は自動でマージする",
+   "paths": [
+    "<hub>/approvals/*.json"
+   ]
+  },
+  {
+   "id": "merge-status",
+   "what": "自分のステータスの PR をマージ",
+   "who": "全スレッド",
+   "kind": "merge",
+   "check": "threads/ 直下だけ・auto.mjs threads が 0",
+   "stop": "PR にラベル hold",
+   "rule": "スレッドのステータスの PR は自動でマージする",
+   "paths": [
+    "<hub>/threads/*.json"
+   ]
+  },
+  {
+   "id": "merge-patrol",
+   "what": "見回りの記録（patrol.json）と、押したボタンの札をマージ",
+   "who": "hub 当番",
+   "kind": "merge",
+   "check": "patrol.json と、auto.mjs decide が書いた札だけ",
+   "stop": "PR にラベル hold",
+   "rule": "見回りの記録と押した札の PR は自動でマージする",
+   "paths": [
+    "<hub>/patrol.json",
+    "<hub>/approvals/*.json"
+   ]
+  },
+  {
+   "id": "merge-nudge",
+   "what": "書き忘れの催促（mail/<P>/<日付>_hub_nudge.md）を置く PR をマージ",
+   "who": "hub 当番",
+   "kind": "merge",
+   "check": "auto.mjs nudge が書いた _hub_nudge.md の追加だけ",
+   "stop": "PR にラベル hold",
+   "rule": "統括の見回りと振り分け",
+   "paths": [
+    "<hub>/mail/*/*_hub_nudge.md"
+   ]
+  },
+  {
+   "id": "merge-mail-close",
+   "what": "受け取り箱の mail の印（read・done／declined）・送り主の箱への返事・_seen.json だけの PR をマージ",
+   "who": "全スレッド",
+   "kind": "merge",
+   "check": "auto.mjs mail-close が 0（<hub>/mail/ の印の 1〜2 行と末尾の返事・kind: reply の新しい返事・_seen.json だけ）",
+   "stop": "PR にラベル hold",
+   "rule": "受け取り箱の mail を済みにする PR は自動でマージする",
+   "paths": [
+    "<hub>/mail/*/*.md",
+    "<hub>/mail/*/_seen.json"
+   ]
+  },
+  {
+   "id": "merge-decided",
+   "what": "押したボタンの札の merge_on の PR をマージ",
+   "who": "hub 当番",
+   "kind": "merge",
+   "check": "受け口で署名を確かめた札だけ・PR は開いている・同じリポジトリ・sha が同じ・brief.yaml/.github/CLAUDE.md を変えない・失敗した検査が無い",
+   "stop": "PR にラベル hold",
+   "rule": "見回りの記録と押した札の PR は自動でマージする"
+  },
+  {
+   "id": "merge-summary",
+   "what": "ダッシュボードの要約（summary.md）をマージ",
+   "who": "統括",
+   "kind": "merge",
+   "check": "summary.md だけ",
+   "stop": "PR にラベル hold",
+   "rule": "ダッシュボードの要約の PR は自動でマージする",
+   "paths": [
+    "<hub>/summary.md"
+   ]
+  },
+  {
+   "id": "merge-case",
+   "what": "研究の案件の任せる場所をマージ（採点が合格なら）",
+   "who": "研究の案件",
+   "kind": "merge",
+   "check": "auto.mjs can-merge が 0・Evaluator 合格",
+   "stop": "brief.yaml の enabled: false",
+   "rule": "研究の案件"
+  },
+  {
+   "id": "merge-thread",
+   "what": "スレッドの自動承認許容フォルダをマージ",
+   "who": "スレッド",
+   "kind": "merge",
+   "check": "auto.mjs thread-merge が 0",
+   "stop": "registry.json の rules.enabled: false",
+   "rule": "スレッドの承認条件"
+  },
+  {
+   "id": "deploy",
+   "what": "ダッシュボードの配信（いつでも）",
+   "who": "全スレッド",
+   "kind": "deploy",
+   "check": "作業ツリーが origin/main と同じ",
+   "stop": "統括へ「配信を止めて」",
+   "rule": "配信"
+  },
+  {
+   "id": "decide-cost",
+   "what": "戻す手間で分ける: 小は進めて事後報告、中は 2 案並行、大は人を待つ",
+   "who": "統括",
+   "kind": "decide",
+   "check": "決めたことを status.json の decisions に残す",
+   "stop": "brief.yaml の always_ask に足す",
+   "rule": "研究の案件"
+  },
+  {
+   "id": "decide-retry",
+   "what": "予算（案・巡・日）の残りの中で、試しの依頼を足す",
+   "who": "統括",
+   "kind": "decide",
+   "check": "auto.mjs check の予算の残りが 0 より大きい",
+   "stop": "brief.yaml の budget を減らす",
+   "rule": "研究の案件"
+  },
+  {
+   "id": "keep-going",
+   "what": "keep_going のある案件で、一区切りの後に次の作業を聞かずに始める",
+   "who": "統括・研究・説明者",
+   "kind": "decide",
+   "check": "条件ファイルに keep_going があり、auto.mjs check が止まらない",
+   "stop": "brief.yaml から keep_going を消す",
+   "rule": "研究の案件"
+  },
+  {
+   "id": "notice-first",
+   "what": "戻す手間 大 の作業を、予告の札を出して notice_hours 止められなければ進める",
+   "who": "統括",
+   "kind": "decide",
+   "check": "wait_for_human に無い・この表の範囲内・取り消せる操作・予算の中",
+   "stop": "予告の札の「止める」／brief.yaml の wait_for_human に足す",
+   "rule": "研究の案件"
+  },
+  {
+   "id": "self-wake",
+   "what": "自分で次の起床を予約する（every_hours おき・1 日 per_day 回まで）",
+   "who": "統括・研究・説明者",
+   "kind": "route",
+   "check": "auto.mjs wake <テーマ> が 0（予約する）",
+   "stop": "brief.yaml の keep_going を消すか enabled: false",
+   "rule": "研究の案件"
+  },
+  {
+   "id": "route-nudge",
+   "what": "止まっているスレッドへの催促（System Issues）",
+   "who": "統括",
+   "kind": "route",
+   "check": "auto.mjs audit の項目だけ",
+   "stop": "統括へ「催促を止めて」",
+   "rule": "統括の見回りと振り分け"
+  },
+  {
+   "id": "route-assign",
+   "what": "他スレッドへの依頼の振り分け（担当スレッドを選んで指示を出す）",
+   "who": "統括",
+   "kind": "route",
+   "check": "担当は registry.json の役割から選ぶ。振り分けたら status.json の decisions に 1 行",
+   "stop": "統括へ「振り分けを止めて」",
+   "rule": "統括の見回りと振り分け"
+  },
+  {
+   "id": "merge-ideas",
+   "what": "IDEA の置き場（ideas/）だけの PR をマージ（置く・担当を書く・30 日で消す）",
+   "who": "統括",
+   "kind": "merge",
+   "check": "変えたのが ideas/ の下だけ",
+   "stop": "PR にラベル hold",
+   "rule": "統括の見回りと振り分け",
+   "paths": [
+    "<hub>/ideas/**"
+   ]
+  },
+  {
+   "id": "secretary",
+   "what": "秘書への連絡の書き直し",
+   "who": "統括",
+   "kind": "route",
+   "check": "auto.mjs secretary が作る中身だけ",
+   "stop": "統括へ「秘書を止めて」",
+   "rule": "秘書"
+  },
+  {
+   "id": "secretary-press",
+   "what": "秘書（duet）が、人が声か文字で選んだ札のボタンを押す",
+   "who": "秘書",
+   "kind": "route",
+   "check": "人の言葉がある札だけ・本人のログインで・押した札を 1 行で返す",
+   "stop": "duet に「ボタンを押さないで」",
+   "rule": "秘書"
+  },
+  {
+   "id": "merge-mail-secretary",
+   "what": "秘書の伝言（to-hub）を mail/<P>/ に写す PR をマージ",
+   "who": "写しの定期実行",
+   "kind": "merge",
+   "check": "変えたのが mail/ の追加だけ・from: secretary",
+   "stop": "PR にラベル hold",
+   "rule": "秘書",
+   "paths": [
+    "<hub>/mail/**"
+   ]
+  },
+  {
+   "id": "ci-local",
+   "what": "CI が動かないときは、手元の検査で CI 緑の代わりにする",
+   "who": "全スレッド",
+   "kind": "merge",
+   "check": "検査の結果を PR に 1 回書く",
+   "stop": "CI が戻れば終わり",
+   "rule": "CI が動かないとき"
+  }
+ ],
+ "rules": {
+  "計画シートの PR は自動でマージする": "計画シートのフォルダ直下のファイル（シート・図・一覧）の追加・変更だけの PR は、AI が人に聞かずにマージしてよい。同じリポジトリのブランチ・下書きでない・ラベル hold が無いこと。他のファイルが混ざる PR は人の承認を待つ。",
+  "承認待ちの札の PR は自動でマージする": "<hub>/approvals/ 直下に <id>.json（state: waiting）を足すだけの PR は、`auto.mjs approvals --only-waiting` が 0 なら AI がマージしてよい。人に聞く（判断カードを出す）のと同じ回に札を 1 件足す。札の変更・削除は人の承認を待つ（押したボタンの札は下の見回りの節）。",
+  "スレッドのステータスの PR は自動でマージする": "<hub>/threads/ 直下の <id>.json（そのスレッドの「いま・次・人待ち」）だけの PR は、`auto.mjs threads` が 0 なら AI がマージしてよい。ステータスは知らせるだけで、承認にならない。",
+  "見回りの記録と押した札の PR は自動でマージする": "hub 当番が書く <hub>/patrol.json と、`auto.mjs decide` が受け口で署名を確かめて decided にした札（state・chose・decided_at・by・record だけの変更）の PR は、AI がマージしてよい。札に merge_on があり、その選択肢が押されたときは、その PR をマージする（開いている・同じリポジトリ・下書きでない・札の sha と同じ・brief.yaml／.github／CLAUDE.md を変えない・失敗した検査が無い）。AI は自分の判断で札を decided にしない。署名の鍵に触れない。",
+  "ダッシュボードの要約の PR は自動でマージする": "`auto.mjs room` が書く <hub>/summary.md だけの PR は、AI がマージしてよい。要約は読み物で、承認にはならない。",
+  "研究の案件": "研究の案件（<hub>/<テーマ>/brief.yaml）は、merge_without_asking に書いた場所だけ、`auto.mjs can-merge <テーマ> <変えたファイル…>` が 0・検査が緑・Evaluator が合格なら AI がマージしてよい。分岐は戻す手間で決める（小＝進んで事後報告／中＝2 案並行／大＝人を待つ）。keep_going のある案件は、一区切りの後に聞かずに次を始め、大分岐は予告の札で notice_hours 待ってから進む。brief.yaml を変えるのは人だけ。",
+  "スレッドの承認条件": "各スレッドは <hub>/registry.json の自分の rules.merge_without_asking に入る場所だけを変える PR を、`auto.mjs thread-merge <code> <変えたファイル…>` が 0 なら人に聞かずにマージしてよい。rules を変える PR は人が承認する。",
+  "配信": "ダッシュボードの配信（setup が書いた手順）は、作業ツリーが origin/main と同じならいつでも行ってよい。配信できないと言って人に聞かない。",
+  "統括の見回りと振り分け": "統括は見回りのたびに `auto.mjs audit` を回し、止まっているスレッドへ自分で催促する。他スレッドへの依頼は registry の役割から担当を選んで渡し、status.json の decisions に 1 行残す。IDEA の置き場（<hub>/ideas/）だけの PR はマージしてよい。",
+  "秘書": "秘書は秘書用の台帳（`auto.mjs secretary` が作る）だけを読む。秘書がダッシュボードのボタンを押すのは、人が声か文字で選んだ札だけ。秘書の伝言の写し（<hub>/mail/ の追加だけ・from: secretary）の PR はマージしてよい。",
+  "CI が動かないとき": "CI が動かないとき（無料枠切れなど）は、手元の検査（テスト・純度の検査）を CI 緑の代わりにしてよい。結果を PR に 1 回書く。",
+  "受け取り箱の mail を済みにする PR は自動でマージする": "<hub>/mail/<P>/ の mail の印（open→read と read_at・done／declined と末尾の返事）・送り主の箱への新しい返事（kind: reply・reply_to・status: open）・_seen.json だけの PR は、`auto.mjs mail-close` が 0 なら AI が人に聞かずにマージしてよい。新しい依頼の追加・削除・本文の書き換えが混ざる PR は人の承認を待つ。"
+ }
+}

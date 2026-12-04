@@ -1,0 +1,29 @@
+{
+ "meta": { "id": "plan", "title": "Sample plan", "projection": "flat", "theme": "mono-light", "grid": 10 },
+ "layout": { "algorithm": "process", "columns": 4 },
+ "layers": [{ "id": "base", "label": "System", "z": 0 }],
+ "groups": [],
+ "nodes": [
+  { "id": "goal", "type": "function", "label": "Goal", "x": 10, "y": 10, "w": 300, "h": 110 },
+  { "id": "S1", "type": "function", "label": "S1 Survey", "sublabel": "done", "x": 10, "y": 170, "w": 300, "h": 110, "props": { "state": "done" } },
+  { "id": "S2", "type": "function", "label": "S2 Options", "sublabel": "done", "x": 330, "y": 170, "w": 300, "h": 110, "style": { "opacity": 0.5 } },
+  { "id": "S3", "type": "function", "label": "S3 Compare materials", "sublabel": "waiting for you", "x": 10, "y": 330, "w": 300, "h": 110, "props": { "state": "wait" } },
+  { "id": "S4", "type": "function", "label": "S4 Sealing", "sublabel": "waiting for you", "x": 330, "y": 330, "w": 300, "h": 110, "style": { "strokeWidth": 4 } },
+  { "id": "S5", "type": "function", "label": "S5 Weight and cost", "sublabel": "done", "x": 10, "y": 490, "w": 300, "h": 110, "props": { "state": "done" } },
+  { "id": "F1", "type": "function", "label": "F1 Method", "sublabel": "plan B, can undo", "x": 330, "y": 490, "w": 300, "h": 110, "props": { "state": "fork" } },
+  { "id": "S7", "type": "function", "label": "S7 Strength", "sublabel": "in progress", "x": 10, "y": 650, "w": 300, "h": 110, "props": { "state": "now" } },
+  { "id": "S6", "type": "function", "label": "S6 Scale model", "sublabel": "not started", "x": 330, "y": 650, "w": 300, "h": 110, "props": { "state": "todo" } }
+ ],
+ "edges": [
+  { "id": "e1", "from": "goal", "to": "S1", "kind": "orthogonal" },
+  { "id": "e2", "from": "goal", "to": "S2", "kind": "orthogonal" },
+  { "id": "e3", "from": "S2", "to": "S3", "kind": "orthogonal" },
+  { "id": "e4", "from": "S2", "to": "S4", "kind": "orthogonal" },
+  { "id": "e5", "from": "S1", "to": "S5", "kind": "orthogonal" },
+  { "id": "e6", "from": "S3", "to": "F1", "kind": "orthogonal" },
+  { "id": "e7", "from": "S4", "to": "F1", "kind": "orthogonal" },
+  { "id": "e8", "from": "S5", "to": "F1", "kind": "orthogonal" },
+  { "id": "e9", "from": "F1", "to": "S7", "kind": "orthogonal" },
+  { "id": "e10", "from": "S7", "to": "S6", "kind": "orthogonal" }
+ ]
+}

@@ -1,0 +1,65 @@
+{
+  "meta": {
+    "id": "flow",
+    "title": "いまの作成手順（3 工程）",
+    "caption": "見本の図（架空）。f_flow が props.diagram で指す",
+    "projection": "flat",
+    "theme": "mono-light",
+    "grid": 20
+  },
+  "layers": [
+    {
+      "id": "main",
+      "label": "Main",
+      "z": 0,
+      "elevation": 0
+    }
+  ],
+  "groups": [],
+  "nodes": [
+    {
+      "id": "copy",
+      "type": "block",
+      "label": "❶ 転記（手で写す）",
+      "x": 0,
+      "y": 0,
+      "w": 220,
+      "h": 80
+    },
+    {
+      "id": "format",
+      "type": "block",
+      "label": "❷ 体裁調整（毎月）",
+      "x": 300,
+      "y": 0,
+      "w": 220,
+      "h": 80
+    },
+    {
+      "id": "finding",
+      "type": "block",
+      "label": "❸ 所見（人が書く）",
+      "x": 600,
+      "y": 0,
+      "w": 220,
+      "h": 80,
+      "style": {
+        "accent": true
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "copy",
+      "to": "format",
+      "kind": "straight"
+    },
+    {
+      "id": "e2",
+      "from": "format",
+      "to": "finding",
+      "kind": "straight"
+    }
+  ]
+}

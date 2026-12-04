@@ -1,0 +1,143 @@
+// deck.mjs — 説明ページ（カードのレポート）から、資料の正本 deck.json を起こす（2026-11-23）。
+//
+// レポートで人と AI が育てた中身を、tazuna-docs の資料（構成ツリー・ストーリーボード・PPTX）へ渡す橋渡し。
+//   カードの物語の順                    → deck.json
+//   題・リード                           → 主張（claim）・表紙
+//   前提・研究内容・成果物のカード         → 柱（pillar）と根拠（evidence）＝構成ツリー
+//                                        → 章・スライド（図＋説明）。図は PNG にして figures/ に置く
+//   概要（背景・目的・実施内容）          → 概要のスライド（3 列）
+//   アニメの読み上げ・実物の場所           → スライドのノート（話す原稿）
+// 段は 2（骨子）にする。AI が起こした下書きなので、人が構成ツリーとストーリーボードで直してから本文へ進む。
+
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join, resolve } from 'node:path';
+import { figureSvg, reportContext } from './report.mjs';
+
+const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
+const plain = (s) => String(s ?? '').replace(/\*\*/g, '').replace(/`/g, '').trim();
+// レポートの段 → 型 research の章立て（表紙・概要・構成・原理・まとめ）
+// chapter: report（研究報告型 → PPTX）／ paper（論文型 → Word。要旨・背景・方法・結果・考察）
+const CHAPTERS = {
+  report: [
+    { sec: 'premise', id: 'ch_premise', name: '前提', section: '構成' },
+    { sec: 'findings', id: 'ch_findings', name: '研究内容', section: '原理' },
+    { sec: 'results', id: 'ch_results', name: '成果物', section: 'まとめ' },
+  ],
+  paper: [
+    { sec: 'premise', id: 'ch_premise', name: '方法', section: '方法' },
+    { sec: 'findings', id: 'ch_findings', name: '結果', section: '結果' },
+    { sec: 'results', id: 'ch_results', name: '考察', section: '考察' },
+  ],
+};
+
+// 図の中で光らせる箱を、PNG にしても残るよう SVG の中に書く
+function withFocus(svg, focus) {
+  if (!focus.length) return svg;
+  const sel = focus.map((f) => `g[data-kind="node"][data-id="${String(f).replace(/["\\]/g, '\\$&')}"] rect`).join(',');
+  return svg.replace(/(<svg[^>]*>)/, `$1<style>${sel}{stroke:#c0392b!important;stroke-width:3px!important;fill:#fdf0ee!important}</style>`);
+}
+
+export async function reportToDeck(script, { base = '.', root = '.', engineDir, planDiagram, date, chapter = 'report' } = {}) {
+  if (!CHAPTERS[chapter]) throw new Error(`chapter は report か paper（${chapter}）`);
+  const warnings = [];
+  const ctx = await reportContext(script, { base, root, engineDir, planDiagram, warnings });
+  const nodes = []; const edges = []; const figures = [];
+  const node = (id, name, props) => { nodes.push({ id, name: plain(name), props }); return id; };
+  const contains = (from, to) => edges.push({ id: `c_${to}`, rel: 'contains', from, to });
+  const id = String(script.id);
+
+  node('deck', script.title, { kind: 'deck', audience: '[要確認: 聞き手]', minutes: 0, change: '[要確認: 聞き手に起こしたい変化]', date: date || '' });
+  node('claim', script.title, { kind: 'claim' });
+
+  // 表紙・概要
+  const slides = [];
+  contains('deck', node('ch_cover', '表紙', { kind: 'chapter', section: '表紙' }));
+  contains('ch_cover', node('s_cover', script.title, { kind: 'slide', layout: 'cover', minutes: 0.5 }));
+  if (script.lead) contains('s_cover', node('s_cover_t1', script.lead, { kind: 'text', role: '内容' }));
+  const ov = script.overview || {};
+  if (chapter === 'paper') {
+    // 要旨（段落 1 つ）と、背景（背景・目的）の章
+    contains('deck', node('ch_abstract', '要旨', { kind: 'chapter', section: '要旨' }));
+    contains('ch_abstract', node('s_abstract', '要旨', { kind: 'slide', layout: 'message', minutes: 1, expects_from: false, ...(script.lead ? { lead: plain(script.lead) } : {}) }));
+    ['background', 'purpose', 'done'].forEach((k) => arr(ov[k]).forEach((p, j) => contains('s_abstract', node(`s_abstract_${k}${j + 1}`, p, { kind: 'text', role: '内容' }))));
+    contains('deck', node('ch_background', '背景', { kind: 'chapter', section: '背景' }));
+    [['background', '背景'], ['purpose', '目的']].forEach(([k, name]) => {
+      if (!arr(ov[k]).length) return;
+      contains('ch_background', node(`s_${k}`, name, { kind: 'slide', layout: 'message', minutes: 1, expects_from: false }));
+      arr(ov[k]).forEach((p, j) => contains(`s_${k}`, node(`s_${k}_t${j + 1}`, p, { kind: 'text', role: '内容' })));
+    });
+  } else {
+    contains('deck', node('ch_overview', '概要', { kind: 'chapter', section: '概要' }));
+    contains('ch_overview', node('s_overview', '概要', { kind: 'slide', layout: 'columns3', minutes: 1, columns: ['背景', '目的', '実施内容'], expects_from: false }));
+    ['background', 'purpose', 'done'].forEach((k, col) => arr(ov[k]).forEach((p, j) => contains('s_overview', node(`s_overview_${k}${j + 1}`, p, { kind: 'text', role: '内容', column: col }))));
+  }
+
+  // 前提・研究内容・成果物: 1 カード = 柱 1 つ・スライド 1 枚
+  let n = 0;
+  for (const ch of CHAPTERS[chapter]) {
+    const cards = arr(script[ch.sec]); if (!cards.length) continue;
+    contains('deck', node(ch.id, ch.name, { kind: 'chapter', section: ch.section }));
+    cards.forEach((c, i) => {
+      n += 1; const k = `${ch.sec.slice(0, 1)}${i + 1}`; const sid = `s_${k}`; const pid = `p_${k}`;
+      contains('claim', node(pid, c.title, { kind: 'pillar' }));
+      const pts = arr(c.points);
+      const figOk = c.figure && ctx.render;
+      const sp = { kind: 'slide', layout: figOk ? 'figure_text' : ch.sec === 'results' ? 'summary' : 'message', minutes: 1 };
+      if (pts[0]) sp.lead = plain(pts[0]);
+      const notes = [...(chapter === 'paper' ? [] : arr(c.anim).map((a) => plain(a.say))), ...arr(c.path).map((p) => `実物: ${p}`), c.text ? plain(c.text) : ''].filter(Boolean);
+      if (notes.length) sp.notes = notes.join('\n');
+      contains(ch.id, node(sid, c.title, sp));
+      pts.forEach((p, j) => {
+        const eid = `e_${k}_${j + 1}`; contains(pid, node(eid, p, { kind: 'evidence' }));
+        edges.push({ id: `f_${eid}_${sid}`, rel: 'traces', from: eid, to: sid });
+        if (j > 0) contains(sid, node(`${sid}_t${j + 1}`, p, { kind: 'text', role: '内容' }));
+      });
+      if (!pts.length) edges.push({ id: `f_${pid}_${sid}`, rel: 'traces', from: pid, to: sid });
+      if (figOk) {
+        const { svg, focus } = figureSvg(c.figure, ctx);
+        if (svg) {
+          const fid = `fig_${k}`;
+          contains(sid, node(fid, c.figure.caption || c.title, { kind: 'figure', figure_type: 'ダイアグラム', image: `figures/${fid}.png`, source: 'drawn' }));
+          figures.push({ id: fid, svg: withFocus(svg, focus) });
+        }
+      }
+    });
+  }
+  const minutes = nodes.filter((x) => x.props.kind === 'slide').reduce((a, x) => a + (x.props.minutes || 0), 0);
+  nodes[0].props.minutes = minutes;
+  const deck = {
+    project: { id: `DECK-${id}`, title: plain(script.title), entry: 'logic_tree', description: `説明ページ ${id} から起こした下書き`,
+      tazuna: { format: 'deck', version: 1, doc_type: 'research', chapter_type: chapter, stage: 2, source: { explain: id } } },
+    graph: { nodes, edges },
+    diagrams: [],
+  };
+  return { deck, figures, warnings, cards: n };
+}
+
+// SVG → PNG（ヘッドレスの Chromium）。playwright が無ければ SVG だけ置く
+async function toPng(figs, dir) {
+  let chromium;
+  try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch { try { ({ chromium } = await import('playwright')); } catch { return false; } }
+  const b = await chromium.launch();
+  try {
+    const p = await b.newPage({ deviceScaleFactor: 2 });
+    for (const f of figs) {
+      await p.setContent(`<!doctype html><html><body style="margin:0;background:#fff">${f.svg}</body></html>`);
+      const el = await p.$('svg'); if (el) await el.screenshot({ path: join(dir, `${f.id}.png`) });
+    }
+  } finally { await b.close(); }
+  return true;
+}
+
+export async function writeDeck(script, { base, root, out, engineDir, planDiagram, date, chapter } = {}) {
+  const r = await reportToDeck(script, { base, root, engineDir, planDiagram, date, chapter });
+  const fdir = join(out, 'figures'); mkdirSync(fdir, { recursive: true });
+  for (const f of r.figures) writeFileSync(join(fdir, `${f.id}.svg`), f.svg);
+  const png = r.figures.length ? await toPng(r.figures, fdir) : true;
+  if (!png) r.warnings.push('playwright が無いので図を PNG にできない（figures/*.svg だけ置いた。PPTX では図が枠になる）');
+  const file = join(out, 'deck.json');
+  if (existsSync(file)) r.warnings.push('deck.json を上書きした（前の版は git に残る）');
+  writeFileSync(file, JSON.stringify(r.deck, null, 1) + '\n');
+  return { ...r, file: resolve(file) };
+}
