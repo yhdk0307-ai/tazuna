@@ -283,6 +283,7 @@ h2.sec{font-family:var(--font-mono);font-weight:400;font-size:12px;letter-spacin
 .tz-sel{outline:2px dashed var(--accent)!important;outline-offset:2px}
 .tz-ed{outline:2px solid var(--accent);outline-offset:1px;background:var(--warn-bg)}
 .tz-cm{box-shadow:inset 0 -3px 0 var(--accent)}
+.tz-inl{outline:2px solid var(--accent);outline-offset:1px;background:var(--paper);cursor:text}
 section.slide.tz-cm,article.rv.tz-cm{box-shadow:0 0 0 2px var(--accent)}
 .tz-ui{font-family:var(--font-body);color:var(--ink);line-height:1.5;font-size:15px}
 .tz-ui button{font:inherit;font-size:14px;min-height:44px;min-width:44px;padding:8px 14px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);cursor:pointer}
@@ -307,6 +308,7 @@ section.slide.tz-cm,article.rv.tz-cm{box-shadow:0 0 0 2px var(--accent)}
 .tz-list .bd{flex:1;min-width:0;word-break:break-word}
 .tz-list .k{font-family:var(--font-mono);font-size:11px;border:1px solid var(--line);border-radius:3px;padding:0 5px;margin-right:6px;color:var(--muted)}
 .tz-list .k.edit{color:var(--accent);border-color:var(--accent)}
+.tz-list .sent{color:var(--muted);font-size:12px;margin-left:6px}
 .tz-list del{color:var(--muted)}
 .tz-list .stale{color:var(--accent);font-size:12px}
 .tz-list button{flex:none}
@@ -464,7 +466,7 @@ body.tz-pad{padding-bottom:84px}
           if (!t.hasAttribute('data-tz-orig')) t.setAttribute('data-tz-orig', t.textContent);
           t.textContent = it.after;
           el.classList.add('tz-ed');
-        } else if (it.kind === 'comment') el.classList.add('tz-cm');
+        } else if (it.kind === 'comment' || it.kind === 'regen') el.classList.add('tz-cm');
       });
     });
     var n = items.length;
@@ -518,6 +520,7 @@ body.tz-pad{padding-bottom:84px}
     var t = cur, ed = existing(t, 'edit');
     var row = h('div', { cls: 'row' }, [
       btn('指摘を書く', function(){ commentForm(t); }, 'pri', 'rp-comment'),
+      btn('AI に作り直させる', function(){ regenForm(t); }, '', 'rp-regen'),
       t.editable ? btn(ed ? '書き換えを直す' : '書き換える', function(){ editForm(t); }, '', 'rp-edit') : null,
       (t.part !== 'slide' && slideOf(t.el)) ? btn('スライド全体に指摘', function(){
         var s = slideOf(t.el); cur.el.classList.remove('tz-sel'); select(s); commentForm(cur);
@@ -526,7 +529,7 @@ body.tz-pad{padding-bottom:84px}
       items.length ? btn('🤖 AI に渡す（' + items.length + '）', handoff, '', 'rp-ai-menu') : null,
       btn('閉じる', closeSheet, '', 'rp-close'),
     ]);
-    openSheet([head(t), h('div', { cls: 'q', text: ed ? ed.after : shownText(t.el, t.id, t.part) }), row], t);
+    openSheet([head(t), h('div', { cls: 'q', text: ed ? ed.after : shownText(t.el, t.id, t.part) }), row].concat(t.editable ? [h('div', { cls: 'hd', text: '文はダブルクリックでも、その場で直せます' })] : []), t);
   }
   function commentForm(t){
     var ta = h('textarea', { placeholder: 'どこが・なぜ気になるか（AI は案を出すだけで、決めるのは人です）' });
@@ -537,6 +540,22 @@ body.tz-pad{padding-bottom:84px}
         var v = ta.value.trim(); if (!v) { ta.focus(); return; }
         if (prev) prev.comment = v;
         else items.push({ id: t.id, part: t.part, kind: 'comment', before: shownText(t.el, t.id, t.part), comment: v, where: t.where, what: t.what });
+        save(); paint(); closeSheet();
+      }, 'pri', 'rp-save'),
+      btn('戻る', menu, '', 'rp-back'),
+    ])], t);
+    ta.focus();
+  }
+  // 「この部分だけ AI に作り直させる」: 指示を付けて送る。AI はその id の文だけを指示どおりに直す
+  function regenForm(t){
+    var ta = h('textarea', { placeholder: 'どう作り直すか（例: もっと短く・数字を足して・やさしい言葉で）' });
+    ta.dataset.role = 'rp-text';
+    var prev = existing(t, 'regen'); if (prev) ta.value = prev.instruction;
+    openSheet([head(t), h('div', { cls: 'q', text: shownText(t.el, t.id, t.part) }), ta, h('div', { cls: 'row' }, [
+      btn('作り直しを頼む', function(){
+        var v = ta.value.trim(); if (!v) { ta.focus(); return; }
+        if (prev) { prev.instruction = v; prev.sent = 0; }
+        else items.push({ id: t.id, part: t.part, kind: 'regen', before: shownText(t.el, t.id, t.part), instruction: v, where: t.where, what: t.what });
         save(); paint(); closeSheet();
       }, 'pri', 'rp-save'),
       btn('戻る', menu, '', 'rp-back'),
@@ -565,45 +584,47 @@ body.tz-pad{padding-bottom:84px}
     if (!items.length) ul.appendChild(h('li', {}, [h('span', { cls: 'bd', text: 'まだ指摘はありません。スライドの要素をタップして付けます' })]));
     items.forEach(function(it, i){
       var bd = h('span', { cls: 'bd' }, [
-        h('span', { cls: 'k ' + it.kind, text: it.kind === 'edit' ? '書き換え' : '指摘' }),
+        h('span', { cls: 'k ' + it.kind, text: it.kind === 'edit' ? '書き換え' : it.kind === 'regen' ? '作り直し' : '指摘' }),
         h('b', { text: (it.where ? it.where + ' ・ ' : '') + (it.what || it.part) }), ' ',
         h('span', { cls: 'id', text: it.id }), h('br'),
       ]);
       if (it.kind === 'edit') { bd.appendChild(h('del', { text: it.before })); bd.appendChild(document.createTextNode(' → ')); bd.appendChild(h('span', { text: it.after })); }
-      else bd.appendChild(h('span', { text: it.comment }));
+      else bd.appendChild(h('span', { text: it.kind === 'regen' ? it.instruction : it.comment }));
+      if (it.sent) bd.appendChild(h('span', { cls: 'sent', text: '送信済み（作り直すと消えます）' }));
       if (it.stale) bd.appendChild(h('div', { cls: 'stale', text: '正本の文が変わっています（作り直した後なら、取り消して付け直してください）' }));
       var li = h('li', {}, [h('span', { cls: 'no', text: String(i + 1) }), bd, btn('取り消し', function(){ items.splice(i, 1); save(); paint(); listSheet(); }, 'dan', 'rp-undo')]);
       li.dataset.id = it.id; li.dataset.part = it.part;
       ul.appendChild(li);
     });
     openSheet([h('div', { cls: 'hd' }, [h('b', { text: '指摘リスト ' + items.length + ' 件' }), '（この端末に残ります）']), ul, h('div', { cls: 'row' }, [
-      btn('🤖 AI に渡す', handoff, 'pri', 'rp-ai'),
+      btn(window.lifeReply && window.lifeReply.send ? '🤖 AI に送る' : '🤖 AI に渡す', handoff, 'pri', 'rp-ai'),
       items.length ? btn('全部消す', function(){ items = []; save(); paint(); listSheet(); }, 'dan', 'rp-clear') : null,
       btn('閉じる', closeSheet, '', 'rp-close'),
     ])], null);
   }
 
   // ── 🤖 依頼文 ──
-  function payload(){
-    return { deck: D.deck, items: items.map(function(it){
+  function payload(list){
+    return { deck: D.deck, items: (list || items).map(function(it){
       var o = { id: it.id, part: it.part, kind: it.kind, before: it.before };
-      if (it.kind === 'edit') o.after = it.after; else o.comment = it.comment;
+      if (it.kind === 'edit') o.after = it.after; else if (it.kind === 'regen') o.instruction = it.instruction; else o.comment = it.comment;
       if (it.where) o.where = it.where;
       return o;
     }) };
   }
-  function requestText(){
-    var p = payload(), ne = p.items.filter(function(x){ return x.kind === 'edit'; }).length, nc = p.items.length - ne;
+  function requestText(list){
+    var p = payload(list), ne = p.items.filter(function(x){ return x.kind === 'edit'; }).length, nr = p.items.filter(function(x){ return x.kind === 'regen'; }).length, nc = p.items.length - ne - nr;
     return [
       '# 資料への指摘（' + D.title + '）',
       '',
       '正本: `' + D.deck + '`',
-      'スライドを見ながら人が付けた指摘リストです（書き換え ' + ne + ' 件・指摘 ' + nc + ' 件）。',
+      'スライドを見ながら人が付けた指摘リストです（書き換え ' + ne + ' 件・作り直し ' + nr + ' 件・指摘 ' + nc + ' 件）。',
       '',
       '## やること',
       '1. 書き換え（kind: "edit"）は**一字も変えずに**そのまま正本へ入れる: 下の JSON を `build.py <正本> --apply -` に渡す（before が今の正本と違えば止まるので、そのときは人に聞く）',
       '2. 指摘（kind: "comment"）は正本に黙って入れない。直す案は提案（props.proposal）として足すか返答で出し、決めるのは人',
-      '3. ほかの文は直さない。作り直して、変えた id を短く返す',
+      '3. 作り直し（kind: "regen"）は、その id の要素だけを instruction どおりに直す（ほかの文と、人が直した文〔props.human〕は触らない）。直しは `--apply` と同じ要領で deck.json に入れる',
+      '4. ほかの文は直さない。`build.py <正本> --sync-views --pptx` まで 1 回で作り直して、変えた id を短く返す（PPTX は配信が viewer に置く）',
       '',
       '```json',
       '{"deck": ' + JSON.stringify(p.deck) + ', "items": [',
@@ -612,14 +633,14 @@ body.tz-pad{padding-bottom:84px}
       '```',
     ].join('\n');
   }
-  function handoff(){
+  function copyHandoff(note){
     if (!items.length) { listSheet(); return; }
     var text = requestText();
     var show = function(ok){
       var ta = h('textarea', { readonly: 'readonly' }); ta.value = text; ta.dataset.role = 'rp-out';
       openSheet([
         h('div', { cls: 'hd' }, [h('b', { text: '🤖 AI への依頼文' })]),
-        h('p', { cls: 'msg' + (ok ? '' : ' ng'), text: ok ? 'コピーしました。AI のチャットに貼ってください。' : 'コピーできませんでした。下の文を全部選んでコピーし、AI のチャットに貼ってください。' }),
+        h('p', { cls: 'msg' + (ok ? '' : ' ng'), text: (note || '') + (ok ? 'コピーしました。AI のチャットに貼ってください。' : 'コピーできませんでした。下の文を全部選んでコピーし、AI のチャットに貼ってください。') }),
         ta,
         h('div', { cls: 'row' }, [
           btn('全部選ぶ', function(){ ta.focus(); ta.select(); try { ta.setSelectionRange(0, ta.value.length); } catch (e) {} }, '', 'rp-selectall'),
@@ -639,6 +660,65 @@ body.tz-pad{padding-bottom:84px}
     show(false);
   }
 
+  // 受け口（window.lifeReply）があれば送る。送れたら、作り直しと指摘は渡し済みなので一覧から外し、書き換えは「送信済み」にして残す
+  // （作り直した後に reconcile が外す）。受け口が無い所・送れなかったときはコピー
+  function notice(msg, ok){
+    openSheet([h('div', { cls: 'hd' }, [h('b', { text: '🤖 AI に送る' })]), h('p', { cls: 'msg' + (ok ? '' : ' ng'), text: msg }), h('div', { cls: 'row' }, [btn('一覧へ', listSheet, '', 'rp-list'), btn('閉じる', closeSheet, '', 'rp-close')])], null);
+    sheet.dataset.sent = ok ? 'yes' : 'no';
+  }
+  function handoff(){
+    if (!items.length) { listSheet(); return; }
+    var todo = items.filter(function(it){ return !it.sent; });
+    if (!(window.lifeReply && window.lifeReply.send)) { copyHandoff(); return; }
+    if (!todo.length) { notice('送信済みです。作り直しが終わると、一覧から消えます。', true); return; }
+    var text = requestText(todo);
+    window.lifeReply.send(text, { kind: 'deck-edit', filename: 'deck-edit_' + (D.project || 'deck') + '.md', done: '送りました' }).then(function(){
+      var now = Date.now();
+      todo.forEach(function(it){ it.sent = now; });
+      items = items.filter(function(it){ return it.kind === 'edit'; });
+      save(); paint();
+      notice('送りました。数分で担当の AI に届き、正本に入れて作り直します（PPTX も一緒に）。', true);
+    }, function(e){ copyHandoff('送れませんでした（' + String((e && e.message) || '通信') + '）。'); });
+  }
+
+  // ── その場で直す（赤ペン 入 のとき、文をダブルクリック。notes は長いので板で）──
+  var inl = null;
+  function inline(el, id, part){
+    closeSheet();
+    if (inl) inl.done(true);
+    var holder = textHolder(el), key = id + '#' + part, before = D.src[key], prev = existing({ id: id, part: part }, 'edit'), shown = holder.textContent;
+    holder.textContent = prev ? prev.after : before;
+    holder.classList.add('tz-inl'); holder.contentEditable = 'plaintext-only'; if (holder.contentEditable !== 'plaintext-only') holder.contentEditable = 'true';
+    holder.focus();
+    try { var r = document.createRange(); r.selectNodeContents(holder); var sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); } catch (x) { /* 選べなくても直せる */ }
+    function done(keep){
+      holder.removeEventListener('blur', onBlur); holder.removeEventListener('keydown', onKey);
+      var v = holder.textContent.replace(/\s+/g, ' ').trim();
+      holder.contentEditable = 'false'; holder.classList.remove('tz-inl'); holder.textContent = shown; inl = null;
+      if (keep && v) {
+        if (prev) { if (v === before) items.splice(items.indexOf(prev), 1); else if (v !== prev.after) { prev.after = v; prev.sent = 0; } }
+        else if (v !== before) items.push({ id: id, part: part, kind: 'edit', before: before, after: v, where: where(el), what: what(el, id, part) });
+        save();
+      }
+      paint();
+    }
+    function onBlur(){ done(true); }
+    function onKey(e){ if (e.key === 'Enter') { e.preventDefault(); holder.blur(); } else if (e.key === 'Escape') { e.preventDefault(); done(false); } }
+    holder.addEventListener('blur', onBlur); holder.addEventListener('keydown', onKey);
+    inl = { done: done };
+  }
+  document.addEventListener('dblclick', function(e){
+    if (!on) return;
+    var t = e.target;
+    if (t.closest('.tz-ui') || t.closest('a, button, input, textarea, nav, .hud')) return;
+    var el = t.closest('[data-id]');
+    if (!el) return;
+    var id = el.dataset.id, part = partOf(el);
+    if (part === 'notes' || !editable(el, id, part)) return;
+    e.preventDefault(); e.stopPropagation();
+    inline(el, id, part);
+  }, true);
+
   // ── 下の帯 ──
   var cnt = h('span', { cls: 'cnt on-only' });
   var toggle = btn('', function(){ setOn(!on); }, '', 'rp-toggle');
@@ -657,7 +737,7 @@ body.tz-pad{padding-bottom:84px}
   document.addEventListener('click', function(e){
     if (!on) return;
     var t = e.target;
-    if (t.closest('.tz-ui') || t.closest('a, button, input, textarea, nav, .hud')) return;
+    if (t.closest('.tz-ui') || t.closest('.tz-inl') || t.closest('a, button, input, textarea, nav, .hud')) return;
     var el = t.closest('[data-id]');
     if (!el) return;
     e.preventDefault(); e.stopPropagation();

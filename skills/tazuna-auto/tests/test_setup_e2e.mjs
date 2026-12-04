@@ -33,7 +33,7 @@ const W = (r, f, v) => { mkdirSync(dirname(join(r, f)), { recursive: true }); wr
   ok('空: registry.json に P1 と 6 役', reg.projects.length === 1 && reg.projects[0].code === 'P1' && reg.projects[0].threads.length === 6, JSON.stringify(reg).slice(0, 200));
   ok('空: registry の新しいプロジェクトは番人で起こす（wake: watcher）', reg.projects[0].wake?.type === 'watcher', JSON.stringify(reg.projects[0].wake));
   const del = J(r, `${H}/delegation.json`);
-  ok('空: delegation.json は標準 20 件から duet だけの 2 件を除いた 18 件', del.items.length === 18 && !del.items.some((x) => x.id === 'secretary-press'), String(del.items.length));
+  ok('空: delegation.json は標準 23 件から duet だけの 2 件を除いた 21 件', del.items.length === 21 && !del.items.some((x) => x.id === 'secretary-press'), String(del.items.length));
   const md = readFileSync(join(r, 'CLAUDE.md'), 'utf8');
   ok('空: CLAUDE.md の印の間に決まりの節', /tazuna:auto:start/.test(md) && /### 研究の案件/.test(md) && /tazuna:auto:end/.test(md));
   ok('空: CLAUDE.md の印の間にスレッドの書き方（札の id をそのまま answered へ・waiting に札の id）', /### スレッドのステータスと札/.test(md) && /札の id をそのまま/.test(md));

@@ -207,7 +207,7 @@
     "W_TITLE_DESU_MASU": "確認",
     "W_CALLOUT_BAND": "確認",
     "W_PART_UNKNOWN": "要対応",
-    "W_PART_DATA": "要対応", "W_SCRIPT_TIME": "要対応", "W_TREE_DRIFT": "確認", "W_CAPTION_DUP": "確認"
+    "W_PART_DATA": "要対応", "W_SCRIPT_TIME": "要対応", "W_TREE_DRIFT": "確認", "W_CAPTION_DUP": "確認", "W_HUMAN_CHANGED": "確認"
   },
   "places": [
     {

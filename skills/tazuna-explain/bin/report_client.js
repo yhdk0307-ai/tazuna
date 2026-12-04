@@ -4,6 +4,7 @@
 //   ・カードにメモを書く（✎）。本文の一部を選ぶと「赤ペン（AI に聞く）」が出る
 //   ・空いた所をダブルクリック（か左の「＋ カードを足す」）で、自分のメモのカードを足す
 //   ・図のあるカードの ▶ で、箱が順に光りながら読み上げる（台本の anim）
+//   ・文をダブルクリックで直す（直した所は ✎。「元の文 → 直した文」で AI に届き、台本に入る）／カードの「✦ AI に直させる」で、その部分だけ AI に頼む
 //   ・並び・メモ・質問・足したカードは、この端末に残り（localStorage）、「AI に送る」でまとめて AI へ届く
 (() => {
   const META = JSON.parse(document.getElementById('report-meta').textContent);
@@ -13,7 +14,7 @@
   const grid = $('.grid');
   const STORE = 'tazuna-report:' + ID;
   const load = () => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } };
-  const st = Object.assign({ order: null, memos: {}, asks: [], moved: false, added: [] }, load());
+  const st = Object.assign({ order: null, memos: {}, asks: [], moved: false, added: [], edits: {}, regen: {}, sent: {} }, load());
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(st)); } catch { /* 保存できない端末でも動く */ } tray(); };
   const cardsAll = () => [...grid.querySelectorAll('.card[data-key]')];
   const tail = [...grid.children].filter((c) => !c.dataset.key); // 評価・詳しく は最後のまま
@@ -44,6 +45,40 @@
     const keys = [...st.order.filter((k) => by[k]), ...Object.keys(by).filter((k) => !st.order.includes(k))];
     for (const k of keys) grid.insertBefore(by[k], tail[0] || null);
   }
+
+  // ---- 文を直す（ダブルクリック。1 回押しは文を選んで赤ペンに使うので、直すのはダブルクリックだけ）----
+  const inl = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  const eeAll = () => [...grid.querySelectorAll('.ee[data-p]')];
+  const showEE = (el, text) => { el.innerHTML = inl(text); el.classList.toggle('edited', text !== el.dataset.src); };
+  // 送り済みで、まだ台本が作り直されていない直しを戻す（元の文がいまのページと同じときだけ）
+  for (const el of eeAll()) { const e = st.sent[el.dataset.p]; if (e) { if (e.from === el.dataset.src) showEE(el, e.to); else delete st.sent[el.dataset.p]; } }
+  for (const el of eeAll()) { const e = st.edits[el.dataset.p]; if (e && e.from === el.dataset.src) showEE(el, e.to); else if (e) delete st.edits[el.dataset.p]; }
+  const curText = (el) => (st.edits[el.dataset.p] || st.sent[el.dataset.p] || { to: el.dataset.src }).to;
+  grid.addEventListener('dblclick', (ev) => {
+    const el = ev.target.closest && ev.target.closest('.ee[data-p]'); if (!el || el.classList.contains('editing')) return;
+    ev.preventDefault(); const was = curText(el);
+    el.classList.add('editing'); el.textContent = was; el.contentEditable = 'plaintext-only'; if (el.contentEditable !== 'plaintext-only') el.contentEditable = 'true'; el.focus();
+    const done = (keep) => {
+      el.removeEventListener('blur', onBlur); el.removeEventListener('keydown', onKey);
+      const v = keep ? el.textContent.replace(/\s+/g, ' ').trim() : was; el.contentEditable = 'false'; el.classList.remove('editing');
+      const p = el.dataset.p; const base = el.dataset.src; const val = v || was;
+      if (val !== base) st.edits[p] = { from: base, to: val }; else { delete st.edits[p]; delete st.sent[p]; }
+      if (st.sent[p] && st.sent[p].to === val) delete st.edits[p];
+      showEE(el, val); save(); pack();
+    };
+    const onBlur = () => done(true);
+    const onKey = (k) => { if (k.key === 'Enter') { k.preventDefault(); el.blur(); } else if (k.key === 'Escape') { k.preventDefault(); done(false); } };
+    el.addEventListener('blur', onBlur); el.addEventListener('keydown', onKey);
+  });
+
+  // ---- 「この部分だけ AI に直させる」（カードごとの指示。AI に送ると、その部分を直す）----
+  const bindRegen = (c) => {
+    const b = c.querySelector('.regen'); const t = c.querySelector('.regennote'); if (!b || !t) return;
+    if (st.regen[c.dataset.key]) { t.value = st.regen[c.dataset.key]; t.hidden = false; c.classList.add('regening'); }
+    b.onclick = () => { t.hidden = !t.hidden; if (!t.hidden) t.focus(); pack(); };
+    t.addEventListener('input', () => { const v = t.value.trim(); if (v) st.regen[c.dataset.key] = t.value; else delete st.regen[c.dataset.key]; c.classList.toggle('regening', !!v); save(); });
+  };
+  cardsAll().forEach(bindRegen);
 
   // ---- カードを動かす（⋮⋮ でつかむ。文を選ぶ操作とぶつからないよう、つかんだ時だけ draggable）----
   let dragging = null;
@@ -108,7 +143,7 @@
     pack();
   };
   document.addEventListener('mouseup', (e) => {
-    if (e.target.closest('#askbox,#askbtn,textarea,.grip,button')) return;
+    if (e.target.closest('#askbox,#askbtn,textarea,.grip,button,.editing')) return;
     setTimeout(() => {
       const sel = getSelection(); const text = String(sel || '').trim();
       const card = sel.rangeCount && sel.getRangeAt(0).commonAncestorContainer.parentElement?.closest('.card[data-key]');
@@ -129,7 +164,7 @@
 
   // ---- AI に送る（並び・メモ・質問をまとめて 1 通）----
   const mineOk = () => st.added.filter((m) => (m.title || m.text || '').trim());
-  const count = () => st.asks.length + Object.keys(st.memos).length + mineOk().length + (st.moved ? 1 : 0);
+  const count = () => Object.keys(st.edits).length + Object.keys(st.regen).length + st.asks.length + Object.keys(st.memos).length + mineOk().length + (st.moved ? 1 : 0);
   function tray() { const n = count(); $('#tray').hidden = !n; $('#tray .n').textContent = n; }
   // 送る: 受け口（window.lifeReply）があれば送り、届いたことと届け先をはっきり出す。送れなかったときだけコピーに切り替え、
   // 「送れなかった」を消さずに残す（2026-11-30: 送れていたのに「コピーしました…貼って」と出て 6 回押された）。押した後 10 秒は押せない
@@ -150,6 +185,10 @@
     const by = Object.fromEntries(cardsAll().map((c) => [c.dataset.key, c]));
     const lines = ['---', 'explain: ' + ID, 'kind: explain-edit', '---', '', '# レポートへの赤ペン: ' + TITLE, ''];
     if (st.moved) lines.push('## 並び', ...cardsAll().map((c) => '- ' + c.dataset.key + ' ' + title(c)), '');
+    const eds = Object.entries(st.edits);
+    if (eds.length) lines.push('## 直し', ...eds.map(([p, e]) => '- ' + JSON.stringify({ p, from: e.from, to: e.to })), '');
+    const rg = Object.entries(st.regen).filter(([, v]) => v.trim());
+    if (rg.length) lines.push('## AI に直させる', ...rg.map(([k, v]) => '- [' + k + ' ' + title(by[k] || { querySelector: () => null }) + '] ' + v.trim().replace(/\s+/g, ' ')), '');
     if (st.asks.length) lines.push('## 質問', ...st.asks.map((a) => '- [' + a.key + ' ' + title(by[a.key] || { querySelector: () => null }) + '] 「' + a.quote.replace(/\s+/g, ' ') + '」 ' + (a.q || 'ここが分からない').replace(/\s+/g, ' ')), '');
     const order = cardsAll().map((c) => c.dataset.key);
     const mine = mineOk();
@@ -157,7 +196,7 @@
     const ms = Object.entries(st.memos).filter(([, v]) => v.trim());
     if (ms.length) lines.push('## メモ', ...ms.map(([k, v]) => '- [' + k + ' ' + title(by[k] || { querySelector: () => null }) + '] ' + v.trim().replace(/\s+/g, ' ')), '');
     const ok = await deliver(lines.join('\n'), 'explain-edit', $('#tray .msg'), $('#tray button'));
-    if (ok) { st.asks = []; st.memos = {}; st.moved = false; for (const m of st.added) grid.querySelector('[data-key="' + m.key + '"]')?.remove(); st.added = []; st.order = cardsAll().map((x) => x.dataset.key); save(); renderAsks(); for (const c of cardsAll()) { const t = c.querySelector('.pennote'); t.value = ''; t.hidden = true; c.classList.remove('noted'); } pack(); }
+    if (ok) { Object.assign(st.sent, st.edits); st.edits = {}; st.regen = {}; for (const c of cardsAll()) { const rt = c.querySelector('.regennote'); if (rt) { rt.value = ''; rt.hidden = true; c.classList.remove('regening'); } } st.asks = []; st.memos = {}; st.moved = false; for (const m of st.added) grid.querySelector('[data-key="' + m.key + '"]')?.remove(); st.added = []; st.order = cardsAll().map((x) => x.dataset.key); save(); renderAsks(); for (const c of cardsAll()) { const t = c.querySelector('.pennote'); t.value = ''; t.hidden = true; c.classList.remove('noted'); } pack(); }
   };
   // ---- 資料にする（構成ツリー・ストーリーボード・PPTX・Word を AI に頼む）----
   const dbox = $('#deckbox');

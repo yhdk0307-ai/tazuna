@@ -58,6 +58,7 @@ WARNING_LEVELS = {
     "W_UNUSED_EVIDENCE": "参考", "W_TREE_DEEP": "参考", "W_STAGE_MISSING": "参考",
     "W_SCRIPT_TIME": "要対応", "W_TREE_DRIFT": "確認", "W_CAPTION_DUP": "確認",
     "W_MULTI_SENTENCE": "確認", "W_TRAILING_PERIOD": "参考", "W_TITLE_DESU_MASU": "確認", "W_CALLOUT_BAND": "確認", "W_PART_UNKNOWN": "要対応", "W_PART_DATA": "要対応",
+    "W_HUMAN_CHANGED": "確認",
 }
 # 文の終わり（後ろにまだ文字が続くもの）。1 項目に何文あるかを数える
 # タイトルの です／ます止め（コンサル資料の規約）
@@ -438,6 +439,27 @@ def find_todos(text):
     return [m.group(0) for m in TODO_RE.finditer(str(text or ""))]
 
 
+def text_hash(s):
+    """人が直した文の印（props.human = {part: ハッシュ}）。AI が後で書き換えたら W_HUMAN_CHANGED で気づく"""
+    import hashlib
+    return hashlib.sha1(str(s).encode("utf-8")).hexdigest()[:12]
+
+
+def part_text(node, part):
+    """part（name / title / notes / lead / next_hint / caption / column-N）の今の文。無ければ None"""
+    p = node.get("props") if isinstance(node.get("props"), dict) else {}
+    if part in ("name", "title"):
+        return node.get("name", "")
+    if part in ("notes", "lead", "next_hint", "caption"):
+        return p.get(part) if isinstance(p.get(part), str) else (node.get("name", "") if part == "caption" else None)
+    m = re.match(r"^column-(\d)$", part or "")
+    if m:
+        cols = p.get("columns") or []
+        i = int(m.group(1))
+        return cols[i] if i < len(cols) and isinstance(cols[i], str) else None
+    return None
+
+
 def warning_level(typedef, code):
     return (typedef.get("warning_levels") or {}).get(code) or WARNING_LEVELS.get(code, "確認")
 
@@ -500,6 +522,13 @@ def plan(raw, typedef):
     def warn(code, nid, slide, msg):
         warnings.append({"code": code, "id": nid, "slide": slide, "msg": msg, "level": warning_level(typedef, code)})
 
+    # 人が直した文（props.human）を AI が書き換えていないか（2026-12-04 計画シート deck_edit_20261204）
+    for nid, nd in raw["graph"]["nodes"].items() if isinstance(raw["graph"]["nodes"], dict) else [(x["id"], x) for x in raw["graph"]["nodes"]]:
+        hm = (nd.get("props") or {}).get("human") if isinstance(nd.get("props"), dict) else None
+        for part, h in (hm.items() if isinstance(hm, dict) else []):
+            cur = part_text(nd, part)
+            if cur is None or text_hash(cur) != h:
+                warn("W_HUMAN_CHANGED", nid, None, f"人が直した文（{part}）が書き換わっています。人の直しは上書きしない（直すなら人の直しとして --apply で入れる）")
     chapters, slides = [], []
     for ch in d.kids(d.deck["id"], ("chapter",)):
         sec = props(ch).get("section", "")

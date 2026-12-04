@@ -1,0 +1,26 @@
+# IDEA — 人のアイデアの置き場
+
+人がダッシュボードの Idea から送ったもの（文と、図ツールで描いた図）の置き場。送った文はまず受け口の `ideas/<時刻>_idea.md` に届き、**hub 当番の毎時の `duty` が `ideas/<日付>_<時刻>/note.md`（status: new）に置いて**、ideas だけの PR をマージし、統括へ渡す。取り込んだ記録の名前は `ideas/.imported` に残る（消した後に同じものをまた置かないため）。
+
+```
+ideas/<YYYY-MM-DD>_<時刻>/
+  note.md     ひとことと状態（hub 当番が置く）
+  idea.json   図の正本（あれば。図ツールで開いて、人も AI も続きを直せる）
+  idea.png    見る用（あれば）
+```
+
+`note.md` の先頭:
+
+```
+---
+status: new          # new → taken → done / dropped
+taken_by: P3-20      # 拾ったスレッドの code（taken から）
+link: ""             # 形になった先（案件・図・資料）。done のとき
+date: 2026-11-22
+source: <受け口の記録のパス>
+---
+```
+
+- 統括は new を担当へ振り分け（任されている）、`status: taken`・`taken_by` を書く。担当のプロジェクトの `inbox` に「拾った IDEA」として出る。
+- new のまま 14 日たったら、統括が札で「どうするか」を聞く。
+- done / dropped は 30 日たったら統括が消す。形になったものは、正本がリンク先へ移る。

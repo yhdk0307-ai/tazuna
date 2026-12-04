@@ -274,5 +274,37 @@ class TestRedpenBrowser(Base):
         self.assertEqual(len(res["comments"]), 1)
 
 
+class TestHumanAndRegen(Base):
+    """人が直した文の印（props.human）と、作り直しの依頼（kind: regen）。2026-12-04 計画シート deck_edit_20261204"""
+
+    def test_edit_marks_human_and_ai_overwrite_warns(self):
+        import deck_model
+        before = self.node("t04a")["name"]
+        code, res, log = self.run_apply({"items": [{"id": "t04a", "part": "name", "kind": "edit", "before": before, "after": "人が直した文"}]})
+        self.assertEqual(code, 0, log)
+        raw = self.raw()
+        self.assertEqual(self.node("t04a", raw)["props"]["human"]["name"], deck_model.text_hash("人が直した文"))
+        typedef = deck_model.load_type((raw.get("project") or {}).get("tazuna", {}).get("doc_type"))
+        ws = lambda r: [w for w in deck_model.plan(r, typedef)["warnings"] if w["code"] == "W_HUMAN_CHANGED"]
+        self.assertEqual(ws(raw), [], "直したままなら警告なし")
+        self.node("t04a", raw)["name"] = "AI が書き換えた"
+        self.assertEqual([w["id"] for w in ws(raw)], ["t04a"], "AI が書き換えたら警告")
+
+    def test_regen_listed_not_written(self):
+        text = self.deck.read_text(encoding="utf-8")
+        code, res, log = self.run_apply({"items": [{"id": "s05", "part": "title", "kind": "regen", "before": "…", "instruction": "もっと短く", "where": "5 枚目"}]})
+        self.assertEqual(code, 0, log)
+        self.assertEqual(self.deck.read_text(encoding="utf-8"), text, "作り直しの依頼だけなら正本はそのまま")
+        self.assertEqual(len(res["comments"]), 1)
+        self.assertTrue(any("作り直しの依頼" in m and "もっと短く" in m for m in log))
+
+    def test_regen_without_instruction_or_unknown_id_refused(self):
+        code, _, log = self.run_apply({"items": [{"id": "s05", "part": "title", "kind": "regen", "before": "…"}]})
+        self.assertEqual(code, 4)
+        code, _, log = self.run_apply({"items": [{"id": "nope", "part": "title", "kind": "regen", "instruction": "x"}]})
+        self.assertEqual(code, 4)
+
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

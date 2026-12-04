@@ -15,7 +15,7 @@
 import json
 import re
 
-from deck_model import kind_of
+from deck_model import kind_of, text_hash
 
 FENCE = re.compile(r"```json\s*\n(.*?)\n```", re.S)
 PART_RE = re.compile(r"^column-(\d)$")
@@ -108,8 +108,16 @@ def apply_items(raw, items):
         if kind == "comment":
             comments.append(it)
             continue
+        if kind == "regen":   # 「この部分だけ AI に作り直させる」: 正本には入れない。AI がその id だけを指示どおりに直す
+            if nid not in nodes:
+                problems.append(f"{where} [{nid}]: この id のノードが正本にありません")
+            elif not str(it.get("instruction", "")).strip():
+                problems.append(f"{where} [{nid}]: instruction（作り直しの指示）がありません")
+            else:
+                comments.append(it)
+            continue
         if kind != "edit":
-            problems.append(f"{where} [{nid}]: kind は edit か comment です（いま: {kind!r}）")
+            problems.append(f"{where} [{nid}]: kind は edit か comment か regen です（いま: {kind!r}）")
             continue
         if nid not in nodes:
             problems.append(f"{where} [{nid}]: この id のノードが正本にありません")
@@ -135,6 +143,8 @@ def apply_items(raw, items):
     applied = []
     for node, nid, part, now, after in edits:
         _set(node, part, after)
+        # 人が直した文の印（AI が後で書き換えたら W_HUMAN_CHANGED）
+        node.setdefault("props", {}).setdefault("human", {})[part] = text_hash(after)
         applied.append(f"{nid}/{part}: {_q(now)} → {_q(after)}")
     return applied, comments
 

@@ -350,12 +350,15 @@ function scanTexts(texts, rules, allow, check) {
 export function loadDeny(path) {
   const cfg = JSON.parse(readFileSync(path, 'utf8'));
   if (!Array.isArray(cfg.words) || !cfg.words.length) throw new UsageError(`--deny ${path}: words が空です`);
-  const rules = cfg.words.map((w) => ({
+  const mk = (w) => ({
     re: new RegExp(w.pattern, 'g' + (w.flags || '').replace('g', '')),
     label: `禁止語 [${w.tier || '?'}] ${w.id || w.pattern}`,
-  }));
+  });
+  // tier "W" は警告のみ（止めない）。名前・会社名らしい並びなど、誤検知を含む検出に使う
+  const rules = cfg.words.filter((w) => w.tier !== 'W').map(mk);
+  const warnRules = cfg.words.filter((w) => w.tier === 'W').map(mk);
   const allow = (cfg.allow || []).map((a) => new RegExp(a.pattern, 'g'));
-  return { rules, allow, count: rules.length };
+  return { rules, warnRules, allow, count: rules.length };
 }
 
 // 汎用の漏れ（どのリポジトリでも公開してはいけない形）。ここに個別の語は書かない。
@@ -413,6 +416,7 @@ export function checkStaged(pkgDir, plan, deny) {
     if (unreadable) findings.push({ check: 'binary', file: rel, line: 0, msg: unreadable });
     findings.push(...scanTexts(texts, deny.rules, deny.allow, 'deny'));
     findings.push(...scanTexts(texts, LEAK_RULES, [], 'leak'));
+    warnings.push(...scanTexts(texts, deny.warnRules || [], deny.allow, 'deny-warn'));
     if (!isZip(buf) && !hasNul(buf)) findings.push(...jsonFindings(rel, buf.toString('utf8')));
   }
   return { findings, warnings, count: files.length, total };
