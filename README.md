@@ -44,7 +44,7 @@ pip install -r tools/tazuna/docs/requirements.txt            # PPTX・Word を�
 | 物理モデルを試験データに合わせて育てる | 「モデルを組んで」 | `/tazuna-modeling` |
 | 日本語を言い換え表で直す・表を育てる | 「言葉を直して」 | `/tazuna-wording` |
 
-- **v0.3.x を入れている人**は [UPGRADE.md](UPGRADE.md) の 3 つのコマンドで上げられます
+- **前の版を入れている人**は [UPGRADE.md](UPGRADE.md) の先頭の節どおりに `install.mjs --upgrade` 1 回で上げられます
 - 版ごとの変更は [CHANGELOG.md](CHANGELOG.md)
 
 ## 中身
@@ -119,17 +119,17 @@ node .claude/skills/tazuna-auto/bin/auto.mjs ops --dir tazuna/hub               
 
 ## 更新する
 
-v0.3.x から上げるときの注意（新しく入るもの・変わる点・戻し方）は [UPGRADE.md](UPGRADE.md) にあります。
+上げるときは [UPGRADE.md](UPGRADE.md) の先頭の節どおりに `--upgrade` を 1 回回します（入っている部品を見つけて全部入れ、手で変えたファイルはよけてから置き換え、立ち上げの書き直しと点検まで回す）。
 
 ```bash
 git -C ~/tazuna-pkg pull                         # 新しい版を取る（ZIP なら落とし直して展開し、古いフォルダと入れ替える）
-node ~/tazuna-pkg/install.mjs --update           # 何が変わるかを見せるだけ（書かない）
-node ~/tazuna-pkg/install.mjs --update --yes     # 置き換える → git diff で確かめてコミット
+node ~/tazuna-pkg/install.mjs --upgrade          # 上げる（全部）→ git diff で確かめてコミット
+node ~/tazuna-pkg/install.mjs --update           # （中身を見たいだけのとき）何が変わるかを見せるだけ（書かない）
 ```
 
 - `tazuna.config.json` と、作業用の一時フォルダ（`engine/scratchpad/`・`engine/dist/`・`__pycache__/`）は触りません
 - `CLAUDE.md` は確認ゲートの印の間だけを書き換えます（無ければ末尾に足す。書かせないなら `--no-claude-md`）。置き場所などを変えたいときは印の外に書いてください
-- 手で変えた・足したファイルがあると止まります。ユーザー領域へ移してからやり直してください（上書きしてよければ `--force`）
+- `--upgrade` は手で変えた・足したファイルを `tools/tazuna/.upgrade-backup/<版>/` へよけてから置き換えます（`--update --yes` だけのときは止まります。上書きしてよければ `--force`）
 
 ## 使う
 

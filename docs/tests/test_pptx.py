@@ -546,7 +546,7 @@ class PptxImage(unittest.TestCase):
             code, _, _ = build.build(SAMPLE, t / "o", config=None, log=quiet, pptx=True)
             self.assertEqual(code, 0)
             html = (t / "o" / "review.html").read_text(encoding="utf-8")
-            self.assertRegex(html, r'<a href="deck.pptx" download="sample_talk_\d{8}-\d{4}\.pptx">PPTX</a>')
+            self.assertRegex(html, r'<a href="deck.pptx" download="sample_talk_\d{8}-\d{4}\.pptx" data-pptx-dl>PPTX</a>')
             from pptx import Presentation
             mod = Presentation(str(t / "o" / "deck.pptx")).core_properties.modified
             self.assertLess(abs((datetime.datetime.utcnow() - mod).total_seconds()), 600)

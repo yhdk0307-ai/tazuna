@@ -2,7 +2,8 @@
   "_comment": "登録の一覧のひな形（auto.mjs setup が roles の答えで写す）。<P> はプロジェクトの番号、<NAME> は名前に置き換わる。rules（人に聞かずにマージしてよい場所）は空で始め、人が足す",
   "sets": {
     "lead": [
-      { "role": "lead", "label": "統括", "code": "<P>-00", "kind": "role" }
+      { "role": "lead", "label": "統括", "code": "<P>-00", "kind": "role" },
+      { "role": "qa", "label": "品質担当", "code": "<P>-90", "kind": "role", "single": true }
     ],
     "tools": [
       { "role": "docs", "label": "資料作成", "code": "<P>-10", "kind": "role" },

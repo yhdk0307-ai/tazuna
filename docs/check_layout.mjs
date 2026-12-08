@@ -2,7 +2,7 @@
 // 使い方: node check_layout.mjs <present.html> [--json]
 // build.py の警告（文字数・項目数など）は deck.json だけで決まる。こちらは描いた結果でしか分からないものを見る。
 // 出す警告（どれも止めない）:
-//   W_OVERFLOW  文字が箱からはみ出している／要素がスライドの外へ出ている
+//   W_OVERFLOW  文字が箱からはみ出している／要素がスライドの外へ出ている／描いた表（部品）が図の箱に入りきっていない
 //   W_OVERLAP   文字や図が別の要素と重なっている（親子は除く）
 //   W_EMPTY     本体の縦の使い方が 60% 未満（空きが 40% を超える）
 import { createRequire } from 'node:module';
@@ -55,6 +55,18 @@ for (let n = 1; n <= count; n++) {
         out.push({ code: 'W_OVERFLOW', id: tag(el), msg: `文字が箱からはみ出しています（${el.textContent.trim().slice(0, 20)}…）` });
       } else if (r.left < sr.left - 1 || r.right > sr.right + 1 || r.top < sr.top - 1 || r.bottom > sr.bottom + 1) {
         out.push({ code: 'W_OVERFLOW', id: tag(el), msg: `スライドの外へ出ています（${el.textContent.trim().slice(0, 20)}…）` });
+      }
+    }
+    // 描いた表（部品: axis_table など）: 図の箱より中身が大きい＝下（上）が切れている。HTML は字を縮めて収めるが（part_draw.FIT_JS）、縮めても入らない分をここで拾う
+    for (const pt of slide.querySelectorAll('.fig.has-part .pt')) {
+      if (!visible(pt)) continue;
+      const g = pt.querySelector('.pt-grid') || pt;
+      const box = pt.closest('.fig-box').getBoundingClientRect();
+      const cells = [...pt.querySelectorAll('.pt-c, .pt-h')];
+      const top = Math.min(...cells.map(c => c.getBoundingClientRect().top), Infinity);
+      const bottom = Math.max(...cells.map(c => c.getBoundingClientRect().bottom), -Infinity);
+      if (g.scrollHeight > g.clientHeight + 2 || pt.scrollHeight > pt.clientHeight + 2 || (cells.length && (top < box.top - 2 || bottom > box.bottom + 2 || bottom > sr.bottom + 1))) {
+        out.push({ code: 'W_OVERFLOW', id: tag(pt), msg: '表が図の箱に入りきらず、はみ出しています（行を減らすか、表を 2 枚に分ける）' });
       }
     }
     // 重なり: 葉の要素（文・図）どうし。親子・同じ図の中は除く

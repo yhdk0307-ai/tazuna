@@ -38,8 +38,8 @@
         },
         {
           "id": "local",
-          "label": "この PC の Claude Code（端末・デスクトップアプリ）",
-          "note": "外のサービスにつながない。PC を開いている間だけ動く"
+          "label": "この PC の Claude アプリ（デスクトップアプリのセッション）",
+          "note": "外のサービスにつながない。PC を開いている間だけ動く。統括はアプリで立てる（端末で立てると、スレッドの報告が統括に届かない）。セッションの id（UUID）をステータスの session に書く"
         }
       ],
       "default": "claude-ai"
@@ -88,6 +88,12 @@
           "id": "fire",
           "label": "起動用 URL で起こす（mail を置いた側が ring で受け取り箱の定期実行を起こす。数十秒で動く）",
           "note": "推奨。受け取り箱ごとの API トークン（TAZUNA_FIRE_<P>）が要る。鍵の無い所は定期の回だけで拾う。続くセッションも裏の見張りも要らない"
+        },
+        {
+          "id": "send",
+          "label": "同じ PC のアプリのセッションへ名前で送る（使い捨ての claude --bg が SendMessage で宛先のセッション名へ送る）",
+          "note": "1 台で完結・ワークステーション向け（GitHub 無しでも動く）。起動用 URL も鍵も要らない。各スレッドのステータスの session_name にアプリのセッションの名前を書く（重ならない名前に。auto.mjs names で点検）。押すたびに Haiku のセッションが 1 つできる。PC が開いている間だけ",
+          "since": "1.32.0"
         },
         {
           "id": "interval",
@@ -180,6 +186,12 @@
           "id": "duet",
           "label": "Claude duet",
           "note": "使えない環境（Enterprise など）では chat に切り替える"
+        },
+        {
+          "id": "file",
+          "label": "作業場所のファイルで連絡する（台帳.md と to-hub/ のフォルダ）",
+          "note": "Google ドライブも GitHub も要らない。秘書の場所は <hub>/secretary/ か TAZUNA_SECRETARY_DIR",
+          "since": "1.31.0"
         },
         {
           "id": "none",

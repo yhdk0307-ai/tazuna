@@ -20,7 +20,7 @@ const HOUR = 3600 * 1000;
 const ms = (t) => Date.parse(t);
 const isList = Array.isArray;
 // 英語の名前（v1.3.0・計画シート english_names_20261129）: 前の版の日本語の役名 → 英語名。人が書いた registry は書き換えず、同じ役とみなすだけ（足し直さない・最後の記録を拾う）
-export const EN_NAMES = { '統括': 'lead', '資料作成': 'docs', '図ツール': 'diagram-tool', 'コード解読': 'code-map', '自律研究': 'auto-research', '説明者': 'explainer', 'hub 当番': 'hub-duty', 'RA 週次': 'ra-weekly', '運用の点検': 'ops-check', '統括の受け取り箱': 'inbox' };
+export const EN_NAMES = { '統括': 'lead', '資料作成': 'docs', '図ツール': 'diagram-tool', 'コード解読': 'code-map', '自律研究': 'auto-research', '説明者': 'explainer', 'hub 当番': 'hub-duty', 'RA 週次': 'ra-weekly', '運用の点検': 'ops-check', '統括の受け取り箱': 'inbox', '品質担当': 'qa' };
 export const enOf = (role) => EN_NAMES[role] || ((/^(P\d+) 統括$/.exec(String(role || '')) || [])[1] ? `${/^(P\d+)/.exec(role)[1]} lead` : '');
 
 export const LOCAL = '.local'; // <hub>/.local/ は手元だけのもの（受け取った答え・サーバーの印）。git に入れない
@@ -36,6 +36,7 @@ export function loadSetup(dir) {
   if (!out.exists) return out;
   let v; try { v = JSON.parse(readFileSync(f, 'utf8')); } catch { out.errors.push('setup.json: JSON として読めない'); return out; }
   out.answers = v && typeof v.answers === 'object' && v.answers ? { ...v.answers } : {};
+  if (out.answers.wake === 'resume') out.answers.wake = 'send'; // v1.31 の「resume」は名前で送る形に作り替えた（v1.32.0）。上げた先の答えをそのまま引き継ぐ
   out.server = { ...DEFAULT_SERVER, ...(v.server || {}) };
   for (const p of isList(v.places) ? v.places : []) {
     if (!p || !/^[\w.-]+$/.test(String(p.id || ''))) { out.errors.push(`setup.json: places は { id, node, role, where, store, seen }: ${JSON.stringify(p).slice(0, 60)}`); continue; }
@@ -70,6 +71,7 @@ export function detectAnswers(dir, flow, answers) {
   let room = {}; try { room = JSON.parse(readFileSync(join(dir, 'room.json'), 'utf8')); } catch { /* 無い */ }
   const pb = String(room.page_base || '');
   if (/^http:\/\/(127\.0\.0\.1|localhost)/.test(pb)) put('dashboard', 'local', `room.json の page_base が ${pb}`);
+  else if (/^http:\/\//.test(pb)) put('dashboard', 'workstation', `room.json の page_base が ${pb}`);
   else if (/^https:\/\//.test(pb)) put('dashboard', 'cloud', 'room.json の page_base が https');
   if (room.reply_script) put('receiver', 'server', 'room.json に reply_script がある');
   if (has('registry.json')) {
@@ -84,13 +86,20 @@ export function withDefaults(flow, answers) { let a = { ...answers }; for (let s
 const WHERE = {
   leads: { 'claude-ai': 'claude.ai プロジェクト', local: 'この PC の Claude Code' },
   schedule: { 'claude-ai': 'claude.ai 定期実行', local: 'この PC の cron', manual: '手で回す' },
-  secretary: { chat: 'Claude チャット', duet: 'Claude duet', none: '使わない' },
+  secretary: { chat: 'Claude チャット', duet: 'Claude duet', file: '作業場所のファイル', none: '使わない' },
 };
 export function dashUrl(answers, server) {
   const s = { ...DEFAULT_SERVER, ...(server || {}) };
   if (answers.dashboard === 'local') return `http://127.0.0.1:${s.port}/room/`;
   if (answers.dashboard === 'workstation') return `http://${s.name || '<ワークステーション>'}:${s.port}/room/`;
   return '';
+}
+// 人が書いた URL は残す（2026-12-08 ワークステーション: 受け口の前に別の入口を置いていたのに、立ち上げが書き換えて外から開けない URL になった）。
+//   書き換えてよいのは、空か、立ち上げが作る形（http://<この PC・ワークステーションの名前・仮の名前>:<port>/room/）だけ
+export function setupLikeUrl(url, server) {
+  const u = String(url || '').trim(); if (!u) return true;
+  const s = { ...DEFAULT_SERVER, ...(server || {}) }; const hosts = ['127.0.0.1', 'localhost', '<ワークステーション>', s.name].filter(Boolean).map((h) => h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return new RegExp(`^http://(?:${hosts.join('|')}):\\d+/room/?$`, 'i').test(u);
 }
 // 答えから配置の行を作る。keep の行と、答えから作らない id の行は、そのまま残す
 export function placesFor(answers, server, dir, prev = []) {
@@ -106,7 +115,8 @@ export function placesFor(answers, server, dir, prev = []) {
   rows.push({ id: 'rep', node: 'rep', role: '回答の受け口', ...rep });
   if (a.secretary && a.secretary !== 'none') {
     rows.push({ id: 'sec', node: 'sec', role: '秘書', where: WHERE.secretary[a.secretary], store: '—（読むだけ）', seen: 'manual' });
-    rows.push({ id: 'secb', node: 'secb', role: '台帳（秘書が読む）', where: 'hub 当番が書く', store: a.secretary === 'duet' ? 'Drive／secretary ブランチ' : 'secretary ブランチ', seen: 'patrol' });
+    rows.push({ id: 'secb', node: 'secb', role: '台帳（秘書が読む）', where: 'hub 当番が書く', store: a.secretary === 'duet' ? 'Drive／secretary ブランチ' : a.secretary === 'file' ? `${dir}/secretary/台帳.md` : 'secretary ブランチ', seen: 'patrol' });
+    if (a.secretary === 'file') rows.push({ id: 'secr', node: 'secr', role: '秘書から統括へ', where: '秘書がファイルを置き hub 当番が写す', store: `${dir}/secretary/to-hub/`, seen: 'manual' });
     if (a.secretary === 'duet') rows.push({ id: 'secr', node: 'secr', role: '秘書から統括へ', where: 'duet が書き写しの定期実行が拾う', store: 'Drive の to-hub', seen: 'manual' });
   } else rows.push({ id: 'sec', node: 'sec', role: '秘書', where: '使わない', store: '—', seen: 'manual' });
   const made = new Set(rows.map((r) => r.id));
@@ -165,7 +175,7 @@ export function todoText(answers, server, dir, ops, cronText) {
   const A = 'node .claude/skills/tazuna-auto/bin/auto.mjs';
   if (a.use !== 'auto') { L.push('- なし（道具は話しかけるだけで動く）'); return `${L.join('\n')}\n`; }
   if (a.leads === 'claude-ai') L.push(`- claude.ai でプロジェクトを作り、このリポジトリをつなぐ。貼る文は \`${A} bootstrap --dir ${dir}\` が出す`);
-  else L.push(`- このリポジトリで Claude Code を開き「運用を立ち上げて」と言う（統括・子は役ごとにセッションを分ける。貼る文は \`${A} bootstrap --dir ${dir}\`）`);
+  else L.push(`- このリポジトリを Claude の**デスクトップアプリ**で開き「運用を立ち上げて」と言う（統括・子は役ごとにセッションを分ける。貼る文は \`${A} bootstrap --dir ${dir}\`）。**統括は端末（claude コマンド）で立てない**: 端末のセッションは子のスレッドを持てず、子の報告が統括に届かない。各セッションは最初に自分のセッションの名前をステータスの session_name に書く（宛先は名前。重ならない名前に・\`${A} names --dir ${dir}\` で点検）`, `- 止まったセッションの戻し方（スマホのリモートが切れたとき）: アプリでそのセッションを開き直し、リモート操作を入れ直す（\`claude --resume <id> --bg\` は動いている相手だと写しを作るだけなので使わない。手順は roles/project-lead.md「止まったセッションを戻す」）`);
   if (a.schedule === 'local') {
     L.push('- この PC（またはワークステーション）の定期実行に次を入れる（Windows はタスク スケジューラに同じコマンド）:', '```');
     for (const d of ops?.duties || []) L.push(`${String(d.cron).replace(/^CRON_TZ=\S+\s+/, '')} cd <このリポジトリ> && claude -p "${dir}/${d.prompt} を読んで、そのとおりに 1 回行う"   # ${d.role}（${cronText(d.cron)}）`);
@@ -180,12 +190,14 @@ export function todoText(answers, server, dir, ops, cronText) {
   if (a.dashboard === 'file') L.push(`- \`${A} room --dir ${dir}\` が書く ${dir}/room.html をブラウザで開く`);
   if (a.receiver === 'server' && a.dashboard === 'cloud') L.push('- ホストに受け口の関数（POST /api/reply → 受け口のブランチへ 1 件 1 ファイル）を置く');
   if (a.use === 'auto' && a.leads === 'claude-ai') L.push('- hub 当番と秘書の写しの定期実行は P0（運用のプロジェクト）に置く（定期実行も伝言も別のプロジェクトからは届かない）');
-  if (a.use === 'auto' && a.wake !== 'interval') L.push(`- 起こし方は起動用 URL: 各プロジェクトに受け取り箱の定期実行「[Scheduled] <P> inbox」を 1 つ置き（リポジトリを付ける）、その API トークンを Default 環境の \`TAZUNA_FIRE_<P>\` に入れ、定期実行の id を \`<hub>/fire.json\` に書く。mail を置いた側が \`${A} ring open --dir ${dir}\` で起こす（鍵の無い所は朝夕の定期の回だけで拾う）。足したら \`${A} e2e check\` で確かめる`);
+  if (a.use === 'auto' && ['send', 'resume'].includes(a.wake)) L.push(`- 起こし方は同じ PC のアプリのセッションへ名前で送る（呼び鈴の起動用 URL はクラウドだけ）: 各スレッドのステータス（\`${dir}/threads/<code>.json\`）の session_name にアプリのセッションの名前を書く。mail を置いた側が \`${A} ring open --dir ${dir}\` を回すと、使い捨ての \`claude --bg --model haiku "--allowedTools=SendMessage"\` が宛先の統括へ名前で送る（起動用 URL・鍵は要らない。\`--resume --bg\` は写しを作るだけで使わない）。ダッシュボードのボタンは手元のサーバーが押した時に担当へ名前で送る。自前の受け口なら AI ではない見張り \`${A} watch-replies --dir ${dir}\` を一緒に立てる。名前の重なりは \`${A} names --dir ${dir}\`、指示文は \`${A} e2e check --triggers <アプリの定期実行の指示文.json>\` で確かめる`);
+  if (a.use === 'auto' && !['interval', 'resume', 'send'].includes(a.wake)) L.push(`- 起こし方は起動用 URL: 各プロジェクトに受け取り箱の定期実行「[Scheduled] <P> inbox」を 1 つ置き（リポジトリを付ける）、その API トークンを Default 環境の \`TAZUNA_FIRE_<P>\` に入れ、定期実行の id を \`<hub>/fire.json\` に書く。mail を置いた側が \`${A} ring open --dir ${dir}\` で起こす（鍵の無い所は朝夕の定期の回だけで拾う）。足したら \`${A} e2e check\` で確かめる`);
   if (a.use === 'auto' && a.wake === 'interval') L.push(`- 起こし方は定期の回だけ: 各プロジェクトの受け取り箱の定期実行が決まった間隔で \`${A} inbox <P> --dir ${dir}\` を読む（遅れは間隔ぶん）`);
   if (a.use === 'auto') L.push('- 確かめ: 試しのダッシュボードのカード（id が test- で始まる）をボタンで押して数分で担当スレッドに届くか、カードで答えてカードが「チャットで答えた」に畳まれるかを見る（ダッシュボードの How It Works → Operation の点検表）');
   if (a.receiver === 'server' && (a.dashboard === 'local' || a.dashboard === 'workstation')) L.push(`- 答えは ${dir}/${LOCAL}/replies/ に届く（当番は ${A} duty --dir ${dir} で拾う）。計画シートを同じサーバーで開くなら server.sheets にシートのフォルダを書く`);
   if (a.receiver === 'paste') L.push('- 計画シートは「回答をコピー」→ チャットに貼る');
   if (a.secretary === 'chat') L.push(`- Claude のチャットで秘書用のプロジェクトを作り GitHub をつなぐ。指示は templates/secretary/chat.md を貼る（読むのは secretary ブランチの最新コミットの説明文。${A} secretary が作る）`);
+  if (a.secretary === 'file') L.push(`- 秘書の場所 \`${dir}/secretary/\`（to-hub/ と 台帳.md）を作る。hub 当番が \`${A} secretary --dir ${dir} --out ${dir}/secretary/台帳.md\` で台帳を書き、\`${A} tohub-copy --dir ${dir}\` で to-hub/ の伝言を mail へ写す。秘書には「台帳.md を読み、伝言は to-hub/ に 1 件 1 ファイル（1 行目に「宛先: P<番号>」）」と伝える。別の場所なら TAZUNA_SECRETARY_DIR`);
   if (a.secretary === 'duet') L.push('- Google ドライブに秘書用のフォルダと to-hub を作り、templates/secretary/copy.md の定期実行を足し、duet に templates/secretary/duet.md を貼る（duet の定期の確認は GitHub を読めない。Enterprise など duet が使えない環境では setup --answer secretary=chat）');
   return `${L.join('\n')}\n`;
 }
@@ -199,10 +211,11 @@ export function registryFor(answers, cur) {
   if (cur && isList(cur.projects) && cur.projects.length) {
     const pr = cur.projects.find((x) => x.code !== 'P0') || cur.projects[0]; const P = pr.code || 'P1';
     const have = new Set((pr.threads || []).flatMap((x) => [x.role, x.label, enOf(x.role), x.code].filter(Boolean)));
-    const add = pick.filter((x) => !have.has(x.role) && !have.has(x.label) && !have.has(x.code.replace('<P>', P))).map((x) => ({ ...x, code: x.code.replace('<P>', P) }));
+    const all = new Set(cur.projects.flatMap((x) => (x.threads || []).map((y) => y.role))); // single: 全プロジェクトで 1 つの役（品質担当）。どこかにあれば足さない
+    const add = pick.filter((x) => !(x.single && all.has(x.role))).map(({ single, ...x }) => x).filter((x) => !have.has(x.role) && !have.has(x.label) && !have.has(x.code.replace('<P>', P))).map((x) => ({ ...x, code: x.code.replace('<P>', P) }));
     return { registry: add.length ? { ...cur, projects: cur.projects.map((x) => (x === pr ? { ...pr, threads: [...(pr.threads || []), ...add] } : x)) } : cur, added: add.map((x) => x.role) };
   }
-  const threads = pick.map((x) => ({ ...x, code: x.code.replace('<P>', 'P1') }));
+  const threads = pick.map(({ single, ...x }) => ({ ...x, code: x.code.replace('<P>', 'P1') }));
   return { registry: { projects: [{ id: 'p1', code: 'P1', name, threads }] }, added: threads.map((x) => x.role) };
 }
 // 権限移譲の表: preset の答えから（秘書の件は秘書の答えで絞る）。<hub>・<sheets> を置き場所に
@@ -226,6 +239,8 @@ export const THREAD_RULES = (dir) => [
   '- カードで答えたら、同じ回に `answered` と `answers`（`{ "ダッシュボードのカードの id": "選んだ答え" }`）を書き、hub 当番を起こす。ダッシュボードで答えた件が受け取り箱から届いたら、カードの `card` のカードを閉じ（選んだ答えで）、`answered` を書いて続ける。違う答えが 2 つ届いたら先に届いた方で進め、後の方に 1 行返す',
   `- 人がスレッドのカードや文字でダッシュボードのカードに答えたら、同じ回に自分のステータス \`${dir}/threads/<id>.json\` の \`answered\` へ**カードの id をそのまま**足し（別名・略称にしない）、\`updated\` を今日にする`,
   '- 今の人待ちを `waiting` に書くときはカードの id を入れる（例: 「継ぎ目をどう直すか（カード p1-c02-seam）」）。同じスレッドの古いカードは自動で畳まれる。待つものが無ければ `waiting` は空にする（3 日書き直さない人待ちは System Issues に出る）。**`waiting` に書いたカードが決まった・その PR がマージされたら、同じ回に `waiting` を空にする**（消し忘れても、ダッシュボードは決まった・マージ済みのカードを書いた人待ちを出さない）',
+  '- カードは `node .claude/skills/tazuna-auto/bin/auto.mjs card-put <カード.json> --dir ' + dir + '` で出す（別のブランチの「カードだけの PR」を作ってマージまで。作業中のブランチに触らない）。カードだけ・mail だけ・ステータスだけの PR は、スレッドの決められたブランチとは別のブランチで出してよい。',
+  '- **人に答えを求めない返事は問いで終わらせない**（スレッドの一覧が「入力待ち」になり、人が開いても何も無い）。聞くときは判断カード。返事の後に人を何も待っていないなら、ステータスの `waiting` を空にして `clear_at`（その時刻・ISO）を書く（ダッシュボードはそれより前の入力待ちを出さない）',
   '- 統括は**起きるたびに** `list_threads` の結果を JSON に保存して `node .claude/skills/tazuna-auto/bin/auto.mjs live-put <P> <ファイル> --dir ' + dir + '` で自分のステータスへ写し、ステータスだけの PR をマージする。入力待ち（判断カード・コマンドの実行や定期実行の変更などの許可）と 20 分動きの無いスレッドが、カードが無くても Action Required に出る。新しい入力待ちがあればその場で配信する。**2 日より古い写しは信じない**・12 時間止まると System Issues に出る',
   '- カードを足したら、マージの後にその場で配信する（hub 当番の配信を待たない）。カードの無いマージ待ち PR も Action Required に「PR のマージ待ち」として出るが、出し忘れない',
   '- 答えを受けて出す PR の題にはカードの id を書く',
@@ -238,6 +253,24 @@ export const THREAD_RULES = (dir) => [
 ];
 export function claudeBlock(rules, dir) {
   return [`## tazuna の任せごと`, '', `人が AI に任せたことの正本は \`${dir}/delegation.json\`（ダッシュボードの Delegated に一覧が出る）。表に無いことは任せていない（人に聞く）。下の節は表の rule が指す決まりの中身。`, '', ...rules.flatMap((r) => [`### ${r.h}`, '', r.body, '']), ...THREAD_RULES(dir)].join('\n');
+}
+// 同じ節が 2 つ並ぶのを片づける（2026-12-08 ワークステーション: 名前の変わった前の版の節が消えずに残った）。
+//   level の見出し（### など）で区切り、①同じ見出しが 2 つ ②本文がほぼ同じ（行の 6 割以上が共通）節が 2 つ、なら前の方を消す。
+//   keep（今の版の見出し）に入る方を必ず残す。返り値 { text, removed: [見出し] }
+export function dedupeSections(text, { level = 3, keep = [] } = {}) {
+  const mark = '#'.repeat(level) + ' '; const lines = String(text || '').split('\n'); const parts = [{ head: '', body: [] }];
+  for (const l of lines) { if (l.startsWith(mark)) parts.push({ head: l.slice(mark.length).trim(), body: [l] }); else if (/^#{1,6} /.test(l) && l.indexOf(' ') <= level) parts.push({ head: '', body: [l] }); else parts[parts.length - 1].body.push(l); }
+  const sig = (p) => new Set(p.body.slice(1).map((x) => x.trim()).filter((x) => x.length > 8));
+  const same = (a, b) => { const A = sig(a); const B = sig(b); if (!A.size || !B.size) return false; let n = 0; for (const x of A) if (B.has(x)) n++; return n / Math.min(A.size, B.size) >= 0.6; };
+  const keepSet = new Set(keep); const drop = new Set();
+  for (let i = 0; i < parts.length; i++) {
+    if (!parts[i].head || drop.has(i)) continue;
+    for (let j = i + 1; j < parts.length; j++) {
+      if (!parts[j].head || drop.has(j)) continue;
+      if (parts[i].head === parts[j].head || same(parts[i], parts[j])) { const old = keepSet.has(parts[i].head) && !keepSet.has(parts[j].head) ? j : i; drop.add(old); if (old === i) break; }
+    }
+  }
+  return { text: parts.filter((_, i) => !drop.has(i)).map((p) => p.body.join('\n')).join('\n'), removed: [...drop].map((i) => parts[i].head) };
 }
 export function withClaudeBlock(md, block) {
   const body = `${AUTO_START}\n${block}\n${AUTO_END}\n`;
@@ -260,7 +293,7 @@ export function writeSetup(dir, flow, cur, o = {}) {
     const served = answers.dashboard === 'local' || answers.dashboard === 'workstation';
     if (served || !room.title) { // 非公開のホスト・ファイルのときは、人が書いた room.json に触らない
       const was = JSON.stringify(room);
-      if (served) { room.reply_script = answers.receiver === 'server' ? '/_reply/reply.js' : undefined; room.approve = answers.receiver === 'server'; room.page_base = dashUrl(answers, server); }
+      if (served) { room.reply_script = answers.receiver === 'server' ? '/_reply/reply.js' : undefined; room.approve = answers.receiver === 'server'; if (setupLikeUrl(room.page_base, server)) room.page_base = dashUrl(answers, server); }
       if (!room.title) room.title = 'TAZUNA ダッシュボード';
       room.usage = { fat_tokens: 200000, brake_pct: 80, token_mode: 'careful', ...(room.usage || {}) }; // トークンの構えの既定（計画シート token_budget_20261204）
       if (JSON.stringify(room) !== was) put(rf, `${JSON.stringify(room, null, 2)}\n`, `ダッシュボードの設定: ${['reply_script', 'approve', 'page_base', 'title', 'usage'].filter((k) => room[k] !== undefined).map((k) => `${k}=${room[k]}`).join('・')}`);
@@ -288,6 +321,14 @@ export function writeSetup(dir, flow, cur, o = {}) {
         const fix = (blk) => (blk.includes(head) ? blk.replace(new RegExp(`${head.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\n[\\s\\S]*?(?=\n### |${AUTO_END.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`), `${want.replace(/\n+$/, '')}\n`) : blk.replace(AUTO_END, `${want}\n${AUTO_END}`));
         const next = m ? md.replace(AUTO_RE, fix) : withClaudeBlock(md, ['## tazuna の決まり', '', ...THREAD_RULES(dir)].join('\n'));
         put(cf, next, '印 tazuna:auto の間にスレッドの書き方');
+      }
+      // 印の間で同じ節が 2 つ並んでいたら前の版の方を消す（印の外は触らない）
+      let now = md; try { now = dry ? md : readFileSync(cf, 'utf8'); } catch { /* 無い */ }
+      const m2 = AUTO_RE.exec(now);
+      if (m2) {
+        let heads = []; try { const d = readJson(join(dir, 'delegation.json')); heads = (d?.items || []).map((x) => x.rule).filter(Boolean); } catch { /* 無い */ }
+        const dd = dedupeSections(m2[1], { keep: [THREAD_RULES(dir)[0].replace(/^### /, ''), ...heads] });
+        if (dd.removed.length) put(cf, now.replace(m2[1], () => dd.text), `印 tazuna:auto の間の前の版の節 ${dd.removed.length} 件を消す（${dd.removed.join('・')}）`);
       }
     }
   }

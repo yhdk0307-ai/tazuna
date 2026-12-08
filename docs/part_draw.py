@@ -562,11 +562,30 @@ def _gantt_html(data):
     return f'<div class="pt pt-gantt"><div class="gt" style="grid-template-rows:{rows};flex:1;max-height:max-content">{head}{mrow}{body}</div></div>'
 
 
+# 表が箱の高さに入りきらないとき、HTML で表の字を縮める（PPTX は入りきらないとき行と字を縮める。HTML は文字が折り返して
+# 行が伸びるので、CSS だけでは測れない。描いたあとに測って --pk（字の倍率・既定 1・下限 PK_MIN）を下げる）。
+# 発表ビューは非表示のスライドの大きさが 0 なので、見えたとき（ResizeObserver）にも測り直す。
+PK_MIN = 0.55
+FIT_JS = """(function(){
+var MIN=%s;
+function fit(pt){
+  var g=pt.querySelector('.pt-grid'); if(!g||!pt.clientHeight) return;
+  pt.style.removeProperty('--pk');
+  var k=1;
+  function over(){return g.scrollHeight>g.clientHeight+1||pt.scrollHeight>pt.clientHeight+1||g.scrollWidth>g.clientWidth+1;}
+  while(over()&&k>MIN){k=Math.round((k-0.05)*100)/100;pt.style.setProperty('--pk',k);}
+}
+var pts=[].slice.call(document.querySelectorAll('.pt'));
+if(typeof ResizeObserver==='function'){var ro=new ResizeObserver(function(es){es.forEach(function(e){fit(e.target);});});pts.forEach(function(p){ro.observe(p);});}
+else{pts.forEach(fit);window.addEventListener('resize',function(){pts.forEach(fit);});}
+})();""" % PK_MIN
+
+
 PART_CSS = """
 .fig.has-part .fig-box{border:0;background:none;align-items:stretch;justify-content:flex-start}
-.pt{width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;gap:.9cqw;font-size:var(--fs-body);line-height:1.45;color:var(--ink);text-align:left}
+.pt{width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;gap:.9cqw;font-size:calc(var(--fs-body) * var(--pk,1));line-height:1.45;color:var(--ink);text-align:left}
 /* 上下のつり合い: 表とガントは行を ROW_MAX まで高くして埋め、それでも余れば上下の真ん中に置く（PPTX も同じ） */
-.pt-grid{display:grid;column-gap:1.2cqw}
+.pt-grid{display:grid;column-gap:1.2cqw;min-height:0}
 .pt-c,.pt-h{display:flex;align-items:center}
 .pt-h{font-weight:700;padding:.35cqw 0;border-bottom:2px solid var(--ink)}
 .pt-c{padding:.45cqw 0;border-bottom:1px solid var(--line)}

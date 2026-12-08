@@ -1,25 +1,30 @@
-# 前の版から v1.28.1 へ上げる（入れ物を公開リポジトリから取り直す）
+# 前の版から今の版へ上げる（1 回のコマンドで全部）
 
-**どの版からでもこの手順だけで上がります。** 配布元のリポジトリは 2026-12-04 に履歴を作り直したので、前から持っている入れ物（`~/tazuna-pkg`）では `git pull` が通りません。入れ物だけ取り直し、使うリポジトリの中身は `--update` で置き換えます。
+**どの版からでもこの手順だけで上がります。** 人は Claude Code に「<このリポジトリの URL> の UPGRADE.md の先頭の節どおりに tazuna を上げて」と頼むだけです。AI は下を上から**そのまま**実行します（`<owner>` は渡された URL の持ち主）。配布元は公開なので、ログインもトークンも要りません。
 
-**人は Claude Code に「<このリポジトリの URL> の UPGRADE.md の先頭の節どおりに tazuna を上げて」と頼むだけです。** AI は下を上から実行します（`<owner>` は渡された URL の持ち主）。配布元は公開なので、ログインもトークンも要りません。消える設定はありません（`tazuna/hub/` の台帳・`tazuna.config.json`・人が書いた `registry.json`・`delegation.json`・`room.json` は触りません）。
+**AI への決まり: 部品・ファイル・手順を選んで飛ばさない。** 何を入れるかは `install.mjs --upgrade` が決めます（入っている部品を記録から見つけて全部入れ、新しい部品も入れる。`--parts` で減らせない）。止まったら、止まった行をそのまま人に見せます。
 
 ```bash
-mv ~/tazuna-pkg ~/tazuna-pkg.old                                   # 古い入れ物をよける（ZIP で入れた人も同じ）
+mv ~/tazuna-pkg ~/tazuna-pkg.old 2>/dev/null                       # 古い入れ物をよける（ZIP で入れた人も同じ。2026-12-04 に配布元の履歴を作り直したので git pull は通らない）
 git clone https://github.com/<owner>/tazuna.git ~/tazuna-pkg
-git -C ~/tazuna-pkg checkout v1.28.1                               # 版を固定するなら
 cd <使うリポジトリ>
-node ~/tazuna-pkg/install.mjs --update                             # 変わるファイルを見るだけ（書かない）
-node ~/tazuna-pkg/install.mjs --update --yes                       # 置き換える
-node .claude/skills/tazuna-auto/bin/auto.mjs setup --dir tazuna/hub --write             # 新しい問いがあれば聞いて止まる（Claude Code に「tazuna を立ち上げて」でも同じ）
-node .claude/skills/tazuna-auto/bin/auto.mjs setup --dir tazuna/hub --defaults --write  # 止まったら ★ で書く
-cat tools/tazuna/VERSION                                           # 確かめる: 1.28.1 と出る
-node .claude/skills/tazuna-auto/bin/auto.mjs room --dir tazuna/hub  # 確かめる: ダッシュボードが組み立てられる（✓ が出る）
-git add tools/tazuna .claude/skills tazuna/hub CLAUDE.md && git commit -m "tazuna v1.28.1 に上げる"
+node ~/tazuna-pkg/install.mjs --upgrade                            # これだけで全部（下の「中でしていること」）。0 で終われば上がっている
+git add tools/tazuna .claude/skills tazuna/hub CLAUDE.md && git commit -m "tazuna $(cat tools/tazuna/VERSION) に上げる"
 ```
 
-- `--update --yes` が「手で変えたファイルがある」と止まったら、名指しされたファイルを見比べ、要る変更をよけてから `--force` を付けます
-- 上げた後、うまく動いたら `~/tazuna-pkg.old` は消してかまいません。戻すときは、上げたコミットを `git revert` します
+**`--upgrade` の中でしていること**（人も AI も選ばない）:
+
+| 順 | すること | 人の手が要るとき |
+|---|---|---|
+| 1 | 入っている部品を `tools/tazuna/.installed.json` から見つけ、全部と新しい部品を入れる | なし |
+| 2 | 手で変えたファイルは止まらずに `tools/tazuna/.upgrade-backup/<版>/` へよけてから置き換える | よけたファイルの一覧が出る。要る変更は `tazuna.config.json`・`tazuna/` へ移す |
+| 3 | `tazuna/hub/setup.json` があれば立ち上げを書き直す（今の答えは引き継ぎ、新しい問いは ★。hub の決まり `ops/*.md` なども、手で変えていてもよけてから新しくする） | ★ で入れた問いが出る。変えるなら `setup --answer <問い>=<値> --write` |
+| 4 | 上げた後の点検 `upgrade-check`（無くなったコマンドの呼び出し・同じ節の重なり・セッションの名前の重なり・運用の型）とダッシュボードの組み立て | ✗ の行が出たら人に見せる |
+| 5 | 版が上がったかを確かめる | なし |
+
+- 消える設定はありません（`tazuna/hub/` の台帳・`tazuna.config.json`・人が書いた `registry.json`・`delegation.json`・`room.json` は触りません）
+- 定期実行の指示文（クラウドは `list_triggers`、アプリの定期実行は `[{"name":…,"prompt":…}]`）も照らすなら、上げた後に `node .claude/skills/tazuna-auto/bin/auto.mjs upgrade-check --dir tazuna/hub --triggers <JSON>`
+- 上げた後、うまく動いたら `~/tazuna-pkg.old` と `tools/tazuna/.upgrade-backup/` は消してかまいません。戻すときは、上げたコミットを `git revert` します
 - 版ごとの中身は [CHANGELOG.md](CHANGELOG.md)
 
 ---

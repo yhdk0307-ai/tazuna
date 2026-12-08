@@ -117,6 +117,22 @@ r = run4('--update', '--yes');
 ok('スキルが増えた更新は止めずに入る', r.status === 0 && read(REPO4, '.claude/skills/tazuna-new/bin/x.mjs') === 'x\n' && read(REPO4, '.claude/skills/tazuna-old/SKILL.md') === 'old\n', r.stdout + r.stderr);
 ok('増えたスキルも記録に入る', !!JSON.parse(read(REPO4, 'tools/tazuna/.installed.json')).files['.claude/skills/tazuna-new/SKILL.md']);
 
+// 8. 上げる（--upgrade）: 入っている部品を記録から見つけて全部入れる・手で変えたものはよけてから置き換える（止まらない・入れ忘れない）
+const REPO5 = join(TMP, 'repo5');
+mkdirSync(REPO5, { recursive: true });
+execFileSync('git', ['init', '--quiet'], { cwd: REPO5 });
+const run5 = (...args) => spawnSync(process.execPath, [join(PKG, 'install.mjs'), '--no-claude-md', ...args], { cwd: REPO5, encoding: 'utf8' });
+r = run5('--parts', 'engine,skills');
+ok('記録に入れた部品が残る', JSON.stringify(JSON.parse(read(REPO5, 'tools/tazuna/.installed.json')).parts.sort()) === '["engine","skills"]', read(REPO5, 'tools/tazuna/.installed.json'));
+write(PKG, 'VERSION', '1.1.0\n');
+write(PKG, 'engine/a.js', 'a5\n');
+write(PKG, 'skills/tazuna-new/SKILL.md', 'new2\n');
+write(REPO5, 'tools/tazuna/engine/b.js', 'b-mine5\n');
+r = run5('--upgrade', '--parts', 'engine');
+ok('上げる: --parts で減らしても、前に入れた部品（skills）も入る', r.status === 0 && read(REPO5, '.claude/skills/tazuna-new/SKILL.md') === 'new2\n' && read(REPO5, 'tools/tazuna/engine/a.js') === 'a5\n', r.stdout + r.stderr);
+ok('上げる: 手で変えたファイルで止まらず、よけてから置き換える', read(REPO5, 'tools/tazuna/engine/b.js') !== 'b-mine5\n' && read(REPO5, 'tools/tazuna/.upgrade-backup/1.1.0/tools/tazuna/engine/b.js') === 'b-mine5\n' && /よけてから置き換えました/.test(r.stdout), r.stdout);
+ok('上げる: tazuna-auto が無ければ立ち上げの書き直しは飛ばすと言う', /立ち上げの書き直しは飛ばしました/.test(r.stdout), r.stdout);
+
 rmSync(TMP, { recursive: true, force: true });
 const failed = results.filter((x) => !x.pass);
 for (const x of results) console.log(`${x.pass ? '✓' : '✗'} ${x.name}${x.pass || !x.extra ? '' : `\n    ${x.extra.trim().split('\n').join('\n    ')}`}`);
