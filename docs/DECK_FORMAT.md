@@ -32,10 +32,12 @@
 | `pillar` | 1 | 柱 | |
 | `evidence` | 1 | 根拠 | |
 | `point` | 1 | 要素（根拠をさらに分けたもの。根拠の下・要素の下に何段でも置ける） | |
-| `chapter` | 2 骨子 | 章名 | `section` = 軸①（章立ての型の値。例: 背景（課題）） |
+| `chapter` | 2 骨子 | 章名 | `section` = 軸①（章立ての型の値。例: 背景（課題））・`focus`（合いの手: 全体の構成図の何番目を強調するか。0 から。下の「合いの手」） |
 | `slide` | 2 | アクションタイトル | `layout`（8 種）・`minutes`・`notes`（話す原稿）・`lead`（結論 1 行。型 research。題の下・本文の大きさの太字で描く）・`columns`（列見出し。比較 2 つ・3 列 3 つ）・`column_style`（比較・3 列の列の書き方 `numbers` / `steps`）・`figure_grid`（図のみ・図＋説明で複数の図を n 列の格子に並べ、横を → でつなぐ。例: スクリーンショットやイラストの並び） |
-| `text` | 3 本文 | 1 文 | `role` = 軸②（結論・内容・考察・注釈・理由・補足・別案）・`mark`（図の ❶❷❸ を指す番号）・`column`（列の番号 0〜2・左から）・`math`（式。行形式の文字。例 `R = 1/2 ρ S V^2`。Word では数式＋式番号、スライドでは文の下に小さく添える。`DOCX.md`） |
-| `figure` | 3 | キャプション | `figure_type` = 軸③（グラフ・ダイアグラム・写真・イラスト・表）・`role`（任意）・`image`（画像 PNG / JPG）・`diagram`（図エンジンの図への参照）。どちらも deck のフォルダからの相対パス（`PPTX.md`）。段2の簡単なイラストは `icon`（図ツールのアイコン名・Tabler。例 `search` `filter` `wall` `puzzle`）で、ストーリーボードに大きなアイコン＋キャプションで描く。比較・3 列では `column` を付けると列の頭に置く。`source`（段3の最後に決める素材: `screenshot` 実物のスクショ・`photo` 写真・`generated` 画像生成・`drawn` AI が作図・`none` 図なし）・`request`（人に頼むもの・画像生成のプロンプト）・`interim: true`（いまの画像は仮置き＝差し替え待ち。素材リストに「仮の画像」と出る）。`sketch: true` はストーリーボードだけの下書き（スライド・PPTX には出さない）。アイコンはスライドには描かず、画像（`image`）が無い図は「写真を貼る」などの枠になる。`part`（部品帳 `parts/catalog.json` の部品の id。例 `axis_table` `harvey_ball_table` `gantt`）と `data`（部品の中身）で部品として描く。まだ描けない部品（`status: registered`）は枠に「部品: 名前」と出る。部品帳に無い id は警告 W_PART_UNKNOWN、`data` の形の誤りは W_PART_DATA（枠だけ出す）。描ける部品と `data` の形は `part_draw.py` の先頭（いまは `axis_table` 軸のある表・`harvey_ball_table` 評価表・`chevron_steps` 矢羽・`roadmap` ロードマップ・`gantt` ガント・`waterfall` ブリッジ・`stacked_bar` 積み上げ棒・`big_stat_pair` 大型数値の対比・`kpi_dashboard` KPI 一覧・`cycle` 循環・`scenario_lines_cagr` 折れ線・`comparison_table` 選択肢の比較表・`issue_cause_solution` 課題→原因→解決・`matrix_2x2` 2×2 マトリクス） |
+| `text` | 3 本文 | 1 文 | `role` = 軸②（結論・内容・考察・注釈・理由・補足・別案）・`mark`（図の ❶❷❸ を指す番号）・`column`（列の番号 0〜2・左から）・`math`（式。行形式の文字か TeX の一部。例 `R = 1/2 ρ S V^2`・`τ_D = \\frac{L}{R}`。添え字 `_`・上付き `^`・分数 `/`・`\\frac`・`\\sqrt`・ギリシャ文字の命令を組んで描く: Word は数式＋式番号、PowerPoint は文の下の行に数式、HTML は文の下に組んだ式。`math_linear.py`・`DOCX.md`） |
+| `figure` | 3 | キャプション | `figure_type` = 軸③（グラフ・ダイアグラム・写真・イラスト・表）・`role`（任意）・`image`（画像 PNG / JPG）・`diagram`（図エンジンの図への参照）。どちらも deck のフォルダからの相対パス（`PPTX.md`）。段2の簡単なイラストは `icon`（図ツールのアイコン名・Tabler。例 `search` `filter` `wall` `puzzle`）で、ストーリーボードに大きなアイコン＋キャプションで描く。比較・3 列では `column` を付けると列の頭に置く。`source`（段3の最後に決める素材: `screenshot` 実物のスクショ・`photo` 写真・`generated` 画像生成・`drawn` AI が作図・`none` 図なし）・`request`（人に頼むもの・画像生成のプロンプト）・`interim: true`（いまの画像は仮置き＝差し替え待ち。素材リストに「仮の画像」と出る）。`sketch: true` はストーリーボードだけの下書き（スライド・PPTX には出さない）。アイコンはスライドには描かず、画像（`image`）が無い図は「写真を貼る」などの枠になる。`part`（部品帳 `parts/catalog.json` の部品の id。例 `axis_table` `harvey_ball_table` `gantt`）と `data`（部品の中身）で部品として描く。まだ描けない部品（`status: registered`）は枠に「部品: 名前」と出る。部品帳に無い id は警告 W_PART_UNKNOWN、`data` の形の誤りは W_PART_DATA（枠だけ出す）。描ける部品と `data` の形は `part_draw.py` の先頭（いまは `axis_table` 軸のある表・`harvey_ball_table` 評価表・`chevron_steps` 矢羽・`roadmap` ロードマップ・`gantt` ガント・`waterfall` ブリッジ・`stacked_bar` 積み上げ棒・`big_stat_pair` 大型数値の対比・`kpi_dashboard` KPI 一覧・`cycle` 循環・`scenario_lines_cagr` 折れ線・`comparison_table` 選択肢の比較表・`issue_cause_solution` 課題→原因→解決・`matrix_2x2` 2×2 マトリクス）。`map: true` は全体の構成図（合いの手の元。1 枚だけ） |
+
+**合いの手**（研究の説明の作法 `RESEARCH.md` §2）: 全体の構成図を部品 `chevron_steps`・`roadmap`・`cycle` のどれかで描き、その figure に `map: true` を付ける。章に `focus`（構成図の段の番号）を書くと、ビルダーがその章の頭に「同じ構成図で、その段だけを強調したスライド」を足す（HTML・PPTX とも。正本には書かない・番号は詰め直す）。構成図が無い・部品が違う・番号が範囲外は `W_AITE`。
 
 ### 正式な指定（後処理でしていた書き方）
 
@@ -84,6 +86,8 @@
 
 旧 `column_marks`（❶❷❸）は `column_style` に置き換えた。`true` は `numbers` として読む（❶❷❸ は描かない）。
 
+**取り込み元**: 説明ページから起こした deck（tazuna-explain の `explain.mjs deck`）は `project.tazuna.source`（`explain`＝説明ページの id・`imported_at`）を持ち、確認ビューの題の下に「元: 説明ページ <id>」が出る。起こした各ノードの `props.gen` は起こした時の中身の印で、人が直したノードを見分ける（作り直しで上書きしない）。
+
 ## 線（graph.edges）
 
 | rel | from → to | 意味 |
@@ -127,7 +131,7 @@
 | 優先度 | 意味 | 警告 |
 |---|---|---|
 | **要対応** | 出す前に必ず直す | `W_TODO`（未確定の印が残っている）`W_TITLE_MISSING` `W_COLUMNS`（列見出しの数が列の数と違う・空の見出し・無い列を指す文）`W_TIME`（時間の合計 ≠ 持ち時間）`W_SCRIPT_TIME`（原稿の字数から出した時間が持ち時間を超えた。1 分 `notes_chars_per_minute` 字・既定 300。印だけの行・「メモ:」の行は数えない） |
-| **確認** | 直すか、あえて崩すか決める | `W_TITLE_LONG` `W_LEAD_LONG`（結論の行の字数）`W_BODY_COUNT` `W_BODY_LONG` `W_COLUMN_HEAD_LONG`（列見出しの字数）`W_NOTES_LONG` `W_NO_FIGURE`（図＋説明・図のみで図が無い）`W_EMPTY_CHAPTER` `W_SECTION`（章立ての型に無い位置）`W_NO_FROM`（根拠がつながっていない）`W_TREE_DRIFT`（段 2 以降。スライドの題・本文・ノートのどれにも、つながった根拠の言葉がほとんど無い＝ツリーかスライドが古い。根拠 3 本以上を束ねるスライドは見ない）`W_CAPTION_DUP`（図の注釈が本文や図の中の文をほぼそのまま繰り返す。注釈は出典・注意書きだけ） |
+| **確認** | 直すか、あえて崩すか決める | `W_TITLE_LONG` `W_LEAD_LONG`（結論の行の字数）`W_BODY_COUNT` `W_BODY_LONG` `W_COLUMN_HEAD_LONG`（列見出しの字数）`W_NOTES_LONG` `W_NO_FIGURE`（図＋説明・図のみで図が無い）`W_EMPTY_CHAPTER` `W_SECTION`（章立ての型に無い位置）`W_NO_FROM`（根拠がつながっていない）`W_TREE_DRIFT`（段 2 以降。スライドの題・本文・ノートのどれにも、つながった根拠の言葉がほとんど無い＝ツリーかスライドが古い。根拠 3 本以上を束ねるスライドは見ない）`W_CAPTION_DUP`（図の注釈が本文や図の中の文をほぼそのまま繰り返す。注釈は出典・注意書きだけ）`W_EMPTY_BULLET`（空の項目）`W_WORDING`（言い換え表 tazuna-wording の左の語。題・本文・結論・ノート・注・列見出し）。型の `rules` に挙げたときだけ: `W_TITLE_PAREN`（`no_paren_title`・題の括弧の注釈）`W_CAPTION_LONG`（`caption_two_lines`・図の下の注が 2 行超）`W_MATH_INLINE`（`math_typeset`・添え字やべき乗を地の文で書いた疑い。式は `props.math`）`W_MARK_MIX`（`one_mark_system`・❶ の印と ①・(1) などの別の番号が 1 ページに混在）。型 research は 4 つとも有効 |
 | **参考** | 知っておけばよい | `W_UNUSED_EVIDENCE`（その根拠・要素も、その下の要素も、どのスライドからも使われていない。枝の根元にだけ出す）`W_TREE_DEEP`（構成ツリーが 8 段を超えた。主張が 0 段目）`W_STAGE_MISSING`（`project.tazuna.stage` が無い） |
 
 - `W_NO_FROM` は根拠を求めない所では**出さない**: レイアウトの `expects_from: false`（表紙・章扉・まとめ）、章立ての型の `no_from_sections`（例: 表紙・自己紹介・行動喚起の章）、

@@ -192,6 +192,9 @@ details.sec>*:not(summary){margin-left:0;padding-left:1.6em}
 .turn .ord{position:static;display:block;text-align:left;font-size:11px;letter-spacing:.2em;color:var(--warn);font-weight:400;margin-bottom:4px}
 .turn .ord::before{content:"NO. "}
 .turn .who{font-size:11px;letter-spacing:.12em;color:var(--sub);margin-bottom:6px}
+.mail .sig{margin-left:8px;letter-spacing:0;white-space:nowrap}.mail .sig .dot{color:var(--sub);font-size:12px;margin-right:1px;cursor:help}.mail .sig .dot.on{color:var(--accent,#1a8f6f)}.mail.stall .who b,.mail.stall .age{color:var(--warn,#b3261e)}
+.turn .sig{margin-left:10px;letter-spacing:0;white-space:nowrap;display:inline-flex;align-items:center;gap:3px;vertical-align:middle}.turn .sig .dot,.track-legend .dot{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:17px;height:17px;border:1.4px solid var(--sub,#999);border-radius:50%;color:var(--sub,#999);font-size:10px;font-weight:600;line-height:1;cursor:help;letter-spacing:0}.turn .sig .dot.on{background:var(--accent,#1a8f6f);border-color:var(--accent,#1a8f6f);color:#fff}.turn .sig[data-sig=chat] .dot.on{background:#2f6fb5;border-color:#2f6fb5}.turn .sig .dot.skip{opacity:.3;border-style:dashed}.chat{display:inline-block;margin-left:4px;padding:0 5px;border-radius:3px;background:#2f6fb5;color:#fff;font-size:10.5px;line-height:16px;letter-spacing:0}.track-legend{margin:4px 0 12px;max-width:520px}.track-legend .tl-row{display:flex}.track-legend .tl{flex:1;display:flex;flex-direction:column;align-items:center;position:relative;font-size:10.5px;text-align:center;line-height:1.3;padding:0 3px}.track-legend .tl+.tl::before{content:'';position:absolute;top:8px;right:calc(50% + 12px);width:calc(100% - 24px);border-top:1px solid var(--line,#ccc)}.track-legend .dot{border-color:var(--accent,#1a8f6f);color:var(--accent,#1a8f6f);cursor:default;margin-bottom:3px}.track-legend .tl-chat{margin-top:6px;font-size:10.5px}.track-legend .tl-chat .chat{margin-left:0}.turn.prog{font-size:13px;padding:8px 0;opacity:.8}.turn.prog .who{margin-bottom:2px}.turn.prog .q{font-size:13px;font-weight:400}.turn .ord.prog-tag::before{content:none}.turn .ord.prog-tag{color:var(--accent,#1a8f6f);margin-right:8px}
+.turn .why-ask{font-size:13px;margin:4px 0 8px;color:var(--ink,#222)}.turn .qa{margin-top:8px;font-size:12.5px}.turn .qa-q,.turn .qa-a{margin:3px 0;padding:4px 8px;border-left:3px solid var(--line,#ccc);background:rgba(127,127,127,.06)}.turn .qa-a{border-left-color:var(--accent,#1a8f6f)}.turn .qa-btns{display:flex;gap:12px;align-items:center;margin-top:4px}.turn .qa-btns a,.turn .qa-btns button{font-size:12px}.turn .qa-ask{background:none;border:1px solid var(--line,#ccc);border-radius:4px;padding:2px 10px;cursor:pointer;color:inherit}.turn .qa-form textarea{width:100%;box-sizing:border-box;margin-top:6px;font:inherit;font-size:13px}.turn .qa-form button{font-size:12px;margin-top:4px}.turn .meta a.gh{font-size:11.5px;margin-left:4px}.turn .guess{display:inline-block;margin-right:6px;padding:0 5px;border:1px dashed var(--sub,#999);border-radius:3px;font-size:10.5px;line-height:15px;color:var(--sub,#999)}
 .turn{font-size:16px;color:var(--ink);line-height:1.7}
 .turn .ans{gap:10px;margin-top:14px}
 .turn [data-choose]{font-size:13px;letter-spacing:.08em;min-height:40px;padding:8px 18px;border:1px solid var(--ink);background:transparent;color:var(--ink);border-radius:0}
@@ -226,7 +229,7 @@ h2{font-size:13px;font-weight:400;letter-spacing:.3em;color:var(--ink)}
 h2 .no{font-size:11px;letter-spacing:.2em;color:var(--sub);margin-right:1.6em}
 .rate button{font-size:13px;letter-spacing:.08em;min-height:40px;padding:8px 18px;border:1px solid var(--ink);color:var(--ink);border-radius:0}
 .top .goal{font-size:15px}
-/* 札: 選択肢ごとに「押すと何が起きるか」。推奨は線を太く・「推奨」の小さな印 */
+/* カード: 選択肢ごとに「押すと何が起きるか」。推奨は線を太く・「推奨」の小さな印 */
 .turn .q{font-size:16px;line-height:1.8;color:var(--ink)}
 .ans.opts{display:flex;flex-direction:column;align-items:stretch;gap:10px;margin-top:14px}
 .opt{display:flex;gap:14px;align-items:center}
@@ -236,9 +239,14 @@ h2 .no{font-size:11px;letter-spacing:.2em;color:var(--sub);margin-right:1.6em}
 .opt.rec [data-choose]{border-width:2px}
 .opt .tag{display:inline-block;font-size:10px;letter-spacing:.2em;color:var(--warn);border:1px solid var(--warn);padding:1px 6px;margin-right:8px;vertical-align:1px}
 .turn .why{font-size:13px;color:var(--sub);margin-top:10px}
+.turn .q .age{color:#fff;background:var(--warn);border-radius:4px;padding:1px 6px;font-size:12px}
+.answer-here{margin:4px 0 10px}
 .turn details.det{margin-top:10px}
 .turn details.det>summary{font-size:12px;letter-spacing:.2em;color:var(--sub);cursor:pointer}
 .turn details.det p,.turn details.det li{font-size:13px;line-height:1.8;color:var(--body);margin:6px 0}
+.turn details.det .brief-h{font-size:12px;font-weight:700;letter-spacing:.04em;margin:12px 0 2px}
+.turn details.det .brief-fig{margin:12px 0 4px;max-width:720px}
+.turn details.det .brief-fig svg{width:100%;height:auto}
 .turn .links a+a{margin-left:1.6em}
 @media (max-width:600px){.opt{flex-direction:column;align-items:flex-start;gap:4px}.opt [data-choose]{flex:none}}
 .toc .badge{background:none;color:#ff8f8a;padding:0;min-width:0;font-size:13px}
@@ -259,7 +267,7 @@ details.prj>summary h3{font-weight:600;letter-spacing:0}
 .th .role{font-weight:600;letter-spacing:0;color:#14201a}
 .meta,.th .tstat{letter-spacing:0;color:#4a5550}
 .cnt{letter-spacing:.05em}
-/* 札（2026-11-20）: 番号は灰色で場所と同じ行。中身は 1 字下げ。選択肢は横に並べる（最後は「その他」） */
+/* カード（2026-11-20）: 番号は灰色で場所と同じ行。中身は 1 字下げ。選択肢は横に並べる（最後は「その他」） */
 .turn .who{display:block;font-size:13px;letter-spacing:0;color:#5d6862;margin-bottom:6px}
 .turn .ord{position:static;display:inline;font-size:13px;letter-spacing:.04em;color:#8a948f;font-weight:600;margin:0 .8em 0 0}
 .turn .body{padding-left:1em}
@@ -271,7 +279,7 @@ details.prj>summary h3{font-weight:600;letter-spacing:0}
 .opt .then{font-size:13px;line-height:1.6;color:#4a5550;padding:0 2px}
 .opt .tag{display:inline-block;margin:0 6px 2px 0}
 @media (max-width:600px){.opt [data-choose],.opt .btn{font-size:14px;padding:8px 6px}}
-/* 札の選択肢 = 縦長の看板（2026-11-20）。幅は固定で横に並べ、中に名前と説明。札全体を押す */
+/* カードの選択肢 = 縦長の看板（2026-11-20）。幅は固定で横に並べ、中に名前と説明。カード全体を押す */
 .turn .ans.opts{display:flex;flex-direction:row;flex-wrap:wrap;gap:12px;margin-top:12px;align-items:stretch}
 .turn .ans.opts .opt{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;width:200px;min-height:150px;padding:14px 14px 16px;border:1.5px solid #c9d0cc;border-radius:10px;background:#fff;color:#2f3a34;cursor:pointer;text-align:left;font-family:inherit;text-decoration:none;transition:background .15s,border-color .15s}
 .turn .ans.opts .opt:hover{border-color:var(--hero)}
@@ -291,7 +299,7 @@ details.prj>summary h3{font-weight:600;letter-spacing:0}
 .live.wait{background:#fff;color:#b3261e;border:1px solid #b3261e;padding:3px 7px}
 .live.idle,.live.end{background:#eef1ef;color:#6b7570;font-weight:400}
 .live.sched{background:#eef3fa;color:#3b5b85;font-weight:400;border:1px dashed #9fb3cf;padding:3px 7px} /* 定期待ち: 次の定期実行を待つだけ。人の番ではない */
-/* スレッドの行は列をそろえる: ID ｜ 名前 ｜ 状態の札 ｜ 説明（ステータス）。案件のカード等は名前の列から下に */
+/* スレッドの行は列をそろえる: ID ｜ 名前 ｜ 状態の印 ｜ 説明（ステータス）。案件のカード等は名前の列から下に */
 .th{display:grid;grid-template-columns:5em minmax(0,11em) 6.5em minmax(0,1fr) 8em;column-gap:16px;align-items:baseline}
 .th>*{grid-column:2/-1}
 .th>.c-ln{grid-column:5;grid-row:1/span 3;display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:13px}
@@ -355,6 +363,15 @@ details.prj>summary h3 .code{display:inline-block;min-width:3em}
 .grp-t .meta{font-size:12px}
 .lapse .who{display:block;font-size:13px;letter-spacing:.04em;color:var(--warn);font-weight:600;margin-bottom:4px}
 .lapse .q{font-size:16px}
+/* 条件付き承認（2026-12-08 approval_cards_20261208）: 選択肢の下に小さく。押すと 1 行の欄。閉じている間カードの大きさは今のまま */
+.turn .ans.opts .optw{display:flex;flex-direction:column;gap:4px;width:200px}
+.turn .ans.opts .optw .opt{width:100%;flex:1}
+.turn .ans.opts .cond{all:unset;cursor:pointer;align-self:center;font-size:12px;color:var(--acc);padding:2px 8px;border-bottom:1px dotted var(--acc)}
+.turn .ans.opts .cond:disabled{opacity:.45;cursor:default}
+.turn .cond-form{margin-top:10px;padding:10px 12px;border:1.5px dashed #c9d0cc;border-radius:8px;font-size:13px}
+.turn .cond-form .cond-h{font-weight:600;margin-bottom:6px}
+.turn .cond-form input{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:6px 8px;margin-bottom:6px}
+@media (max-width:600px){.turn .ans.opts .optw{width:calc((100% - 16px)/3)}.turn .ans.opts .optw .opt{width:100%}}
 </style>
 </head>
 <body>

@@ -31,32 +31,32 @@ const W = (r, f, v) => { mkdirSync(dirname(join(r, f)), { recursive: true }); wr
   ok('空: setup.json に版と新しい問いの答え（project・roles・preset・explainer）', su.version === '1.2.0' && su.answers.project === 'tazuna' && su.answers.roles === 'all' && su.answers.preset === 'standard' && su.answers.explainer === 'on', JSON.stringify(su.answers));
   const reg = J(r, `${H}/registry.json`);
   ok('空: registry.json に P1 と 6 役', reg.projects.length === 1 && reg.projects[0].code === 'P1' && reg.projects[0].threads.length === 6, JSON.stringify(reg).slice(0, 200));
-  ok('空: registry の新しいプロジェクトは番人で起こす（wake: watcher）', reg.projects[0].wake?.type === 'watcher', JSON.stringify(reg.projects[0].wake));
+  ok('空: registry の新しいプロジェクトに wake（番人の名残）を書かない', reg.projects[0].wake === undefined, JSON.stringify(reg.projects[0].wake));
   const del = J(r, `${H}/delegation.json`);
   ok('空: delegation.json は標準 23 件から duet だけの 2 件を除いた 21 件', del.items.length === 21 && !del.items.some((x) => x.id === 'secretary-press'), String(del.items.length));
   const md = readFileSync(join(r, 'CLAUDE.md'), 'utf8');
   ok('空: CLAUDE.md の印の間に決まりの節', /tazuna:auto:start/.test(md) && /### 研究の案件/.test(md) && /tazuna:auto:end/.test(md));
-  ok('空: CLAUDE.md の印の間にスレッドの書き方（札の id をそのまま answered へ・waiting に札の id）', /### スレッドのステータスと札/.test(md) && /札の id をそのまま/.test(md));
+  ok('空: CLAUDE.md の印の間にスレッドの書き方（カードの id をそのまま answered へ・waiting にカードの id）', /### スレッドのステータスとカード/.test(md) && /カードの id をそのまま/.test(md));
   const dl = auto(r, 'delegation', '--dir', H);
   ok('空: auto.mjs delegation が通る（見出しの実在まで）', dl.status === 0, dl.stdout.slice(-300));
   ok('空: operations.json・ops のひな形が置かれ、受け取り箱に seen', J(r, `${H}/operations.json`).duties.find((d) => d.id === 'inbox').seen === 'handoff' && existsSync(join(r, H, 'ops/hub-duty.md')));
   ok('空: auto.mjs threads・ops が通る', auto(r, 'threads', '--dir', H).status === 0 && auto(r, 'ops', '--dir', H).status !== 2);
   auto(r, 'init', 'demo', '--dir', H);
-  ok('空: 新しい案件の brief.yaml に常駐説明者（keep_going）', /^keep_going: \{ every_hours: 1, per_day: 8/m.test(readFileSync(join(r, H, 'demo/brief.yaml'), 'utf8')));
+  ok('空: 新しい案件の brief.yaml に常駐説明者（keep_going）', /^keep_going: \{ every_minutes: 55, per_day: 8/m.test(readFileSync(join(r, H, 'demo/brief.yaml'), 'utf8')));
   const again = auto(r, 'setup', '--dir', H, '--write');
   ok('空: もう一度 --write しても registry・delegation・CLAUDE.md は変わらない', !/registry\.json|delegation\.json|CLAUDE\.md/.test(again.stdout.split('## 変えたもの')[1] || ''), again.stdout.slice(-300));
   { // 前の版（v1.2.4）の節は差し替える: 古い行が消え、定期実行の名前の決まりが 1 つだけ入る。人の文と他の節は残る
-    const old = readFileSync(join(r, 'CLAUDE.md'), 'utf8').replace(/### スレッドのステータスと札\n[\s\S]*?(?=\n### |<!-- tazuna:auto:end)/, '### スレッドのステータスと札\n\n- 古い 1 行\n');
+    const old = readFileSync(join(r, 'CLAUDE.md'), 'utf8').replace(/### スレッドのステータスとカード\n[\s\S]*?(?=\n### |<!-- tazuna:auto:end)/, '### スレッドのステータスとカード\n\n- 古い 1 行\n');
     W(r, 'CLAUDE.md', `# 人の文\n\n${old}`);
     auto(r, 'setup', '--dir', H, '--defaults', '--write');
     const nw = readFileSync(join(r, 'CLAUDE.md'), 'utf8');
-    ok('空: 前の版の「スレッドのステータスと札」は差し替わる（古い行が消え、定期実行の名前が 1 回・人の文と研究の節は残る）', !/古い 1 行/.test(nw) && (nw.match(/\[Scheduled\] <プロジェクトの番号>/g) || []).length === 1 && nw.startsWith('# 人の文') && /### 研究の案件/.test(nw), nw.slice(-600));
+    ok('空: 前の版の「スレッドのステータスとカード」は差し替わる（古い行が消え、定期実行の名前が 1 回・人の文と研究の節は残る）', !/古い 1 行/.test(nw) && (nw.match(/\[Scheduled\] <プロジェクトの番号>/g) || []).length === 1 && nw.startsWith('# 人の文') && /### 研究の案件/.test(nw), nw.slice(-600));
   }
   auto(r, 'setup', '--dir', H, '--answer', 'explainer=off');
   auto(r, 'init', 'demo2', '--dir', H);
   ok('空: 常駐説明者を off に選び直すと、新しい案件に keep_going を書かない', !/keep_going/.test(readFileSync(join(r, H, 'demo2/brief.yaml'), 'utf8').replace(/^#.*$/mg, '')));
   const sm = auto(r, 'setup', '--dir', H, '--answer', 'preset=small');
-  ok('空: 承認条件を控えめに選び直すと delegation は 6 件・CLAUDE.md の印の間も置き換わる', J(r, `${H}/delegation.json`).items.length === 6 && !/### 研究の案件/.test(readFileSync(join(r, 'CLAUDE.md'), 'utf8')), sm.stdout.slice(-300));
+  ok('空: 承認条件を控えめに選び直すと delegation は 9 件・CLAUDE.md の印の間も置き換わる', J(r, `${H}/delegation.json`).items.length === 9 && !/### 研究の案件/.test(readFileSync(join(r, 'CLAUDE.md'), 'utf8')), sm.stdout.slice(-300));
   rmSync(r, { recursive: true, force: true });
 }
 
@@ -76,7 +76,7 @@ const W = (r, f, v) => { mkdirSync(dirname(join(r, f)), { recursive: true }); wr
   const w = auto(r, 'setup', '--dir', H, '--defaults', '--write');
   ok('v1.0.0: --defaults --write が 0', w.status === 0, w.stderr);
   const md1 = readFileSync(join(r, 'CLAUDE.md'), 'utf8');
-  ok('v1.0.0: registry・delegation・room.json は人が書いたまま、CLAUDE.md は人の文の後ろに印の間（スレッドの書き方だけ）を足す', JSON.stringify(J(r, `${H}/registry.json`)) === JSON.stringify(reg0) && JSON.stringify(J(r, `${H}/delegation.json`)) === JSON.stringify(del0) && J(r, `${H}/room.json`).title === '私のダッシュボード' && md1.startsWith('# 私の指示\n') && /### スレッドのステータスと札/.test(md1) && !/### 研究の案件/.test(md1), md1.slice(0, 300));
+  ok('v1.0.0: registry・delegation・room.json は人が書いたまま、CLAUDE.md は人の文の後ろに印の間（スレッドの書き方だけ）を足す', JSON.stringify(J(r, `${H}/registry.json`)) === JSON.stringify(reg0) && JSON.stringify(J(r, `${H}/delegation.json`)) === JSON.stringify(del0) && J(r, `${H}/room.json`).title === '私のダッシュボード' && md1.startsWith('# 私の指示\n') && /### スレッドのステータスとカード/.test(md1) && !/### 研究の案件/.test(md1), md1.slice(0, 300));
   const rr = auto(r, 'setup', '--dir', H, '--answer', 'roles=all');
   const reg1 = J(r, `${H}/registry.json`);
   ok('v1.0.0: 役を選び直すと、無い役だけを足す（人の役は残す・番号は P2）', reg1.projects[0].threads[0].role === '統括' && reg1.projects[0].threads.length === 6 && reg1.projects[0].threads.some((t) => t.code === 'P2-40'), rr.stdout.slice(-300));
@@ -90,10 +90,10 @@ const W = (r, f, v) => { mkdirSync(dirname(join(r, f)), { recursive: true }); wr
   W(r, `${H}/setup.json`, old);
   const nx = JSON.parse(auto(r, 'setup', '--dir', H, '--json').stdout);
   ok('v1.1.0: 次に聞くのは新しい問い（wake）', nx.next && nx.next.id === 'wake', JSON.stringify(nx.next));
-  const w = auto(r, 'setup', '--dir', H, '--answer', 'wake=watcher,project=会社の研究,roles=research,preset=standard,explainer=light');
+  const w = auto(r, 'setup', '--dir', H, '--answer', 'wake=fire,project=会社の研究,roles=research,preset=standard,explainer=light');
   const su = J(r, `${H}/setup.json`);
   ok('v1.1.0: 古い答え・server・keep の行はそのまま', su.answers.leads === 'local' && su.answers.dashboard === 'workstation' && su.server.port === 9000 && su.server.allow[0] === '10.0.0.5' && su.places.find((p) => p.id === 'secb').where === '人が決めた', JSON.stringify(su).slice(0, 300));
-  ok('v1.1.0: 研究の役だけの registry と、duet の件を含む delegation 20 件', J(r, `${H}/registry.json`).projects[0].threads.length === 3 && J(r, `${H}/delegation.json`).items.length === 20, w.stdout.slice(-300));
+  ok('v1.1.0: 研究の役だけの registry と、duet の件を含む delegation 23 件', J(r, `${H}/registry.json`).projects[0].threads.length === 3 && J(r, `${H}/delegation.json`).items.length === 23, w.stdout.slice(-300));
   ok('v1.1.0: 手元のサーバーなので room.json に approve: true', J(r, `${H}/room.json`).approve === true);
   auto(r, 'init', 'demo', '--dir', H);
   ok('v1.1.0: 控えめの常駐説明者（2 時間おき・4 回）', /^keep_going: \{ every_hours: 2, per_day: 4/m.test(readFileSync(join(r, H, 'demo/brief.yaml'), 'utf8')));

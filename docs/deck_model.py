@@ -59,6 +59,9 @@ WARNING_LEVELS = {
     "W_SCRIPT_TIME": "要対応", "W_TREE_DRIFT": "確認", "W_CAPTION_DUP": "確認",
     "W_MULTI_SENTENCE": "確認", "W_TRAILING_PERIOD": "参考", "W_TITLE_DESU_MASU": "確認", "W_CALLOUT_BAND": "確認", "W_PART_UNKNOWN": "要対応", "W_PART_DATA": "要対応",
     "W_HUMAN_CHANGED": "確認",
+    "W_EMPTY_BULLET": "確認", "W_WORDING": "確認",
+    "W_TITLE_PAREN": "確認", "W_CAPTION_LONG": "確認", "W_MATH_INLINE": "確認", "W_MARK_MIX": "確認",
+    "W_AITE": "確認",
 }
 # 文の終わり（後ろにまだ文字が続くもの）。1 項目に何文あるかを数える
 # タイトルの です／ます止め（コンサル資料の規約）
@@ -67,6 +70,29 @@ SENTENCE_END_RE = re.compile(r"[。！？!?](?=\s*\S)")
 DRIFT_MIN = 0.1         # 根拠の言葉（2 文字の組）がこの割合より少ししか題に無ければ W_TREE_DRIFT
 CAPTION_DUP_MIN = 0.8   # 注釈の言葉がこの割合以上 本文・図の中の 1 つの文にあれば W_CAPTION_DUP
 CAPTION_DUP_CHARS = 12  # これより短い注釈（図の名前）は見ない
+# 研究の説明の作法（tazuna-docs/RESEARCH.md）の検査。型の rules に挙げたものだけ効く
+PAREN_RE = re.compile(r"[（(][^）)]*[）)]")                     # 題の括弧の注釈（no_paren_title）
+CAPTION_MAX_LINES = 2                                             # 図の下の注は 2 行以内（caption_two_lines）
+CAPTION_LINE_CHARS = 45                                           # 1 行の字数の目安（全角）
+MATH_INLINE_RE = re.compile(r"(?<![\w/.])[A-Za-z\u0370-\u03ff]{1,6}_[A-Za-z0-9{\u0370-\u03ff]|[A-Za-z0-9)\]]\^[A-Za-z0-9{(\-]")  # 添え字・べき乗を地の文で書いた疑い（math_typeset）
+SUB_TOKEN_RE = re.compile(r"(?<![\w/.])[A-Za-z\u0370-\u03ff]{1,6}_[\w{\u0370-\u03ff][\w{}\u0370-\u03ff]*")
+POW_RE = re.compile(r"[A-Za-z0-9)\]]\^[A-Za-z0-9{(\-]")
+
+
+def math_inline_hit(text):
+    """添え字・べき乗を地の文で書いた疑いの語を返す（無ければ None）。
+    snake_case の名前（全部小文字で、_ で切った各部が 2 字以上: cad_kit・boat_model）とバッククォートの中は式ではないので外す（2026-12-05 P4 の指摘: 24 件中 22 件が名前）。"""
+    t = re.sub(r"`[^`]*`", "", text or "")
+    for m in SUB_TOKEN_RE.finditer(t):
+        tok = m.group(0)
+        if tok == tok.lower() and all(len(x) >= 2 for x in tok.split("_")):
+            continue
+        return tok
+    m = POW_RE.search(t)
+    return m.group(0) if m else None
+OTHER_MARKS_RE = re.compile(r"[①-⑳]|[（(]\d{1,2}[）)]")         # ❶ の印と別の番号の系統（one_mark_system）
+# 言い換え表（tazuna-wording）。リポジトリ直下から読む。同じ from はリポジトリの表が勝つ
+WORDING_TABLES = (".claude/skills/tazuna-wording/terms.json", "tazuna/wording.json")
 SCRIPT_RATE = 300       # 原稿の読む速さ（字/分）。型の limits.notes_chars_per_minute が優先
 BODY_SIZES = ("body", "caption")   # スライドの本体の文の大きさ（props.body_size。小さな図を大きく見せるとき caption）
 COLUMN_STYLES = ("numbers", "steps")  # 比較・3 列の列の書き方（numbers = 数字 01 02 03・既定 ／ steps = 丸と線の手順）
@@ -500,6 +526,69 @@ def split_columns(body, layout):
     return cols, callout
 
 
+def load_wording(root="."):
+    """言い換え表（種＋リポジトリ）を {replace: [{from, to, note}], readings: [{term, read}]} で返す。表が無ければ空。"""
+    import json as _json
+    from pathlib import Path as _P
+    rep, rd = {}, {}
+    for rel in WORDING_TABLES:
+        f = _P(root) / rel
+        if not f.is_file():
+            continue
+        try:
+            t = _json.loads(f.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        for r in t.get("replace") or []:
+            if r.get("from") and r.get("to"):
+                rep[r["from"]] = r
+        for r in t.get("readings") or []:
+            if r.get("term") and r.get("read"):
+                rd[r["term"]] = r
+    return {"replace": list(rep.values()), "readings": list(rd.values())}
+
+
+def apply_readings(text, readings):
+    """読み上げる文に、読みの表の読みを当てる（長い語から）。"""
+    for r in sorted(readings, key=lambda r: -len(r["term"])):
+        text = text.replace(r["term"], r["read"])
+    return text
+
+
+AITE_PARTS = ("chevron_steps", "roadmap", "cycle")   # focus（番号）で 1 か所を強調できる部品
+
+
+def raw_nodes(raw):
+    ns = raw["graph"]["nodes"]
+    return list(ns.values()) if isinstance(ns, dict) else ns
+
+
+def aite_slide(amap, ch, no, sec, typedef, warn):
+    """章の props.focus（構成図の部品の番号）があれば、その章の頭に置く合いの手のスライド（生成物・正本には書かない）。"""
+    f = props(ch).get("focus")
+    if f is None:
+        return None
+    if amap is None:
+        warn("W_AITE", "章に focus がありますが、全体の構成図（figure の props.map: true）がありません")
+        return None
+    mp = props(amap)
+    data = mp.get("data") or {}
+    n_items = len(data.get("steps") or data.get("phases") or [])
+    if mp.get("part") not in AITE_PARTS:
+        warn("W_AITE", f"全体の構成図は部品 {'・'.join(AITE_PARTS)} のどれかにします（強調する所を番号で選べる部品）")
+        return None
+    if not isinstance(f, int) or not 0 <= f < n_items:
+        warn("W_AITE", f"章の focus は 0〜{n_items - 1} の番号にします（構成図の何番目を強調するか）")
+        return None
+    sid = f"{ch['id']}__aite"
+    node = {"id": sid, "name": ch.get("name", ""), "props": {"kind": "slide", "layout": "figure_only", "minutes": 0, "expects_from": False, "generated": "aite"}}
+    fig = {"id": f"{amap['id']}__{ch['id']}", "name": amap.get("name", ""),
+           "props": dict(mp, data=dict(data, focus=f), map=False, generated="aite", caption="")}
+    return {"node": node, "no": no, "chapter": ch, "chapter_section": sec, "layout": _layout(typedef, "figure_only"), "title": node["name"], "lead": "",
+            "body": [], "figures": [fig], "notes_text": "", "notes": [], "appendix_items": [], "from": [], "aite": True,
+            "columns": [], "callout": []}
+
+
 def count_levels(warnings):
     """警告の優先度別の件数 → '要対応 2・確認 9・参考 3'（0 件の優先度も出す）。"""
     return "・".join(f"{lv} {sum(1 for w in warnings if w.get('level') == lv)}" for lv in LEVELS)
@@ -530,11 +619,17 @@ def plan(raw, typedef):
             if cur is None or text_hash(cur) != h:
                 warn("W_HUMAN_CHANGED", nid, None, f"人が直した文（{part}）が書き換わっています。人の直しは上書きしない（直すなら人の直しとして --apply で入れる）")
     chapters, slides = [], []
+    # 合いの手（RESEARCH.md §2）: 全体の構成図（figure の props.map: true・部品）を、章の頭に章の focus だけ強調して置く
+    amap = next((n for n in raw_nodes(raw) if kind_of(n) == "figure" and props(n).get("map") and not is_proposal(n)), None)
     for ch in d.kids(d.deck["id"], ("chapter",)):
         sec = props(ch).get("section", "")
         if ctype["sections"] and sec not in ctype["sections"]:
             warn("W_SECTION", ch["id"], None, f"章「{ch.get('name', '')}」の位置「{sec}」は {ctype.get('label', '')} の章立てにありません")
         chs = []
+        aite = aite_slide(amap, ch, len(slides) + 1, sec, typedef, lambda code, msg: warn(code, ch["id"], None, msg))
+        if aite:
+            slides.append(aite)
+            chs.append(aite)
         for s in d.kids(ch["id"], ("slide",)):
             p = props(s)
             lay = _layout(typedef, p.get("layout"))
@@ -637,6 +732,24 @@ def plan(raw, typedef):
                 warn("W_MULTI_SENTENCE", t["id"], sid, f"1 つの項目に {n_sent} 文あります（1 項目 1 文。分けるか、ノートへ）")
             elif "no_period_single_sentence" in rules and n_sent == 1 and txt.endswith("。"):
                 warn("W_TRAILING_PERIOD", t["id"], sid, "1 文だけの項目の末尾に「。」があります（付けない）")
+            if not (t.get("name") or "").strip() and not props(t).get("math"):
+                warn("W_EMPTY_BULLET", t["id"], sid, "空の項目があります（消す）")
+            hit = math_inline_hit(txt) if "math_typeset" in rules else None
+            if hit:
+                warn("W_MATH_INLINE", t["id"], sid, f"添え字・べき乗を地の文で書いているようです（{hit}…）。式は props.math に TeX で書く")
+        if "no_paren_title" in rules and PAREN_RE.search(TODO_RE.sub("", s["title"])):
+            warn("W_TITLE_PAREN", sid, sid, "題に括弧の注釈があります（主題だけを書き、細部は図や説明へ）")
+        if "one_mark_system" in rules and any(props(t).get("mark") for t in s["body"]):
+            said = " ".join([s["title"], s["lead"]] + [t.get("name") or "" for t in s["body"]])
+            if OTHER_MARKS_RE.search(said):
+                warn("W_MARK_MIX", sid, sid, f"❶ の印と別の番号（{OTHER_MARKS_RE.search(said).group(0)}）が 1 ページに混ざっています（番号の系統は 1 つ。要素は名前で呼ぶ）")
+        if "caption_two_lines" in rules:
+            for f in s["figures"]:
+                cap = props(f).get("caption")
+                cap = f.get("name") if cap is None else cap
+                lines = sum(max(1, -(-chars(x) // CAPTION_LINE_CHARS)) for x in str(cap or "").split("\n") if x.strip())
+                if lines > CAPTION_MAX_LINES:
+                    warn("W_CAPTION_LONG", f["id"], sid, f"図の下の注が約 {lines} 行です（2 行以内。図を読むのに要ることだけ・図に書けることは図へ）")
         # 題と根拠の言葉のズレ（スライドを直すうちに、ツリーの根拠の言葉が古くなる）。根拠の言葉が題にほとんど無ければ出す
         #   言い換えは普通なので、題・本文・ノートのどれにも根拠の言葉がほとんど無いときだけ（根拠が 3 本以上の束ねるスライドは見ない）
         if s["from"] and len(s["from"]) <= 2 and isinstance(tz.get("stage"), int) and tz["stage"] >= 2:
@@ -683,6 +796,21 @@ def plan(raw, typedef):
         for part, txt in parts:
             for m in find_todos(txt):
                 warn("W_TODO", nid, slide_of(nid), f"未確定の印が残っています: {m}" + ("" if part == "name" else f"（{part}）"))
+
+    # 言い換え表の左の語（tazuna-wording）。文・題・結論・ノート・列見出し・注を見る。言い換え後の語を含む文は数えない
+    table = load_wording()
+    if table["replace"]:
+        for nid, n in d.nodes.items():
+            if is_proposal(n):
+                continue
+            p = props(n)
+            txts = [n.get("name"), p.get("notes"), p.get("lead"), p.get("caption")] + list(p.get("columns") or [])
+            for txt in txts:
+                if not isinstance(txt, str):
+                    continue
+                for r in table["replace"]:
+                    if r["from"] in txt and r["to"] not in txt:
+                        warn("W_WORDING", nid, slide_of(nid), f"「{r['from']}」→「{r['to']}」" + (f"（{r['note']}）" if r.get("note") else "") + "（言い換え表）")
 
     total = sum(props(s["node"]).get("minutes", 0) or 0 for s in slides)
     # 原稿の字数から出した時間が持ち時間を超えたら、削るか持ち時間を変えるかを人に聞く

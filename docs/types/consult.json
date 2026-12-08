@@ -198,7 +198,8 @@
     "W_TRAILING_PERIOD": "参考",
     "W_TITLE_DESU_MASU": "確認",
     "W_CALLOUT_BAND": "確認",
-    "W_PART_UNKNOWN": "要対応", "W_PART_DATA": "要対応", "W_SCRIPT_TIME": "要対応", "W_TREE_DRIFT": "確認", "W_CAPTION_DUP": "確認", "W_HUMAN_CHANGED": "確認"
+    "W_PART_UNKNOWN": "要対応", "W_PART_DATA": "要対応", "W_SCRIPT_TIME": "要対応", "W_TREE_DRIFT": "確認", "W_CAPTION_DUP": "確認", "W_HUMAN_CHANGED": "確認",
+    "W_EMPTY_BULLET": "確認", "W_WORDING": "確認", "W_TITLE_PAREN": "確認", "W_CAPTION_LONG": "確認", "W_MATH_INLINE": "確認", "W_MARK_MIX": "確認", "W_AITE": "確認"
   },
   "places": [
     {

@@ -14,6 +14,7 @@ import { dirname, resolve, join, basename, relative } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { checkReport, buildReport, applyEdits, parseEdits } from './report.mjs';
+import { craftWarnings } from './craft.mjs';
 import { writeDeck } from './deck.mjs';
 
 // ---- 5 段（抽象 → 具体）。順番の検査とページの段の表示で使う ----
@@ -95,6 +96,7 @@ export function check(script, { base = '.', root = '.' } = {}) {
   // 図の切り替えは少なく: 地図が変わるたびに人は位置を見失う（2026-11-22 ユーザー「プロセスと構造図が毎回切り替わるとついていけない」）
   const switches = steps.filter((s, i) => i > 0 && s?.map !== steps[i - 1]?.map).length;
   if (switches > LIMITS.switches) errors.push(`地図の切り替えが ${switches} 回（${LIMITS.switches} 回まで）。同じ地図の歩をまとめる（抽象をまとめて話し、具体をまとめて見せる。pair で対にする）`);
+  warnings.push(...craftWarnings(steps.map((st, i) => ({ at: `歩 ${i + 1}`, card: { text: st?.text || '' } })))); // 文の作法（RESEARCH.md §10）
   return { errors, warnings };
 }
 
@@ -299,7 +301,7 @@ export function stats(log) {
   const packs = log.packs || [];
   const passed = packs.filter((p) => p.check && p.check.errors === 0).length;
   const pens = rs.reduce((a, r) => a + (r.pens || 0), 0);
-  // 決まりを直す札の候補: 分かりにくいが 2 回、または同じ段に 2 回（最後に札を出した日より後だけ数える）
+  // 決まりを直すカードの候補: 分かりにくいが 2 回、または同じ段に 2 回（最後にカードを出した日より後だけ数える）
   const since = log.last_card || '';
   const fresh = unclear.filter((r) => String(r.date || '') > since);
   const fb = {}; for (const r of fresh) if (r.stage) fb[r.stage] = (fb[r.stage] || 0) + 1;
@@ -341,12 +343,13 @@ if (isMain) {
     process.exit(res.conflicts.length ? 1 : 0);
   } else if (cmd === 'deck') {
     // レポート → 資料の正本 deck.json（構成ツリー・ストーリーボード・PPTX は tazuna-docs の build.py で作る）
-    const f = pos[0]; const out = opt('--out'); if (!f || !out) { console.error('usage: explain.mjs deck <台本.json> --out <資料のフォルダ> [--force]'); process.exit(2); }
+    const f = pos[0]; const out = opt('--out'); if (!f || !out) { console.error('usage: explain.mjs deck <台本.json> --out <資料のフォルダ> [--update]'); process.exit(2); }
     const script = readJson(f); if (!script.overview) { console.error('カード型のレポート（overview のある台本）だけ資料にできる'); process.exit(2); }
-    if (existsSync(join(resolve(out), 'deck.json')) && !rest.includes('--force')) { console.error('deck.json がもうある。人が直した資料を上書きしないよう止めた（作り直すなら --force）'); process.exit(3); }
     const base = dirname(resolve(f)); const res = checkReport(script, { base, root }); report(res); if (res.errors.length) process.exit(1);
-    const r = await writeDeck(script, { base, root, out: resolve(out), engineDir: opt('--engine') ? resolve(opt('--engine')) : undefined, planDiagram, date: new Date().toISOString().slice(0, 10), chapter: opt('--chapter', 'report') });
+    const r = await writeDeck(script, { base, root, out: resolve(out), engineDir: opt('--engine') ? resolve(opt('--engine')) : undefined, planDiagram, date: new Date().toISOString().slice(0, 10), chapter: opt('--chapter', 'report'), update: rest.includes('--update') });
     for (const w of r.warnings) console.log('△ ' + w);
+    if (r.diff) { const d = r.diff; const L = (k, xs) => xs.length && console.log(`${k} ${xs.length}: ${xs.join('・')}`); L('レポートで変わった', d.changed); L('レポートで増えた', d.added); L('レポートから消えた', d.removed); L('人が直したので残す', d.edited); L('人が足したので残す', d.human);
+      if (!r.wrote) { console.log(d.changed.length + d.added.length + d.removed.length ? '書いていない（deck.json が正本）。取り込み直すなら --update（人が直した・足したノードは残す）' : '差は無い'); process.exit(0); } }
     console.log(`✓ ${relative(process.cwd(), r.file)}（カード ${r.cards} 枚 → スライド ${r.deck.graph.nodes.filter((x) => x.props.kind === 'slide').length} 枚・図 ${r.figures.length} 枚）`);
     console.log(opt('--chapter') === 'paper' ? '次: python <tazuna-docs>/build.py <deck.json> --sync-views --docx（論文調 Word）' : '次: python <tazuna-docs>/build.py <deck.json> --sync-views --pptx（構成ツリー・ストーリーボード・3 ビュー・PPTX）');
   } else if (cmd === 'collect') {
@@ -384,7 +387,7 @@ if (isMain) {
     const logf = opt('--log'); if (!logf) { console.error('--log が要る'); process.exit(2); }
     const lg = loadLog(logf); const s = stats(lg);
     if (rest.includes('--json')) console.log(JSON.stringify(s));
-    else console.log(`説明 ${s.packs} 件（検査合格 ${s.passed}）　評価 ${s.rated} 件: 分かった ${s.good}・分かりにくい ${s.unclear}${Object.keys(s.byStage).length ? `（${Object.entries(s.byStage).map(([k, v]) => `${k} ${v}`).join('・')}）` : ''}　赤ペン ${s.pens} 件　レポートへの赤ペン ${(lg.edits || []).length} 通（未対応 ${(lg.edits || []).filter((e) => !e.done).length}）${s.card ? '\n→ 決まりを直す札を出す時（SKILL.md「直し続ける」）' : ''}`);
+    else console.log(`説明 ${s.packs} 件（検査合格 ${s.passed}）　評価 ${s.rated} 件: 分かった ${s.good}・分かりにくい ${s.unclear}${Object.keys(s.byStage).length ? `（${Object.entries(s.byStage).map(([k, v]) => `${k} ${v}`).join('・')}）` : ''}　赤ペン ${s.pens} 件　レポートへの赤ペン ${(lg.edits || []).length} 通（未対応 ${(lg.edits || []).filter((e) => !e.done).length}）${s.card ? '\n→ 決まりを直すカードを出す時（SKILL.md「直し続ける」）' : ''}`);
   } else {
     console.error('usage: explain.mjs check|build|collect|stats …'); process.exit(2);
   }

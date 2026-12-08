@@ -1,0 +1,3 @@
+{
+  "_doc": "起動用 URL で起こす受け取り箱の定期実行の id（auto.mjs ring）。<P>: trig_… を書く。鍵は環境変数 TAZUNA_FIRE_<P>（人が入れる）。無い P は定期の回で拾う"
+}

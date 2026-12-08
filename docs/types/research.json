@@ -28,6 +28,27 @@
       "note": "概要＝背景・目的・内容・結果を 1〜2 枚で。本編（構成〜比較）は要素ごとに原理と式を結果の前に置く。新しい要素は構成に足し、比較は全部込みで書き直す"
     },
     {
+      "id": "element",
+      "label": "要素ページ型",
+      "status": "full",
+      "sections": [
+        "表紙",
+        "概要",
+        "目次",
+        "テスト結果",
+        "構成",
+        "要素",
+        "まとめ",
+        "バックアップ"
+      ],
+      "no_from_sections": [
+        "表紙",
+        "目次",
+        "バックアップ"
+      ],
+      "note": "テスト結果の一覧（実測だけ・区間ごとの試験）→ 全体の構成図 → 要素ごとのページ（一覧からの抜粋 → 一次解析 → 想定 → 物理機構の模式図 → 式 → 感度 → 適用範囲 → 比較）。各章の頭に構成図の該当箇所だけを強調した合いの手。作法は RESEARCH.md"
+    },
+    {
       "id": "paper",
       "label": "論文型",
       "status": "full",
@@ -136,7 +157,11 @@
   "rules": [
     "one_sentence_per_item",
     "no_period_single_sentence",
-    "no_callout_band"
+    "no_callout_band",
+    "no_paren_title",
+    "caption_two_lines",
+    "math_typeset",
+    "one_mark_system"
   ],
   "roles": [
     {
@@ -207,7 +232,8 @@
     "W_TITLE_DESU_MASU": "確認",
     "W_CALLOUT_BAND": "確認",
     "W_PART_UNKNOWN": "要対応",
-    "W_PART_DATA": "要対応", "W_SCRIPT_TIME": "要対応", "W_TREE_DRIFT": "確認", "W_CAPTION_DUP": "確認", "W_HUMAN_CHANGED": "確認"
+    "W_PART_DATA": "要対応", "W_SCRIPT_TIME": "要対応", "W_TREE_DRIFT": "確認", "W_CAPTION_DUP": "確認", "W_HUMAN_CHANGED": "確認",
+    "W_EMPTY_BULLET": "確認", "W_WORDING": "確認", "W_TITLE_PAREN": "確認", "W_CAPTION_LONG": "確認", "W_MATH_INLINE": "確認", "W_MARK_MIX": "確認", "W_AITE": "確認"
   },
   "places": [
     {

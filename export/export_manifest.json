@@ -1,7 +1,7 @@
 {
   "_comment": "tazuna の公開パッケージに入れるものの明示リスト（export.mjs が読む）。ファイルは 1 件ずつ、フォルダは拾う名前（拡張子まで）と除外を明示する。** や拡張子なしの * は書けない。ここに無いものは公開リポジトリへ出ない。",
   "name": "tazuna",
-  "version": "1.8.0",
+  "version": "1.28.1",
   "license": { "from": "tools/tazuna/package/LICENSE", "to": "LICENSE" },
   "entries": [
     { "from": "tools/tazuna/package/README.md", "to": "README.md" },
@@ -95,6 +95,7 @@
 
     { "from": ".claude/skills/tazuna-docs/SKILL.md", "to": "skills/tazuna-docs/SKILL.md" },
     { "from": ".claude/skills/tazuna-docs/IMAGE_PROMPTS.md", "to": "skills/tazuna-docs/IMAGE_PROMPTS.md" },
+    { "from": ".claude/skills/tazuna-docs/RESEARCH.md", "to": "skills/tazuna-docs/RESEARCH.md" },
     { "from": ".claude/skills/tazuna-modeling/SKILL.md", "to": "skills/tazuna-modeling/SKILL.md" },
     { "from": ".claude/skills/tazuna-diagram/SKILL.md", "to": "skills/tazuna-diagram/SKILL.md" },
     { "from": ".claude/skills/tazuna-repo-map/SKILL.md", "to": "skills/tazuna-repo-map/SKILL.md" },
@@ -110,8 +111,13 @@
       "exclude": []
     },
     {
+      "from": ".claude/skills/tazuna-wording", "to": "skills/tazuna-wording",
+      "include": ["SKILL.md", "NOTICE.md", "terms.json", "bin/*.mjs", "tests/*.mjs"],
+      "exclude": []
+    },
+    {
       "from": ".claude/skills/tazuna-auto", "to": "skills/tazuna-auto",
-      "include": ["SKILL.md", "bin/*.mjs", "bin/*.sh", "roles/*.md", "room/*.html", "room/*.md", "room/*.json", "templates/*.yaml", "templates/*.json", "templates/*.js", "templates/*.sh", "templates/receiver/*.md", "templates/receiver/*.json", "templates/receiver/functions/api/*.js", "templates/ops/*.md", "templates/mail/*.md", "templates/ideas/*.md", "templates/secretary/*.md", "tests/*.mjs"],
+      "include": ["SKILL.md", "bin/*.mjs", "bin/*.sh", "roles/*.md", "room/*.html", "room/*.md", "room/*.json", "templates/*.yaml", "templates/*.json", "templates/*.js", "templates/*.sh", "templates/receiver/*.md", "templates/receiver/*.json", "templates/receiver/functions/api/*.js", "templates/ops/*.md", "templates/mail/*.md", "templates/ideas/*.md", "templates/e2e/*.md", "templates/secretary/*.md", "tests/*.mjs"],
       "exclude": []
     },
 

@@ -15,21 +15,56 @@ export const USAGE_DEFAULTS = {
   weights: { haiku: 1, sonnet: 3, opus: 5 }, default_model: 'opus', // 手で頼んだスレッドのモデル（分からないので既定）
   duty_minutes: 4, // 定期実行 1 回のおおよその稼働（分）
   full_points: 1000, // 手入力が無い間の仮の換算: 7 日で この点数 = 100%（Opus 200 時間）。最初の手入力で置き換わる
-  stale_days: 7, // 手入力がこれより古いと「◯ 日前」を目立たせる（札にはしない）
+  stale_days: 7, // 手入力がこれより古いと「◯ 日前」を目立たせる（カードにはしない）
   reset: null, // 週の上限が戻る時刻 { dow: 0〜6（日〜土）, hour, tz: 時差（時間）}。claude.ai の使用量の画面の「◯（金）にリセット」。無ければ直近 7 日で数える
   inputs: [], // 設定に書いた手入力 [{ at, pct }]（立ち上げのときの 1 回目など）
   // トークンの構え（2026-12-04 計画シート token_budget_20261204）
   claude_file: 'claude.json', // usage ブランチの、セッションごとの実測の置き場（{ rows: [...] }）
   fat_tokens: 200000, // 文脈がこれを超えたスレッドは要点を渡して新しいスレッドへ移る
-  brake_pct: 80, // 週の見込みがこれ以上で、全案件を「つかうな」にする（知らせるだけ）
+  brake_pct: 80, // 週の見込みがこれ以上で、全案件を「つかうな」にする（知らせるだけ）。null で自動ブレーキを切る
   keep_days: 35, // 実測の行を残す日数
   token_mode: 'careful', // 何も選ばない案件の既定の構え
 };
 export const STANCES = {
   go: { name: 'ガンガン', model: 'Opus 可・並列のサブエージェントも可', schedule: '定期実行は今のまま', work: '速さ優先' },
   careful: { name: 'だいじに', model: '普段は Sonnet・難所だけ Opus', schedule: '定期実行の間隔を伸ばす', work: '作業はまとめて 1 回で行う・文脈が 20 万トークンを超えたら引き継ぐ' },
-  save: { name: 'つかうな', model: 'Haiku か Sonnet', schedule: '番人と hub 当番のほかの定期実行は止める', work: '重要・急ぎの案件だけ進め、ほかは待つ' },
+  save: { name: 'つかうな', model: 'Haiku か Sonnet', schedule: 'hub 当番のほかの定期実行は止める', work: '重要・急ぎの案件だけ進め、ほかは待つ' },
 };
+// 自律研究の役ごとのモデル（2026-12-04 計画シート auto_tokens_20261204）。構えで一段上下する。brief.yaml の models: で役ごとに上書きできる
+// lead=統括 research=研究 eval=Evaluator think=説明者の考える側（何を言うか・構成） make=説明者の作る側（台本の組み立て・ビルド） read=起きて答えを読むだけの回
+export const AUTO_ROLES = { lead: '統括', research: '研究', eval: 'Evaluator', think: '説明者（考える）', make: '説明者（作る）', read: '起きて読むだけ' };
+export const AUTO_MODELS = {
+  go: { lead: 'opus', research: 'opus', eval: 'sonnet', think: 'opus', make: 'sonnet', read: 'haiku' },
+  careful: { lead: 'sonnet', research: 'opus', eval: 'sonnet', think: 'opus', make: 'sonnet', read: 'haiku' },
+  save: { lead: 'sonnet', research: 'sonnet', eval: 'sonnet', think: 'sonnet', make: 'sonnet', read: 'haiku' },
+};
+export function autoModels(mode, override) {
+  const base = { ...(AUTO_MODELS[mode] || AUTO_MODELS.careful) };
+  const ok = (m) => ['opus', 'sonnet', 'haiku'].includes(String(m || '').toLowerCase());
+  if (mode !== 'save' && override && typeof override === 'object') for (const [k, v] of Object.entries(override)) if (AUTO_ROLES[k] && ok(v)) base[k] = String(v).toLowerCase(); // つかうな（ブレーキ）は上書きより強い
+  return base;
+}
+// 案件ごとの効き目: その案件のセッションの費用（累計の差）を、起床の回数と済んだ問いの数で割る。since（型を入れた日）の前後に分ける
+export function caseTokenStats(rows, sessions, wakes, doneDates, since) {
+  const ids = new Set(sessions); const by = {};
+  for (const r of rows || []) if (r && ids.has(r.session) && Number.isFinite(Date.parse(r.at))) (by[r.session] ||= []).push(r);
+  const cut = since ? Date.parse(since) : NaN; const part = { before: { cost: 0, opus: 0 }, after: { cost: 0, opus: 0 } };
+  for (const rs of Object.values(by)) {
+    rs.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+    let prev = { cost: 0, by_model: {} };
+    for (const r of rs) {
+      const d = Math.max(0, Number(r.cost || 0) - Number(prev.cost || 0));
+      const op = Object.entries(r.by_model || {}).filter(([m]) => /opus/i.test(m)).reduce((a, [, v]) => a + Number(v || 0), 0) - Object.entries(prev.by_model || {}).filter(([m]) => /opus/i.test(m)).reduce((a, [, v]) => a + Number(v || 0), 0);
+      const k = Number.isFinite(cut) && Date.parse(r.at) >= cut ? 'after' : 'before';
+      part[k].cost += d; part[k].opus += Math.max(0, op); prev = r;
+    }
+  }
+  const cnt = (xs) => { const b = (xs || []).filter((x) => Number.isFinite(cut) && Date.parse(x) < cut).length; return { before: Number.isFinite(cut) ? b : (xs || []).length, after: Number.isFinite(cut) ? (xs || []).length - b : 0 }; };
+  const w = cnt(wakes); const q = cnt(doneDates);
+  const per = (c, n) => (n > 0 ? Math.round((c / n) * 100) / 100 : null);
+  const side = (k) => ({ cost: Math.round(part[k].cost * 100) / 100, opus_share: part[k].cost > 0 ? Math.round((part[k].opus / part[k].cost) * 100) / 100 : null, wakes: w[k], done: q[k], per_wake: per(part[k].cost, w[k]), per_done: per(part[k].cost, q[k]) });
+  return { since: since || '', before: side('before'), after: side('after') };
+}
 // 直前のリセットの時刻（ミリ秒）。reset が無ければ 7 日前
 export function weekStart(t, c) {
   const r = c.reset; if (!r || r.dow === undefined) return t - 7 * DAY;
@@ -166,7 +201,7 @@ export function loadClaude(cwd, dir, { now, c, duties, places }) {
 }
 
 // ---- トークンの構え（案件ごとの使用量・自動ブレーキ・構え）----
-// usage ブランチの claude.json（無ければ空）。行: { at, session, label, project, case, thread, kind: thread|duty|watcher, cost, by_model, context }
+// usage ブランチの claude.json（無ければ空）。行: { at, session, label, project, case, thread, kind: thread|duty, cost, by_model, context }
 export function loadClaudeRows(cwd, c = USAGE_DEFAULTS, fetch = true) {
   if (fetch) fetchRef(cwd, c.branch);
   const s = git(cwd, ['show', `origin/${c.branch}:${c.claude_file}`]);
@@ -205,17 +240,39 @@ export function tokenBreakdown(rows, cfg, now, weekPct = null) {
 export function tokenBrake(estimate, cfg) {
   const c = cfg && cfg.brake_pct !== undefined ? cfg : usageConfig(cfg);
   const projected = Number(estimate && estimate.projected); const ok = Number.isFinite(projected);
-  return { on: ok && projected >= c.brake_pct, projected: ok ? projected : null, threshold: c.brake_pct };
+  const off = c.brake_pct === null || c.brake_pct === false; // 人が切った（room.json の usage.brake_pct: null）
+  return { on: !off && ok && projected >= c.brake_pct, projected: ok ? projected : null, threshold: off ? null : c.brake_pct };
 }
-// 有効な構え。src = { brake?: { mode }, modes?: { 名前: mode }, brief?: mode, rules?: mode } の優先順（上ほど強い）:
-//   全体のブレーキ > ボタンで選んだ構え > brief.yaml > registry の rules > 既定
+// 有効な構え。src = { brake?: { mode }, all?: { mode, at }, button?: mode, buttonAt?: 時刻, brief?: mode, rules?: mode } の優先順（上ほど強い）:
+//   自動ブレーキ > 全体のボタンと案件のボタン（後で押した方）> brief.yaml > registry の rules > 既定
+//   全体のボタン（2026-12-06 人の指示「節約とガンガンをダッシュボードで切り替えたい」）は token_modes.json の modes.all
+// AI の判断（2026-12-06 計画シート secretary_ideas4_20261206 ④・人の回答「件数は AI に任せる」「全体の構えの範囲で上げ下げ両方」）:
+//   全体の構えごとに AI が案件に付けてよい構え。rest = 休む（構えは save のまま、その案件は進めない）。人の案件のボタン（全体より後に押した）は AI より強い
+export const AI_RANGE = { go: ['go', 'careful'], careful: ['go', 'careful', 'save', 'rest'], save: ['careful', 'save', 'rest'] };
+export const aiAllowed = (global, mode) => (AI_RANGE[STANCES[global] ? global : 'careful'] || []).includes(mode);
 export function effectiveStance(src, c = USAGE_DEFAULTS) {
   const ok = (m) => (STANCES[m] ? m : null);
-  const pick = [['brake', ok(src?.brake?.mode)], ['button', ok(src?.button)], ['brief', ok(src?.brief)], ['rules', ok(src?.rules)]].find((x) => x[1]);
+  if (ok(src?.brake?.mode)) return { mode: src.brake.mode, from: 'brake' };
+  const all = src?.all && ok(src.all.mode) ? src.all : null; const button = ok(src?.button);
+  const humanCase = button && (!all || (src.buttonAt && String(src.buttonAt) > String(all.at || '')));
+  if (humanCase) return { mode: button, from: 'button' };
+  const g = all ? all.mode : (ok(c.token_mode) || 'careful'); const ai = src?.ai;
+  if (ai && String(ai.under || '') === (all ? all.mode : '') && String(ai.at || '') >= String(all?.at || '') && aiAllowed(g, ai.mode)) return { mode: ai.mode === 'rest' ? 'save' : ai.mode, from: 'ai', rest: ai.mode === 'rest', why: String(ai.why || ''), at: String(ai.at || '') };
+  if (all) return { mode: all.mode, from: 'all' };
+  const pick = [['button', button], ['brief', ok(src?.brief)], ['rules', ok(src?.rules)]].find((x) => x[1]);
   return pick ? { mode: pick[1], from: pick[0] } : { mode: ok(c.token_mode) || 'careful', from: 'default' };
 }
-export const stanceText = (st) => { const x = STANCES[st.mode]; return `構え: ${x.name}（${st.mode}・決め手: ${{ brake: '自動ブレーキ', button: 'ボタン', brief: 'brief.yaml', rules: 'registry の rules', default: '既定' }[st.from]}）\n- モデル: ${x.model}\n- 定期実行: ${x.schedule}\n- 進め方: ${x.work}\n`; };
-export const parseTokenMode = (text) => { const t = /^\s*target:\s*(\S+)/m.exec(String(text || '')); const m = /^\s*mode:\s*(go|careful|save)\s*$/m.exec(String(text || '')); return t && m ? { target: t[1], mode: m[1] } : null; };
+export const STANCE_FROM = { brake: '自動ブレーキ', all: '全体のボタン', button: 'ボタン', ai: 'AI の判断', brief: 'brief.yaml', rules: 'registry の rules', default: '既定' };
+export const stanceText = (st) => { const x = STANCES[st.mode]; return `${st.rest ? `休む（AI の判断: ${st.why || '理由なし'}）。この回は進めず、ステータスに「休み中」と書いて終わる。人の答え・急ぎが来たら AI が戻す\n` : ''}構え: ${x.name}（${st.mode}・決め手: ${STANCE_FROM[st.from]}${st.from === 'ai' && st.why && !st.rest ? `・${st.why}` : ''}）\n- モデル: ${x.model}\n- 定期実行: ${x.schedule}\n- 進め方: ${x.work}\n`; };
+// ボタンの記録（target: / mode:）か、秘書の伝言の 1 行「構え: <全体か案件名> <ガンガン|だいじに|つかうな>」（2026-12-06 人の指示「秘書から一言でも切り替えたい」）
+const STANCE_WORDS = { go: 'go', careful: 'careful', save: 'save', ガンガン: 'go', がんがん: 'go', だいじに: 'careful', 大事に: 'careful', つかうな: 'save', 使うな: 'save', 節約: 'save' };
+export const parseTokenMode = (text) => {
+  const s = String(text || ''); const t = /^\s*target:\s*(\S+)/m.exec(s); const m = /^\s*mode:\s*(go|careful|save)\s*$/m.exec(s);
+  if (t && m) return { target: t[1], mode: m[1] };
+  const j = /^\s*(?:[-*]\s*)?構え[:：]\s*(\S+)\s+(\S+?)\s*[。.]?\s*$/m.exec(s);
+  if (j && STANCE_WORDS[j[2]]) return { target: /^(全体|all|全部)$/.test(j[1]) ? 'all' : j[1], mode: STANCE_WORDS[j[2]] };
+  return null;
+};
 
 // ---- ダッシュボードの上の数字欄 ----
 export const TILES = [
@@ -263,8 +320,11 @@ export function tokenSectionHtml(tk, stanceNote = '') {
   ].join('');
 }
 // 案件ページ: 今の構え（決め手つき）と 3 つのボタン。押すと受け口へ { target, mode } を送る（hub 当番の token-mode-apply が token_modes.json に書く）
+//   theme が all のときはダッシュボードの入口の「全体の構え」（全案件・hub 当番の間隔・自動ブレーキに効く）
 export function stanceButtonsHtml(theme, st) {
-  const x = STANCES[st.mode];
-  const btn = Object.entries(STANCES).map(([m, v]) => `<button type="button" data-stance="${m}"${m === st.mode ? ' disabled' : ''}>${esc(v.name)}</button>`).join(' ');
-  return `<div class="row" id="stance" data-theme="${esc(theme)}"><div class="k">いまの構え</div><div class="t"><b>${esc(x.name)}</b> <span class="meta">（${esc({ brake: '自動ブレーキ', button: 'ボタン', brief: 'brief.yaml', rules: 'registry', default: '既定' }[st.from])}）${esc(x.model)}・${esc(x.work)}</span><div style="margin-top:6px">${btn}</div><div class="said" id="stance-said"></div></div></div><script>(function(){var box=document.getElementById('stance');if(!box)return;box.querySelectorAll('[data-stance]').forEach(function(b){b.addEventListener('click',function(){var m=b.getAttribute('data-stance');var say=function(t){document.getElementById('stance-said').textContent=t;};var d=new Date();var id='token_mode_'+d.toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';var text='# トークンの構え\\n\\ntarget: '+box.getAttribute('data-theme')+'\\nmode: '+m+'\\n';if(window.lifeReply){b.disabled=true;window.lifeReply.send(text,{kind:'token_mode',sheet:'token_mode',filename:id+'.md'}).then(function(){say('送った。次の当番（数時間以内）で構えが変わる。');},function(){b.disabled=false;say('送れなかった。統括チャットに「'+box.getAttribute('data-theme')+' を '+m+' に」と伝える。');});}else{say('この画面からは送れない。統括チャットに「'+box.getAttribute('data-theme')+' を '+m+' に」と伝える。');}});});})();</script>`;
+  const x = STANCES[st.mode]; const all = theme === 'all';
+  const btn = Object.entries(STANCES).map(([m, v]) => (m === st.mode ? `<button type="button" data-stance="${m}" data-now="1" aria-pressed="true" style="background:transparent;color:inherit;border:2px solid currentColor">✓ ${esc(v.name)}（いま）</button>` : `<button type="button" data-stance="${m}">${esc(v.name)}</button>`)).join(' ');
+  const label = all ? '全体の構え' : 'いまの構え'; const who = all ? '全体' : theme;
+  const extra = all ? `・hub 当番 ${st.mode === 'save' ? '2 時間おき' : '毎時'}・自動ブレーキ ${st.mode === 'go' ? '切' : '入'}` : '';
+  return `<div class="row" id="stance" data-theme="${esc(theme)}" data-cur="${esc(st.mode)}"><div class="k">${label}</div><div class="t"><b>${esc(st.rest ? '休む' : x.name)}</b> <span class="meta">（${esc(STANCE_FROM[st.from] || '既定')}${st.from === 'ai' && st.why ? `: ${esc(st.why)}` : ''}）${esc(x.model)}・${esc(x.work)}${esc(extra)}</span><div style="margin-top:6px">${btn}</div><div class="said" id="stance-said"></div></div></div><script>(function(){var box=document.getElementById('stance');if(!box)return;box.querySelectorAll('[data-stance]').forEach(function(b){b.addEventListener('click',function(){var m=b.getAttribute('data-stance');var say=function(t){document.getElementById('stance-said').textContent=t;};if(b.getAttribute('data-now')){say('いまもう「'+b.textContent.replace(/^✓ |（いま）$/g,'')+'」。変えるときは別のボタンを押す。');return;}var d=new Date();var id='token_mode_'+d.toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';var text='# トークンの構え\\n\\ntarget: '+box.getAttribute('data-theme')+'\\nmode: '+m+'\\n';if(window.lifeReply){var names=${JSON.stringify(Object.fromEntries(Object.entries(STANCES).map(([k, v]) => [k, v.name])))};var cur=box.querySelector('b');var was=cur?cur.textContent:'';box.querySelectorAll('[data-stance]').forEach(function(x){x.disabled=true;});say('送っている…');window.lifeReply.send(text,{kind:'token_mode',sheet:'token_mode',filename:id+'.md'}).then(function(){box.querySelectorAll('[data-stance]').forEach(function(x){x.disabled=false;});if(cur)cur.textContent=names[m]+'（受け付けた）';say('受け付けた（'+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+'）。各スレッドは次に起きたときから「'+names[m]+'」で動く。この画面の表示が正式に変わるのは次の配信（1 時間以内）。人の PR・マージは要らない。');},function(e){box.querySelectorAll('[data-stance]').forEach(function(x){x.disabled=false;});if(cur)cur.textContent=was;say('送れなかった（'+(e&&e.message||'通信')+'）。統括チャットに「${esc(who)} を '+names[m]+' に」と伝える。');});}else{say('この画面からは送れない。統括チャットに「${esc(who)} を '+m+' に」と伝える。');}});});})();</script>`;
 }

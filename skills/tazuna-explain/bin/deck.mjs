@@ -9,7 +9,8 @@
 //   アニメの読み上げ・実物の場所           → スライドのノート（話す原稿）
 // 段は 2（骨子）にする。AI が起こした下書きなので、人が構成ツリーとストーリーボードで直してから本文へ進む。
 
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { figureSvg, reportContext } from './report.mjs';
@@ -108,7 +109,7 @@ export async function reportToDeck(script, { base = '.', root = '.', engineDir, 
   nodes[0].props.minutes = minutes;
   const deck = {
     project: { id: `DECK-${id}`, title: plain(script.title), entry: 'logic_tree', description: `説明ページ ${id} から起こした下書き`,
-      tazuna: { format: 'deck', version: 1, doc_type: 'research', chapter_type: chapter, stage: 2, source: { explain: id } } },
+      tazuna: { format: 'deck', version: 1, doc_type: 'research', chapter_type: chapter, stage: 2, source: { explain: id, imported_at: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z') } } },
     graph: { nodes, edges },
     diagrams: [],
   };
@@ -130,14 +131,37 @@ async function toPng(figs, dir) {
   return true;
 }
 
-export async function writeDeck(script, { base, root, out, engineDir, planDiagram, date, chapter } = {}) {
+// 起こした時の中身の印（props.gen）。今の中身の印と違えば、人が資料の側で直したノード（2026-12-06 計画シート secretary_ideas4_20261206 ②）
+export const genOf = (n) => createHash('sha1').update(JSON.stringify({ ...n, props: { ...(n.props || {}), gen: undefined } })).digest('hex').slice(0, 10);
+// 前の deck.json と、レポートから起こし直した deck の差。update なら、人が直したノードと人が足したノード（gen の無いもの）とその線を残して混ぜる
+export function deckDiff(prev, next) {
+  const old = new Map((prev?.graph?.nodes || []).map((n) => [n.id, n])); const neu = new Map(next.graph.nodes.map((n) => [n.id, n]));
+  const edited = [...old.values()].filter((n) => n.props?.gen && genOf(n) !== n.props.gen).map((n) => n.id);
+  const human = [...old.values()].filter((n) => !n.props?.gen && !neu.has(n.id)).map((n) => n.id);
+  const added = [...neu.keys()].filter((id) => !old.has(id));
+  const removed = [...old.values()].filter((n) => n.props?.gen && !neu.has(n.id)).map((n) => n.id);
+  const changed = [...neu.values()].filter((n) => old.has(n.id) && !edited.includes(n.id) && old.get(n.id).props?.gen && old.get(n.id).props.gen !== n.props.gen).map((n) => n.id);
+  const keep = new Set([...edited, ...human]);
+  const nodes = [...next.graph.nodes.map((n) => (keep.has(n.id) ? old.get(n.id) : n)), ...human.map((id) => old.get(id))];
+  const ids = new Set(nodes.map((n) => n.id)); const ek = (e) => `${e.from}|${e.to}|${e.type || e.kind || ''}`;
+  const edges = [...next.graph.edges]; const seen = new Set(edges.map(ek));
+  for (const e of prev?.graph?.edges || []) if ((keep.has(e.from) || keep.has(e.to)) && ids.has(e.from) && ids.has(e.to) && !seen.has(ek(e))) { edges.push(e); seen.add(ek(e)); }
+  return { edited, human, added, removed, changed, deck: { ...next, graph: { ...next.graph, nodes, edges }, diagrams: prev?.diagrams?.length ? prev.diagrams : next.diagrams } };
+}
+export async function writeDeck(script, { base, root, out, engineDir, planDiagram, date, chapter, update = false } = {}) {
   const r = await reportToDeck(script, { base, root, engineDir, planDiagram, date, chapter });
+  for (const n of r.deck.graph.nodes) n.props = { ...(n.props || {}), gen: genOf(n) };
+  const file0 = join(out, 'deck.json');
+  if (existsSync(file0)) { // 起こした後は deck.json が正本: 差だけ出し、--update のときだけ人が直していないノードを取り込み直す
+    const d = deckDiff(JSON.parse(readFileSync(file0, 'utf8')), r.deck);
+    if (!update) return { ...r, diff: d, wrote: false, file: resolve(file0) };
+    r.deck = d.deck; r.diff = d;
+  }
   const fdir = join(out, 'figures'); mkdirSync(fdir, { recursive: true });
   for (const f of r.figures) writeFileSync(join(fdir, `${f.id}.svg`), f.svg);
   const png = r.figures.length ? await toPng(r.figures, fdir) : true;
   if (!png) r.warnings.push('playwright が無いので図を PNG にできない（figures/*.svg だけ置いた。PPTX では図が枠になる）');
   const file = join(out, 'deck.json');
-  if (existsSync(file)) r.warnings.push('deck.json を上書きした（前の版は git に残る）');
   writeFileSync(file, JSON.stringify(r.deck, null, 1) + '\n');
-  return { ...r, file: resolve(file) };
+  return { ...r, wrote: true, file: resolve(file) };
 }

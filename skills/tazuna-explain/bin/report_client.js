@@ -23,8 +23,14 @@
   // ---- 隙間なく詰める: 格子の行を 4px にして、カードの高さだけ行を使う（左から右へ読む順は変えない）----
   const pack = () => { const gap = 10, row = 4, y = scrollY; for (const c of [...grid.children]) { const v = 'span ' + Math.ceil((c.getBoundingClientRect().height + gap) / row); if (c.style.gridRowEnd !== v) c.style.gridRowEnd = v; } if (scrollY !== y) scrollTo(scrollX, y); };
   addEventListener('resize', pack); addEventListener('load', pack);
+  grid.querySelectorAll('img').forEach((im) => im.addEventListener('load', pack)); // 遅れて読む画像（loading=lazy）が来たら詰め直す（来る前の高さで格子が止まり、カードの下が切れていた）
   [...grid.children].forEach((c) => c.addEventListener('toggle', pack));
   if ('ResizeObserver' in window) { const ro = new ResizeObserver(() => { clearTimeout(ro.t); ro.t = setTimeout(pack, 50); }); [...grid.children].forEach((c) => ro.observe(c)); }
+
+  // ---- 根拠と図の説明を開く・閉じる（既定はタイトル＋図だけ。2026-12-08 人）----
+  const setOpen = (c, on) => { c.classList.toggle('open', on); const b = c.querySelector('.more'); if (b) b.setAttribute('aria-expanded', String(on)); };
+  grid.addEventListener('click', (e) => { const b = e.target.closest('.more'); if (!b) return; const c = b.closest('.card'); setOpen(c, !c.classList.contains('open')); pack(); });
+  const oa = $('#openall'); if (oa) oa.addEventListener('click', () => { const on = oa.textContent === 'すべて開く'; cardsAll().forEach((c) => c.querySelector('.more') && setOpen(c, on)); oa.textContent = on ? 'すべて閉じる' : 'すべて開く'; pack(); });
 
   // ---- 自分で足したカード（題とメモをその場で書く）----
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

@@ -482,6 +482,10 @@ class Painter:
                     _muted(r.font)
                 elif it.get("ink"):
                     r.font.color.theme_color = MSO_THEME_COLOR.TEXT_1
+            if it.get("math"):   # 式は文の下の行に、組んだ数式（OMML）で置く。数式を描けない道具には行形式の文字を見せる
+                par.add_line_break()
+                el, end = _math_el(it["math"], self.st.scale[key]), par._p.find(f"{{{A_NS}}}endParaRPr")
+                (end.addprevious(el) if end is not None else par._p.append(el))   # a:endParaRPr は段落の最後に残す
             if spacing:
                 par.line_spacing = spacing[0]
                 if i < len(items) - 1:
@@ -496,13 +500,30 @@ class Painter:
         return tb
 
 
+MC_NS = "http://schemas.openxmlformats.org/markup-compatibility/2006"
+A14_NS = "http://schemas.microsoft.com/office/drawing/2010/main"
+M_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"
+
+
+def _math_el(src, size_pt):
+    """PowerPoint の数式（a14:m の中の m:oMath）。代わりの表示（mc:Fallback）は行形式の文字。"""
+    import html as _html
+    import math_linear
+    from lxml import etree
+    rp = f'<a:rPr lang="en-US" sz="{int(size_pt * 100)}"><a:latin typeface="Cambria Math"/><a:cs typeface="Cambria Math"/></a:rPr>'
+    xml = (f'<mc:AlternateContent xmlns:mc="{MC_NS}" xmlns:a="{A_NS}" xmlns:a14="{A14_NS}" xmlns:m="{M_NS}">'
+           f'<mc:Choice Requires="a14"><a14:m><m:oMath>{math_linear.to_omml(src, rp)}</m:oMath></a14:m></mc:Choice>'
+           f'<mc:Fallback><a:r><a:rPr lang="en-US" sz="{int(size_pt * 100)}"/><a:t>{_html.escape(src, quote=False)}</a:t></a:r></mc:Fallback>'
+           '</mc:AlternateContent>')
+    return etree.fromstring(xml)
+
+
 def _text_items(texts, summary=False):
     out = []
     for t in texts:
         p = _p(t)
         m = p.get("math")
-        math = f"　［式］{m}" if isinstance(m, str) and m.strip() else ""   # 式は文の後ろに添える（Word では数式で置く）
-        out.append({"text": t.get("name", "") + math, "mark": p.get("mark"),
+        out.append({"text": t.get("name", ""), "math": m if isinstance(m, str) and m.strip() else None, "mark": p.get("mark"),
                     "bold": summary and p.get("role") == "結論", "numbered": summary})
     return out
 

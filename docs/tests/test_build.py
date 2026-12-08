@@ -1211,5 +1211,122 @@ class ReadAndScript(unittest.TestCase):
         self.assertEqual(render_html.sentences(["まず。次に「はい。」と言う", "最後？"]), ["まず。", "次に「はい。」", "と言う", "最後？"])
 
 
+class ResearchCraft(unittest.TestCase):
+    """研究の説明の作法（RESEARCH.md・2026-12-05 計画シート research_craft_20261205）で足した検査と、言い換え表・読みの表。"""
+
+    def parts(self, raw, sid):
+        sl = next(x for x in deck_model.plan(raw, deck_model.load_type("tech_talk"))["slides"] if x["node"]["id"] == sid)
+        return [node_of(raw, t["id"]) for t in sl["body"]], [node_of(raw, f["id"]) for f in sl["figures"]]
+
+    def codes(self, raw, typ="research"):
+        plan = deck_model.plan(raw, deck_model.load_type(typ))
+        return [(w["code"], w["id"]) for w in plan["warnings"]]
+
+    def test_research_rules(self):
+        raw = deck_model.load_json(SAMPLE)
+        node_of(raw, "s04")["name"] = "回答の遅れ（4 月〜7 月の平均）"
+        texts, _ = self.parts(raw, "s07")
+        texts[0]["name"] = "tau_D が小さいと応答が速い"
+        texts[0]["props"]["mark"] = 1
+        texts[1]["name"] = "① の区間で遅れる"
+        cs = self.codes(raw)
+        self.assertIn(("W_TITLE_PAREN", "s04"), cs)
+        self.assertIn(("W_MATH_INLINE", texts[0]["id"]), cs)
+        self.assertIn(("W_MARK_MIX", "s07"), cs)
+        # 型 tech_talk には効かない（型の rules に挙げたものだけ）
+        cs = self.codes(raw, "tech_talk")
+        self.assertFalse([c for c in cs if c[0] in ("W_TITLE_PAREN", "W_MATH_INLINE", "W_MARK_MIX")])
+
+    def test_math_inline_names(self):
+        hit = deck_model.math_inline_hit
+        for name in ("cad_kit を使う", "boat_model と hull_mesh", "`D_over_L` はコード"):
+            self.assertIsNone(hit(name), name)
+        for real in ("D_over_L が大きい", "bulb_L を伸ばす", "tau_D が小さい", "x_i の和", "x^2 に比例"):
+            self.assertIsNotNone(hit(real), real)
+
+    def test_caption_long_and_empty_bullet(self):
+        raw = deck_model.load_json(SAMPLE)
+        texts, figs = self.parts(raw, "s04")
+        fig, txt = figs[0], texts[0]
+        fig.setdefault("props", {})["caption"] = "あ" * 100
+        txt["name"] = " "
+        cs = self.codes(raw)
+        self.assertIn(("W_CAPTION_LONG", fig["id"]), cs)
+        self.assertIn(("W_EMPTY_BULLET", txt["id"]), cs)
+        fig["props"]["caption"] = "あ" * 90
+        self.assertNotIn(("W_CAPTION_LONG", fig["id"]), self.codes(raw))
+
+    def test_wording_and_readings(self):
+        import os
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "tazuna").mkdir()
+            Path(d, "tazuna", "wording.json").write_text(json.dumps({"replace": [{"from": "手戻り", "to": "やり直し"}], "readings": [{"term": "RMS", "read": "アールエムエス"}]}), encoding="utf-8")
+            os.chdir(d)
+            try:
+                raw = deck_model.load_json(SAMPLE)
+                node_of(raw, "s04")["name"] = "手戻りを減らす"
+                self.assertIn(("W_WORDING", "s04"), self.codes(raw, "tech_talk"))
+                rd = deck_model.load_wording()["readings"]
+            finally:
+                os.chdir(cwd)
+        self.assertEqual(deck_model.apply_readings("RMS は 3", rd), "アールエムエス は 3")
+
+
+class MathTypeset(unittest.TestCase):
+    """式（props.math）を組版する（math_linear・2026-12-05 研究の説明の作法: 式は数式の組版で）。"""
+
+    def test_parse_and_html(self):
+        import math_linear as m
+        self.assertEqual(m.parse("V^2")[0], ("sup", ("atom", "V"), ("atom", "2")))
+        self.assertEqual(m.parse("(a+b)/c")[0][0], "frac")
+        self.assertEqual(m.parse("\\tau_D")[0], ("sub", ("atom", "τ"), ("atom", "D")))
+        h = m.to_html("R = 1/2 ρ V^2")
+        self.assertIn('<span class="mth-f"><span>1</span><span>2</span></span>', h)
+        self.assertIn("<sup>2</sup>", h)
+        self.assertFalse(m.has_structure("R = a b"))
+
+    def test_omml_well_formed(self):
+        import math_linear as m
+        from xml.dom import minidom
+        x = m.to_omml("C_W(F_n)^2 + \\frac{L}{R} + \\sqrt{x}", '<a:rPr lang="en-US"/>')
+        doc = minidom.parseString('<m:oMath xmlns:m="M" xmlns:a="A">' + x + "</m:oMath>")
+        tags = {e.tagName for e in doc.getElementsByTagName("*")}
+        self.assertTrue({"m:sSub", "m:sSup", "m:f", "m:rad", "m:d"} <= tags)
+        self.assertIn('i="1"', x)   # 変数は斜体
+
+
+class Aite(unittest.TestCase):
+    """合いの手（RESEARCH.md §2）: 全体の構成図（props.map）を、章の頭に章の focus だけ強調して置く。"""
+
+    def deck(self):
+        raw = deck_model.load_json(SAMPLE)
+        ns = {n["id"]: n for n in deck_model.raw_nodes(raw)}
+        chs = [n for n in ns.values() if (n.get("props") or {}).get("kind") == "chapter"]
+        fig = next(n for n in ns.values() if (n.get("props") or {}).get("kind") == "figure")
+        fig["props"].update({"part": "chevron_steps", "data": {"steps": [{"label": "背景"}, {"label": "方法"}]}, "map": True})
+        return raw, chs, fig
+
+    def test_inserted_at_chapter_head(self):
+        raw, chs, fig = self.deck()
+        chs[2]["props"]["focus"] = 1
+        plan = deck_model.plan(raw, deck_model.load_type("research"))
+        ids = [s["node"]["id"] for s in plan["slides"]]
+        i = ids.index(f"{chs[2]['id']}__aite")
+        self.assertEqual(plan["slides"][i]["chapter"]["id"], chs[2]["id"])
+        self.assertEqual(plan["slides"][i]["figures"][0]["props"]["data"]["focus"], 1)
+        self.assertEqual([s["no"] for s in plan["slides"]], list(range(1, len(ids) + 1)))
+        self.assertTrue(fig["props"]["map"])   # 正本は書き換えない
+        _, html = build_variant(lambda r: r.update(raw))
+        self.assertIn("cv-focus", html["present.html"])
+
+    def test_warns_bad_focus(self):
+        raw, chs, fig = self.deck()
+        chs[2]["props"]["focus"] = 5
+        plan = deck_model.plan(raw, deck_model.load_type("research"))
+        self.assertTrue([w for w in plan["warnings"] if w["code"] == "W_AITE"])
+        self.assertFalse([s for s in plan["slides"] if s.get("aite")])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

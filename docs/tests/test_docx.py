@@ -83,7 +83,9 @@ class PaperDocx(unittest.TestCase):
     def test_equations_are_numbered_omml(self):
         eqs = [p for p in paras(self.path) if p._p.find(f".//{M}oMath") is not None]
         self.assertEqual([p.text.strip()[-3:] for p in eqs], ["(1)", "(2)"])
-        self.assertIn("V^2", "".join(t.text for t in eqs[0]._p.iter(f"{M}t")))
+        self.assertIn("V2", "".join(t.text for t in eqs[0]._p.iter(f"{M}t")))   # 組んだ数式（V の上付き 2）
+        self.assertIsNotNone(eqs[0]._p.find(f".//{M}sSup"))
+        self.assertIsNotNone(eqs[0]._p.find(f".//{M}f"))
 
     def test_figures_numbered_with_caption(self):
         caps = [p.text for p in paras(self.path, "Caption")]
@@ -125,7 +127,7 @@ class PaperDocx(unittest.TestCase):
 
     def test_math_is_shown_small_on_slides(self):
         html = (Path(self.tmp) / "out" / "present.html").read_text(encoding="utf-8")
-        self.assertIn('<span class="mt">R = 1/2', html)
+        self.assertIn('<span class="mt"><span class="mth"><i>R</i> = <span class="mth-f"><span>1</span><span>2</span></span>', html)
 
     def test_body_only_drops_notes(self):
         short = render_docx.build_docx(self.plan, Path(self.tmp) / "body.docx", images={}, para="body")

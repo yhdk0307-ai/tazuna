@@ -15,6 +15,6 @@
    - `REPLY_HOST`（例 `<名前>.pages.dev`）、`REPLY_REPO`（`<持ち主>/<リポジトリ>`）、`REPLY_ALLOWED_EMAIL`、`REPLY_BRANCH`（任意）
    - 秘密の値: `REPLY_GITHUB_TOKEN`（このリポジトリだけに Contents: Read and write）、`REPLY_SIGN_KEY`（署名の鍵。長い乱数）
 4. 受け口のブランチを 1 回だけ手で作る（トークンに作る権限が無いことがある）。
-5. `room.json` に `"approve": true` と `"reply_script"` を書くと、札にボタンが出る。
+5. `room.json` に `"approve": true` と `"reply_script"` を書くと、カードにボタンが出る。
 
-hub 当番は `hub_duty.sh --verify-url https://<名前>/api/verify` で、押した札を decided にする。
+hub 当番は `hub_duty.sh --verify-url https://<名前>/api/verify` で、押したカードを decided にする。

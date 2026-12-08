@@ -1,9 +1,54 @@
-# v1.2.x から v1.8.0 へ上げる
+# 前の版から v1.28.1 へ上げる（入れ物を公開リポジトリから取り直す）
+
+**どの版からでもこの手順だけで上がります。** 配布元のリポジトリは 2026-12-04 に履歴を作り直したので、前から持っている入れ物（`~/tazuna-pkg`）では `git pull` が通りません。入れ物だけ取り直し、使うリポジトリの中身は `--update` で置き換えます。
+
+**人は Claude Code に「<このリポジトリの URL> の UPGRADE.md の先頭の節どおりに tazuna を上げて」と頼むだけです。** AI は下を上から実行します（`<owner>` は渡された URL の持ち主）。配布元は公開なので、ログインもトークンも要りません。消える設定はありません（`tazuna/hub/` の台帳・`tazuna.config.json`・人が書いた `registry.json`・`delegation.json`・`room.json` は触りません）。
+
+```bash
+mv ~/tazuna-pkg ~/tazuna-pkg.old                                   # 古い入れ物をよける（ZIP で入れた人も同じ）
+git clone https://github.com/<owner>/tazuna.git ~/tazuna-pkg
+git -C ~/tazuna-pkg checkout v1.28.1                               # 版を固定するなら
+cd <使うリポジトリ>
+node ~/tazuna-pkg/install.mjs --update                             # 変わるファイルを見るだけ（書かない）
+node ~/tazuna-pkg/install.mjs --update --yes                       # 置き換える
+node .claude/skills/tazuna-auto/bin/auto.mjs setup --dir tazuna/hub --write             # 新しい問いがあれば聞いて止まる（Claude Code に「tazuna を立ち上げて」でも同じ）
+node .claude/skills/tazuna-auto/bin/auto.mjs setup --dir tazuna/hub --defaults --write  # 止まったら ★ で書く
+cat tools/tazuna/VERSION                                           # 確かめる: 1.28.1 と出る
+node .claude/skills/tazuna-auto/bin/auto.mjs room --dir tazuna/hub  # 確かめる: ダッシュボードが組み立てられる（✓ が出る）
+git add tools/tazuna .claude/skills tazuna/hub CLAUDE.md && git commit -m "tazuna v1.28.1 に上げる"
+```
+
+- `--update --yes` が「手で変えたファイルがある」と止まったら、名指しされたファイルを見比べ、要る変更をよけてから `--force` を付けます
+- 上げた後、うまく動いたら `~/tazuna-pkg.old` は消してかまいません。戻すときは、上げたコミットを `git revert` します
+- 版ごとの中身は [CHANGELOG.md](CHANGELOG.md)
+
+---
+
+# v1.18.x から v1.19.0 へ上げる
+
+番人（`auto.mjs watch`）が無くなります。受け取り箱は起動用 URL で起こす定期実行だけになります。上げた後は、受け取り箱の定期実行の指示文を「`ops/inbox.md` を読んで、そのとおりに 1 回行う」だけに直し、鍵（`TAZUNA_FIRE_<P>`）と `fire.json` を用意します。鍵が無い P は朝夕の定期の回だけで動きます。
+
+```bash
+git -C ~/tazuna-pkg fetch --tags && git -C ~/tazuna-pkg checkout v1.19.0   # ZIP なら v1.19.0 を落として入れ替える
+cd <使うリポジトリ>
+node ~/tazuna-pkg/install.mjs --update --yes
+node .claude/skills/tazuna-auto/bin/auto.mjs setup --defaults --write    # 立ち上げの問い「起こし方」は 起動用 URL が既定
+node .claude/skills/tazuna-auto/bin/auto.mjs e2e check --dir tazuna/hub  # 古い番人の指示・鍵の抜けを数える
+git add tools/tazuna .claude/skills tazuna/hub CLAUDE.md && git commit -m "tazuna v1.19.0 に上げる"
+```
+
+- 番人のセッションが残っていれば閉じます（続けても害はありませんが、もう何も起こしません）。`watch/<P>` ブランチも要らなくなります（消すのは人が確かめてから）
+- P を足す・鍵を入れる手順は `<hub>/mail/README.md` の「P を足したとき」
+- 戻すときは、上げたコミットを `git revert` します
+
+---
+
+# v1.2.x から v1.9.0 へ上げる
 
 消えるものはありません。変わる決まりは 1 つで、呼び鈴（PR へのコメントで起こす）をやめ、番人（受け取り箱の続くセッションが `auto.mjs watch <P>` で見張る）に変えました。上げた後に立ち上げを 1 回回すと、新しい問い「起こし方」だけを聞きます（今ある設定は引き継ぎます）。
 
 ```bash
-git -C ~/tazuna-pkg fetch --tags && git -C ~/tazuna-pkg checkout v1.8.0   # ZIP なら v1.8.0 を落として入れ替える
+git -C ~/tazuna-pkg fetch --tags && git -C ~/tazuna-pkg checkout v1.9.0   # ZIP なら v1.9.0 を落として入れ替える
 cd <使うリポジトリ>
 node ~/tazuna-pkg/install.mjs --update --yes
 node .claude/skills/tazuna-auto/bin/auto.mjs setup --write               # 新しい問いを出して止まる（Claude Code に「tazuna を立ち上げて」でも同じ）
