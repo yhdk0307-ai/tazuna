@@ -98,7 +98,7 @@ export function placesFor(answers, server, dir, prev = []) {
   const L = `${dir}/${LOCAL}`; const rows = [];
   rows.push({ id: 'lead', node: 'lead', role: '各統括', where: WHERE.leads[a.leads] || '', store: 'このリポジトリ', seen: `git:${dir}/threads` });
   rows.push({ id: 'duty', node: 'duty', role: 'hub 当番', where: WHERE.schedule[a.schedule] || '', store: `${dir}/patrol.json`, seen: 'patrol', max_gap_h: a.schedule === 'manual' ? 0 : 3 });
-  rows.push({ id: 'hub', node: 'hub', role: '台帳（札・ステータス・mail）', where: 'このリポジトリ', store: `${dir}/`, seen: `git:${dir}` });
+  rows.push({ id: 'hub', node: 'hub', role: '台帳（カード・ステータス・mail）', where: 'このリポジトリ', store: `${dir}/`, seen: `git:${dir}` });
   const dash = { local: `この PC :${({ ...DEFAULT_SERVER, ...(server || {}) }).port}`, workstation: `WS ${({ ...DEFAULT_SERVER, ...(server || {}) }).name || ''}:${({ ...DEFAULT_SERVER, ...(server || {}) }).port}`, cloud: '非公開のホスト', file: 'HTML ファイル' }[a.dashboard] || '';
   const served = a.dashboard === 'local' || a.dashboard === 'workstation';
   rows.push({ id: 'dash', node: 'dash', role: 'ダッシュボード', where: dash, store: served ? 'auto.mjs serve が作る' : `${dir}/room.html`, seen: served ? `file:${L}/serve.json` : 'manual', max_gap_h: served ? 24 : 0 });
@@ -172,7 +172,7 @@ export function todoText(answers, server, dir, ops, cronText) {
     L.push('```');
   } else if (a.schedule === 'manual') L.push(`- 当番を回すとき: \`${A} duty --dir ${dir}\` → \`${A} room --dir ${dir}\`（止まりは ${A} ops で見る）`);
   else L.push('- 定期実行は bootstrap の貼る文で AI が作る');
-  if (a.use === 'auto' && a.schedule === 'claude-ai') L.push('- 定期実行は、番人（inbox）のほかは**回のたびに新しいセッション**（create_new_session_on_fire）で動かし、モデルを必ず明示する: hub 当番は Sonnet・2 時間おき、秘書の写しと token-collect は Haiku、運用の点検・週のリサーチ・週の見直しは Sonnet。番人だけは続くセッションの Haiku（待つ間は AI を使わない）。続くセッションに毎回届く形は、文脈が太って料金が膨らむので使わない',
+  if (a.use === 'auto' && a.schedule === 'claude-ai') L.push('- 定期実行は**回のたびに新しいセッション**（create_new_session_on_fire）で動かし、モデルを必ず明示する: hub 当番は Sonnet・2 時間おき、秘書の写しと token-collect は Haiku、運用の点検・週のリサーチ・週の見直しは Sonnet。受け取り箱（inbox）も Haiku。続くセッションに毎回届く形は、文脈が太って料金が膨らむので使わない',
     `- トークンの集計: 毎日 1 回の定期実行「[Scheduled] P0 token-collect」（Haiku・新しいセッション・\`${dir}/ops/token-collect.md\`）が各セッションの料金と文脈を usage ブランチの claude.json に足し、ダッシュボードの Token に出す。週の見込みが brake_pct（既定 80%）を超えると全案件が「つかうな」になる。既定の構えはだいじに（案件ごとにボタンで変える）。しきい値は room.json の usage（fat_tokens 200000・brake_pct 80・token_mode careful）`);
   if (a.dashboard === 'local') L.push(`- \`${A} serve --dir ${dir}\` を立てて ${dashUrl(a, s)} を開く（この PC だけ）`);
   if (a.dashboard === 'workstation') L.push(`- ワークステーションで \`${A} serve --dir ${dir} --host 0.0.0.0 --port ${s.port}\` を立てる`, `- ${dir}/setup.json の server.allow に開いてよい PC の IP を書く（空なら自分だけ）。server.name にワークステーションの名前を書くと URL が出る`, '- 社内の決まりで、その port を開けてよいかを先に確かめる（受け口に本人確認は無い。allow の IP だけが入れる）');
@@ -180,9 +180,9 @@ export function todoText(answers, server, dir, ops, cronText) {
   if (a.dashboard === 'file') L.push(`- \`${A} room --dir ${dir}\` が書く ${dir}/room.html をブラウザで開く`);
   if (a.receiver === 'server' && a.dashboard === 'cloud') L.push('- ホストに受け口の関数（POST /api/reply → 受け口のブランチへ 1 件 1 ファイル）を置く');
   if (a.use === 'auto' && a.leads === 'claude-ai') L.push('- hub 当番と秘書の写しの定期実行は P0（運用のプロジェクト）に置く（定期実行も伝言も別のプロジェクトからは届かない）');
-  if (a.use === 'auto' && (a.wake || 'watcher') === 'watcher') L.push(`- 起こし方は番人: 各プロジェクトに受け取り箱の続くセッションを 1 つ置き、\`${A} watch <P> --dir ${dir}\` を裏で回させる（待つ間は AI を使わない。自分宛てが増えると終わってセッションが起き、読んで同じプロジェクトの担当へ伝言で渡し、また回す）。hub 当番は \`watch P0\`。registry の各プロジェクトに \`wake: { type: "watcher", session: "<そのセッション>" }\` を書く（書かなくても番人として扱う）`, '- 番人のセッションは Haiku・hub 当番は Sonnet にする（AI は自分でモデルを変えられないので、人がそのスレッドを開いて「モデルは Haiku にして」などと書く）。番人は小さく保つ（最長 55 分ごとに起きるたびに読み直すため）。送る側は何も鳴らさない（置くだけ）');
-  if (a.use === 'auto' && a.wake === 'interval') L.push(`- 起こし方は間隔: 各プロジェクトの受け取り箱の定期実行が \`wake.every_min\` 分おき（既定 60）に \`${A} inbox <P> --dir ${dir}\` を読む`);
-  if (a.use === 'auto') L.push('- 確かめ: 試しの札（id が test- で始まる）をボタンで押して数分で担当スレッドに届くか、カードで答えて札が「チャットで答えた」に畳まれるかを見る（ダッシュボードの How It Works → Operation の点検表）');
+  if (a.use === 'auto' && a.wake !== 'interval') L.push(`- 起こし方は起動用 URL: 各プロジェクトに受け取り箱の定期実行「[Scheduled] <P> inbox」を 1 つ置き（リポジトリを付ける）、その API トークンを Default 環境の \`TAZUNA_FIRE_<P>\` に入れ、定期実行の id を \`<hub>/fire.json\` に書く。mail を置いた側が \`${A} ring open --dir ${dir}\` で起こす（鍵の無い所は朝夕の定期の回だけで拾う）。足したら \`${A} e2e check\` で確かめる`);
+  if (a.use === 'auto' && a.wake === 'interval') L.push(`- 起こし方は定期の回だけ: 各プロジェクトの受け取り箱の定期実行が決まった間隔で \`${A} inbox <P> --dir ${dir}\` を読む（遅れは間隔ぶん）`);
+  if (a.use === 'auto') L.push('- 確かめ: 試しのダッシュボードのカード（id が test- で始まる）をボタンで押して数分で担当スレッドに届くか、カードで答えてカードが「チャットで答えた」に畳まれるかを見る（ダッシュボードの How It Works → Operation の点検表）');
   if (a.receiver === 'server' && (a.dashboard === 'local' || a.dashboard === 'workstation')) L.push(`- 答えは ${dir}/${LOCAL}/replies/ に届く（当番は ${A} duty --dir ${dir} で拾う）。計画シートを同じサーバーで開くなら server.sheets にシートのフォルダを書く`);
   if (a.receiver === 'paste') L.push('- 計画シートは「回答をコピー」→ チャットに貼る');
   if (a.secretary === 'chat') L.push(`- Claude のチャットで秘書用のプロジェクトを作り GitHub をつなぐ。指示は templates/secretary/chat.md を貼る（読むのは secretary ブランチの最新コミットの説明文。${A} secretary が作る）`);
@@ -203,8 +203,7 @@ export function registryFor(answers, cur) {
     return { registry: add.length ? { ...cur, projects: cur.projects.map((x) => (x === pr ? { ...pr, threads: [...(pr.threads || []), ...add] } : x)) } : cur, added: add.map((x) => x.role) };
   }
   const threads = pick.map((x) => ({ ...x, code: x.code.replace('<P>', 'P1') }));
-  const wake = answers.wake === 'interval' ? { type: 'interval', every_min: 60 } : { type: 'watcher' };
-  return { registry: { projects: [{ id: 'p1', code: 'P1', name, wake, threads }] }, added: threads.map((x) => x.role) };
+  return { registry: { projects: [{ id: 'p1', code: 'P1', name, threads }] }, added: threads.map((x) => x.role) };
 }
 // 権限移譲の表: preset の答えから（秘書の件は秘書の答えで絞る）。<hub>・<sheets> を置き場所に
 export function delegationFor(answers, dir, sheets, today) {
@@ -218,22 +217,23 @@ export function delegationFor(answers, dir, sheets, today) {
 export const AUTO_START = '<!-- tazuna:auto:start（auto.mjs setup が書く。印の間は選び直しで置き換わる。変えたいことは印の外に書く） -->';
 export const AUTO_END = '<!-- tazuna:auto:end -->';
 const AUTO_RE = /<!-- tazuna:auto:start[^>]*-->\n?([\s\S]*?)<!-- tazuna:auto:end -->\n?/;
-// どの立ち上げでも入れる、スレッドの書き方の決まり（任せごとではない。ダッシュボードに答え済みの札が残らないため。2026-11-28）
+// どの立ち上げでも入れる、スレッドの書き方の決まり（任せごとではない。ダッシュボードに答え済みのカードが残らないため。2026-11-28）
 export const THREAD_RULES = (dir) => [
-  '### スレッドのステータスと札',
+  '### スレッドのステータスとカード',
   '',
   '- 承認条件の内（`delegation.json`・registry の `rules`・brief の `merge_without_asking`）は人に聞かない。説明者のレポートで後から確かめ、要れば手戻りで直す',
-  `- それ以外は、判断カードと札の両方に出す。カードを出す回に札を 1 件 \`${dir}/approvals/<id>.json\` へ足し、\`card\` にカードの id を書く。人はどちらで答えてもよい`,
-  '- カードで答えたら、同じ回に `answered` と `answers`（`{ "札の id": "選んだ答え" }`）を書き、hub 当番を起こす。ダッシュボードで答えた件が受け取り箱から届いたら、札の `card` のカードを閉じ（選んだ答えで）、`answered` を書いて続ける。違う答えが 2 つ届いたら先に届いた方で進め、後の方に 1 行返す',
-  `- 人がスレッドのカードや文字で札に答えたら、同じ回に自分のステータス \`${dir}/threads/<id>.json\` の \`answered\` へ**札の id をそのまま**足し（別名・略称にしない）、\`updated\` を今日にする`,
-  '- 今の人待ちを `waiting` に書くときは札の id を入れる（例: 「継ぎ目をどう直すか（札 p1-c02-seam）」）。同じスレッドの古い札は自動で畳まれる。待つものが無ければ `waiting` は空にする（3 日書き直さない人待ちは System Issues に出る）。**`waiting` に書いた札が決まった・その PR がマージされたら、同じ回に `waiting` を空にする**（消し忘れても、ダッシュボードは決まった・マージ済みの札を書いた人待ちを出さない）',
-  '- 統括は見回りのたびにスレッドの一覧の状態をステータスの `live`（または `live.json`）へ写し直す。**2 日より古い写しの「入力待ち」は信じない**（Action Required に仮の人待ちを出さない）。同じスレッドは写した日の新しい方が勝つ',
-  '- 答えを受けて出す PR の題には札の id を書く',
+  `- それ以外は、判断カードとダッシュボードのカードの両方に出す。カードを出す回にカードを 1 件 \`${dir}/approvals/<id>.json\` へ足し、\`card\` にカードの id を書く。人はどちらで答えてもよい`,
+  '- カードで答えたら、同じ回に `answered` と `answers`（`{ "ダッシュボードのカードの id": "選んだ答え" }`）を書き、hub 当番を起こす。ダッシュボードで答えた件が受け取り箱から届いたら、カードの `card` のカードを閉じ（選んだ答えで）、`answered` を書いて続ける。違う答えが 2 つ届いたら先に届いた方で進め、後の方に 1 行返す',
+  `- 人がスレッドのカードや文字でダッシュボードのカードに答えたら、同じ回に自分のステータス \`${dir}/threads/<id>.json\` の \`answered\` へ**カードの id をそのまま**足し（別名・略称にしない）、\`updated\` を今日にする`,
+  '- 今の人待ちを `waiting` に書くときはカードの id を入れる（例: 「継ぎ目をどう直すか（カード p1-c02-seam）」）。同じスレッドの古いカードは自動で畳まれる。待つものが無ければ `waiting` は空にする（3 日書き直さない人待ちは System Issues に出る）。**`waiting` に書いたカードが決まった・その PR がマージされたら、同じ回に `waiting` を空にする**（消し忘れても、ダッシュボードは決まった・マージ済みのカードを書いた人待ちを出さない）',
+  '- 統括は**起きるたびに** `list_threads` の結果を JSON に保存して `node .claude/skills/tazuna-auto/bin/auto.mjs live-put <P> <ファイル> --dir ' + dir + '` で自分のステータスへ写し、ステータスだけの PR をマージする。入力待ち（判断カード・コマンドの実行や定期実行の変更などの許可）と 20 分動きの無いスレッドが、カードが無くても Action Required に出る。新しい入力待ちがあればその場で配信する。**2 日より古い写しは信じない**・12 時間止まると System Issues に出る',
+  '- カードを足したら、マージの後にその場で配信する（hub 当番の配信を待たない）。カードの無いマージ待ち PR も Action Required に「PR のマージ待ち」として出るが、出し忘れない',
+  '- 答えを受けて出す PR の題にはカードの id を書く',
   '- 役ごとの決まりは、プロジェクトの統括 `.claude/skills/tazuna-auto/roles/project-lead.md`・hub 当番と運用の点検 `' + dir + '/ops/*.md`・秘書 `.claude/skills/tazuna-auto/templates/secretary/duet.md` に書いてある。自分の役のファイルを最初に読む（ダッシュボードの ROLES に一覧）',
   `- 起動したら最初に \`node .claude/skills/tazuna-auto/bin/auto.mjs token-mode <自分の案件かスレッドの code> --dir ${dir}\` で今の構え（ガンガン・だいじに・つかうな）を読み、そのとおりに動く（モデル・定期実行の間隔・まとめ方）。自分のセッション id（get_session）を自分のステータスの \`session\` に 1 回書く。文脈が 20 万トークンを超えたら、要点をステータスに書いて統括に新しいスレッドを頼む`,
-  '- スレッドの作り直し: 役で固定のスレッド（統括・番人・hub 当番）は同じ名前で定期的に作り直し、引き継ぎは記憶と hub の書類だけにする（番人は Haiku・hub 当番は Sonnet）。案件ごとのスレッドは PR が 1 つ済んだら閉じ、次の作業は新しいスレッドで。続くセッションを起こす間隔は 55 分以内（読み直しの割引が 1 時間で切れる）か、毎回まっさらにする。モデルは必ず指定する（空だと Opus）',
+  '- スレッドの作り直し: 役で固定のスレッド（統括・受け取り箱・hub 当番）は同じ名前で定期的に作り直し、引き継ぎは記憶と hub の書類だけにする（受け取り箱は Haiku・hub 当番は Sonnet）。案件ごとのスレッドは PR が 1 つ済んだら閉じ、次の作業は新しいスレッドで。続くセッションを起こす間隔は 55 分以内（読み直しの割引が 1 時間で切れる）か、毎回まっさらにする。モデルは必ず指定する（空だと Opus）',
   '- 定期実行の名前は「[Scheduled] <プロジェクトの番号> <役の英語名>」にする（例「[Scheduled] P0 hub-duty」「[Scheduled] P0 secretary-copy」）。定期実行が立てたスレッドが、一覧でぱっと見で分かるように',
-  '- 定期実行・番人の続くスレッドの題名も同じ印「[Scheduled] <P> <役の英語名>」で始め、ステータスに `scheduled`（いつ起きるかの 1 行。例「7:40・18:40 JST」）を書く。ダッシュボードは「定期待ち」と出し、人の対応待ち（Action Required）に数えない',
+  '- 定期実行の続くスレッドの題名も同じ印「[Scheduled] <P> <役の英語名>」で始め、ステータスに `scheduled`（いつ起きるかの 1 行。例「7:40・18:40 JST」）を書く。ダッシュボードは「定期待ち」と出し、人の対応待ち（Action Required）に数えない',
   '',
 ];
 export function claudeBlock(rules, dir) {
@@ -356,7 +356,7 @@ export function serve(o) {
         const rel = replyPath(v.sheet, v.kind); const f = join(replies, rel); mkdirSync(dirname(f), { recursive: true });
         const fm = ['---', `sheet: ${rel.split('/')[0]}`, `kind: ${rel.split('_').pop().replace(/\.md$/, '')}`, `page: ${JSON.stringify(String(v.page || '').slice(0, 300))}`, `received: ${new Date().toISOString()}`, `from: ${String(req.socket.remoteAddress || '').replace(/^::ffff:/, '')}`, '---', ''].join('\n');
         writeFileSync(f, `${fm}${String(v.text)}\n`);
-        // 承認ボタン: この PC（と server.allow の PC）からの押下はその場で札を decided にする（受け口が本人の PC だけなので署名は要らない）
+        // 承認ボタン: この PC（と server.allow の PC）からの押下はその場でカードを decided にする（受け口が本人の PC だけなので署名は要らない）
         let decided; if (rel.startsWith('approvals/') && o.onApproval) { try { decided = o.onApproval(String(v.text), `${LOCAL}/replies/${rel}`); } catch (e) { decided = { ok: false, error: e.message }; } }
         return send(res, 200, 'application/json', JSON.stringify({ ok: true, path: `${LOCAL}/replies/${rel}`, ...(decided ? { decided } : {}) }));
       });

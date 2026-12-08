@@ -7,6 +7,8 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSy
 import { resolve, join, basename } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { craftWarnings } from './craft.mjs';
+import { inlineMath, MATH_CSS } from './math.mjs';
 const IMG_EXT = /\.(png|jpe?g|webp|svg|gif)$/i;
 
 // ページの中で動く部分（並べ替え・メモ・赤ペン・AI に送る）。組み立て時にページへ埋め込む
@@ -31,7 +33,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 export const textHash = (t) => createHash('sha1').update(String(t)).digest('hex').slice(0, 12);
 const ed = (script, tag, p, src) => `<${tag} class="ee" data-p="${esc(p)}" data-src="${esc(src)}"${script?.human && p in script.human ? ' data-human' : ''}>${inl(src)}</${tag}>`;
 const REGEN = '<button class="regen" type="button" title="この部分だけ AI に直させる">✦ AI に直させる</button><textarea class="regennote" placeholder="AI への指示（例: もっと短く・数字を足して）" hidden></textarea>';
-const inl = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+const inl = (t) => inlineMath(esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')); // $…$ は式として組む（math.mjs）
 
 // ---- 検査 ----
 export function checkReport(script, { base = '.', root = '.' } = {}) {
@@ -121,6 +123,11 @@ export function checkReport(script, { base = '.', root = '.' } = {}) {
   // ③ は図か画像で見せる（2026-11-30 計画シート explain_feedback_20261130 で「検査で必須」）: 研究内容・成果物のカードはどれも figure か images を 1 つ以上持つ
   for (const [sec, name] of [['findings', '③-1 研究内容'], ['results', '③-2 成果物']]) arr(script?.[sec]).forEach((c, i) => { if (!c?.figure && !c?.chart && !arr(c?.images).length) errors.push(`${name} ${i + 1} 枚目「${plain(c?.title || '')}」: 図（figure）・グラフ（chart）・画像（images）のどれも無い。文だけのカードにしない（形・画面は images で、できた所と止まった所を並べる。数のデータがあれば chart に ❶❷ を付ける）`); });
   if (!SECTIONS.slice(1).some((sec) => arr(script?.[sec.id]).some((c) => arr(c?.images).length))) warnings.push('画像（images）のカードが 1 枚も無い。形・画面・グラフなど目で見て分かる成果は、文より画像で見せる（できた所と、止まった所を並べる）');
+  // 文の作法（tazuna-docs/RESEARCH.md §10。資料と同じ W_* の規則。警告だけ）
+  warnings.push(...craftWarnings([
+    ...OV.map(([k, name]) => ({ at: `① 概要の ${name}`, card: { points: arr(ov[k]) } })),
+    ...SECTIONS.slice(1).flatMap((sec) => arr(script?.[sec.id]).map((c, i) => ({ at: `${sec.no} ${sec.label} ${i + 1} 枚目`, card: c }))),
+  ]));
   return { errors, warnings };
 }
 
@@ -255,23 +262,29 @@ function cardHtml(c, sec, i, ctx) {
       // アニメ（anim）: 図の箱を順に光らせながら読み上げる。ページの ▶ で動く
       const anim = arr(c.anim).length ? ` data-anim="${esc(JSON.stringify(arr(c.anim).map((a) => ({ focus: arr(a.focus).map(String), say: String(a.say || '') }))))}"` : '';
       const play = anim ? `<div class="animbar"><button class="play" type="button">▶ 読み上げて見る</button><span class="saying"></span></div>` : '';
-      parts.push(`<figure id="${id}"${anim}>${svg}${c.figure.caption || open ? `<figcaption>${inl(c.figure.caption || '')}${open}</figcaption>` : ''}</figure>${play}`);
+      parts.push(`<figure id="${id}"${anim}>${svg}${c.figure.caption || open ? `<figcaption>${c.figure.caption ? `<span class="cap">${inl(c.figure.caption)}</span>` : ''}${open}</figcaption>` : ''}</figure>${play}`);
     }
   }
   if (c.chart) parts.push(`<figure class="chart">${chartSvg(c.chart)}${c.chart.caption ? `<figcaption>${inl(c.chart.caption)}</figcaption>` : ''}</figure>`);
   const ims = arr(c.images);
   const imMarks = (im) => arr(im.marks).map((mk) => `<span class="imk" style="left:${Number(mk.x)}%;top:${Number(mk.y)}%">${circled(mk.n)}</span>`).join('');
   if (ims.length) parts.push(`<div class="imgs${ims.length > 1 ? ' two' : ''}">${ims.map((im) => `<figure class="img"><a href="img/${esc(basename(String(im.file)))}" target="_blank" rel="noopener"><img src="img/${esc(basename(String(im.file)))}" alt="${esc(plain(im.caption || ''))}" loading="lazy">${imMarks(im)}</a>${im.caption ? `<figcaption>${inl(im.caption)}</figcaption>` : ''}</figure>`).join('')}</div>`);
-  const pts = arr(c.points); if (pts.length) parts.push(`<ul>${pts.map((p, k) => ed(ctx.script, 'li', `${sec.id}.${i}.points.${k}`, p)).join('')}</ul>`);
-  if (c.text) parts.push(ed(ctx.script, 'p', `${sec.id}.${i}.text`, c.text));
-  for (const p of arr(c.path)) if (c.list !== false) parts.push(listing(p, ctx));
+  // 既定はタイトル＋主となる図だけ。根拠（箇条書き・文・場所の表）と図の説明は畳む（2026-12-08 人「1 画面に出せる案件を増やす」）
+  const why = [];
+  const pts = arr(c.points); if (pts.length) why.push(`<ul>${pts.map((p, k) => ed(ctx.script, 'li', `${sec.id}.${i}.points.${k}`, p)).join('')}</ul>`);
+  if (c.text) why.push(ed(ctx.script, 'p', `${sec.id}.${i}.text`, c.text));
+  for (const p of arr(c.path)) if (c.list !== false) why.push(listing(p, ctx));
+  const hasFig = parts.length > 0;
+  const caps = (c.figure?.caption ? 1 : 0) + (c.chart?.caption ? 1 : 0) + ims.filter((im) => im.caption).length;
+  if (why.length || caps) parts.push(`<button class="more" type="button" aria-expanded="${hasFig ? 'false' : 'true'}">根拠${pts.length ? ` ${pts.length}` : ''}${caps ? '・図の説明' : ''}</button><div class="why">${why.join('')}</div>`);
+  const fold = hasFig && (why.length || caps);
   // カードの右上（2026-11-30 人「フッターはうっとおしい。右上に。リンクはアイコンだけで押すと出る。更新は左上の見出しと同じ大きさ」）:
   // 更新日時（日本時間）と、場所（path）・リンク（links）を 🔗 の中に畳む
   const st = ctx.stamps?.[`${sec.id}:${i}`] || '';
   const lk = [...arr(c.path).map((p) => `<span>📁 <code>${esc(p)}</code></span>`), ...arr(c.links).map((l) => `<a href="${esc(String(l?.href || ''))}" target="_blank" rel="noopener">${esc(String(l?.label || l?.href || ''))} ↗</a>`)];
   const meta = st || lk.length ? `<div class="cmeta">${st ? `<span class="upd${st === ctx.newest ? ' new' : ''}" title="更新 ${esc(st)}（日本時間）">更新 ${esc(st.slice(5))}</span>` : ''}${lk.length ? `<details class="lk"><summary title="場所とリンク">🔗</summary><div class="pop">${lk.join('')}</div></details>` : ''}</div>` : '';
   const tag = c.figure && !c.path ? '抽象' : c.path && !c.figure ? '具体' : c.figure && c.path ? '抽象 → 具体' : '';
-  return `<article class="card${c.wide ? ' wide' : ''}"${i === 0 ? ` id="${sec.id}"` : ''} data-sec="${sec.id}" data-i="${i}" data-key="${sec.id}:${i}">${style}${meta}<div class="chip"><button class="grip" type="button" title="つかんで動かす">⋮⋮</button>${esc(sec.label)}${tag && sec.id === 'findings' ? ` · ${tag}` : ''}</div>${ed(ctx.script, 'h3', `${sec.id}.${i}.title`, c.title || '')}${parts.join('')}<ul class="asks" hidden></ul><button class="pen" type="button" title="メモ">✎</button><textarea class="pennote" placeholder="メモ（AI に送ると、レポートに反映します）" hidden></textarea>${REGEN}</article>`;
+  return `<article class="card${c.wide ? ' wide' : ''}${fold ? '' : ' open'}"${i === 0 ? ` id="${sec.id}"` : ''} data-sec="${sec.id}" data-i="${i}" data-key="${sec.id}:${i}">${style}${meta}<div class="chip"><button class="grip" type="button" title="つかんで動かす">⋮⋮</button>${esc(sec.label)}${c.tag ? ` · ${esc(String(c.tag))}` : ''}${tag && sec.id === 'findings' ? ` · ${tag}` : ''}</div>${ed(ctx.script, 'h3', `${sec.id}.${i}.title`, c.title || '')}${parts.join('')}<ul class="asks" hidden></ul><button class="pen" type="button" title="メモ">✎</button><textarea class="pennote" placeholder="メモ（AI に送ると、レポートに反映します）" hidden></textarea>${REGEN}</article>`;
 }
 const CSS_ESC = (s) => String(s).replace(/["\\]/g, '\\$&');
 
@@ -313,7 +326,7 @@ export async function buildReport(script, { base = '.', root = '.', out, tool, e
   const imgs = SECTIONS.slice(1).flatMap((sec) => arr(script[sec.id]).flatMap((c) => arr(c.images)));
   if (imgs.length) { mkdirSync(join(out, 'img'), { recursive: true }); for (const im of imgs) copyFileSync(resolve(base, String(im.file)), join(out, 'img', basename(String(im.file)))); }
   writeFileSync(join(out, 'cards.json'), JSON.stringify(ctx.stampFile, null, 1) + '\n');
-  writeFileSync(join(out, 'index.html'), reportPage({ id: String(script.id), title: String(script.title), lead: String(script.lead || ''), deck: script.deck ? String(script.deck) : '', paper: script.paper ? String(script.paper) : '' }, cards.join('\n'), report));
+  writeFileSync(join(out, 'index.html'), reportPage({ id: String(script.id), title: String(script.title), lead: String(script.lead || ''), deck: script.deck ? String(script.deck) : '', tree: script.tree ? String(script.tree) : '', paper: script.paper ? String(script.paper) : '' }, cards.join('\n'), report));
   return { ...res, built: true, out };
 }
 
@@ -344,6 +357,7 @@ a{color:var(--acc);text-underline-offset:3px}
 .card.wide{grid-column:1/-1}.chip{font-size:11px;letter-spacing:.12em;color:var(--sub)}.card h3{font-size:16px;margin:1px 0 6px}
 .card ul{margin:2px 0;padding-left:1.2em}.card li{margin:1px 0}.card p{margin:4px 0}
 .card b{font-weight:700;color:var(--ink)}
+.card:not(.open) .why,.card:not(.open) figcaption .cap,.card:not(.open) figure.img figcaption,.card:not(.open) figure.chart figcaption{display:none}.card .more{all:unset;cursor:pointer;display:inline-block;margin:6px 0 0;font-size:11px;letter-spacing:.12em;color:var(--sub);border:1px solid var(--line);border-radius:999px;padding:2px 10px}.card .more::before{content:'▸ '}.card.open .more::before{content:'▾ '}.card .more:hover{color:var(--ink);border-color:var(--sub)}.card .why{margin-top:4px}.card:not(.open):has(.more){padding-bottom:10px}
 .ov .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:0}.ov .cols>div{padding:0 16px}.ov .cols>div:first-child{padding-left:0}.ov .cols>div+div{border-left:1px solid var(--line)}
 .ov h3{font-size:12px;color:var(--acc);margin:0 0 4px;letter-spacing:.2em}.ov li{font-size:15px}
 figure{margin:4px 0 6px;border:1px solid var(--line);border-radius:10px;padding:6px;background:#fff;overflow:auto;max-height:520px}
@@ -369,10 +383,11 @@ figure.anim-on g[data-kind="node"],figure.anim-on g[data-kind="edge"]{opacity:.2
 .rate button{margin-top:8px;font:inherit;padding:7px 18px;border-radius:999px;border:0;background:var(--hero);color:#fff;cursor:pointer}.rate .msg{color:var(--sub);font-size:13px;margin-top:6px}
 details.report .tbl{overflow-x:auto}details.report table{border-collapse:collapse;font-size:13px}details.report th,details.report td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}details.report summary{cursor:pointer;font-weight:700}
 @media (max-width:899px){.shell{display:block}.side{position:sticky;height:auto;padding:0 12px;flex-direction:row;align-items:center;gap:12px;z-index:5;overflow-x:auto;scrollbar-width:none}.side::-webkit-scrollbar{display:none}.side .label,.side .stamp,.brand small{display:none}.brand{font-size:12px;letter-spacing:.24em;flex:none}.toc{flex-direction:row;gap:0}.toc a{padding:12px 8px;border-left:0;border-bottom:2px solid transparent;font-size:11px;letter-spacing:.14em;white-space:nowrap}.toc a:hover,.toc a.on{border-bottom-color:var(--mint)}.toc a small{display:none}.side .add{flex:none;padding:4px 10px;font-size:11px;letter-spacing:.06em}.grid{grid-template-columns:minmax(0,1fr)}.pane{padding:16px}.ov .cols{grid-template-columns:1fr}.ov .cols>div{padding:0!important;border:0!important}}
+${MATH_CSS}
 </style></head><body><div class="shell">
 <aside class="side"><a class="brand" href="#top">TAZUNA<small>REPORTS</small></a>
 <div><div class="label">CONTENTS</div><nav class="toc" aria-label="目次">${SECTIONS.map((s) => `<a href="#${s.id}" data-sec="${s.id}">${s.en}<small>${s.no} ${s.label}</small></a>`).join('')}<a href="#rate" data-sec="rate">RATING<small>分かりましたか</small></a></nav></div>
-<button class="add" type="button" id="addcard">＋ カードを足す</button><button class="add" type="button" id="todeck">資料にする</button>${d.deck ? `<a class="add" href="${esc(d.deck)}">資料を見る</a>` : ''}${d.paper ? `<a class="add" href="${esc(d.paper)}" download>Word を取る</a>` : ''}<div class="stamp">${esc(d.id)}</div></aside>
+<button class="add" type="button" id="openall">すべて開く</button><button class="add" type="button" id="addcard">＋ カードを足す</button><button class="add" type="button" id="todeck">資料にする</button>${d.deck ? `<a class="add" href="${esc(d.deck)}">資料を見る</a>` : ''}${d.tree ? `<a class="add" href="${esc(d.tree)}" target="_blank" rel="noopener">構成ツリー</a>` : ''}${d.paper ? `<a class="add" href="${esc(d.paper)}" download>Word を取る</a>` : ''}<div class="stamp">${esc(d.id)}</div></aside>
 <div class="pane"><header class="top" id="top"><h1>${esc(d.title)}</h1>${d.lead ? `<p class="lead">${inl(d.lead)}</p>` : ''}</header>
 <main class="grid">
 ${body}

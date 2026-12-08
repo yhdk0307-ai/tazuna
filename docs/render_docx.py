@@ -281,33 +281,20 @@ class Writer:
         return maths
 
     def equation(self, t):
-        """Word の数式（行形式の文字のまま入れる。Word の数式タブ「2 次元形式」で整う）＋ 右に式番号。"""
+        """Word の数式（行形式の文字を組んで入れる）＋ 右に式番号。"""
         from docx.enum.text import WD_TAB_ALIGNMENT
-        from docx.oxml import OxmlElement
-        from docx.oxml.ns import qn
         self.eq_no += 1
         p = self.doc.add_paragraph()
         w = self.width()
         p.paragraph_format.tab_stops.add_tab_stop(int(w / 2), WD_TAB_ALIGNMENT.CENTER)
         p.paragraph_format.tab_stops.add_tab_stop(int(w), WD_TAB_ALIGNMENT.RIGHT)
         p.add_run("\t")
-        om = OxmlElement("m:oMath")
-        mr = OxmlElement("m:r")
-        mrp = OxmlElement("m:rPr")
-        sty = OxmlElement("m:sty")
-        sty.set(qn("m:val"), "p")
-        mrp.append(sty)
-        mr.append(mrp)
-        wrp = OxmlElement("w:rPr")
-        font = OxmlElement("w:rFonts")
-        for k in ("w:ascii", "w:hAnsi"):
-            font.set(qn(k), "Cambria Math")
-        wrp.append(font)
-        mr.append(wrp)
-        mt = OxmlElement("m:t")
-        mt.text = str(_p(t)["math"])
-        mr.append(mt)
-        om.append(mr)
+        import math_linear
+        from lxml import etree
+        W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+        rp = '<w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/></w:rPr>'
+        # 行形式の文字を組んだ数式（添え字・分数・平方根）にする（math_linear。2026-12-05 研究の説明の作法: 式は数式の組版で）
+        om = etree.fromstring(f'<m:oMath xmlns:m="{M_NS}" xmlns:w="{W}">' + math_linear.to_omml(str(_p(t)["math"]), rp) + "</m:oMath>")
         p._p.append(om)
         p.add_run(f"\t({self.eq_no})")
         return p

@@ -16,6 +16,7 @@ import html
 import re
 
 import deck_model
+import math_linear
 import fresh_eye
 import part_draw
 import parts
@@ -129,6 +130,7 @@ SLIDE_CSS = """
 /* ① 表紙 */
 .L-cover .in{justify-content:center;gap:1.5cqw;padding-left:7.5cqw}
 .mt{display:block;font-family:var(--font-mono);font-size:.8em;color:var(--muted);margin-top:.2em}
+.mt .mth{font-size:1.15em;color:var(--ink)}
 .s-lead{flex:none;margin:0 0 .75cqw;font-family:var(--font-head);font-weight:700;font-size:var(--fs-body);line-height:1.4;color:var(--ink)}
 .L-message .s-lead{text-align:center;margin:1.5cqw 0 0}
 .L-cover .s-title{display:block;height:auto;font-size:var(--fs-cover);font-weight:700;line-height:1.3;max-width:85%;margin:0;padding:0;border:0}
@@ -203,6 +205,7 @@ SLIDE_CSS = """
 .L-appendix .pts li::before{display:none}
 .L-appendix.L-figure_text .pts{justify-content:flex-start}
 .role{flex:none;color:var(--muted)}
+""" + math_linear.MATH_CSS + """
 """
 
 
@@ -221,7 +224,9 @@ def _li(t, cls=""):
 def _math(p):
     """式（props.math）は文の下に小さく添える（Word では段落の後に数式で置く）。"""
     m = p.get("math")
-    return f'<span class="mt">{esc(m)}</span>' if isinstance(m, str) and m.strip() else ""
+    if not (isinstance(m, str) and m.strip()):
+        return ""
+    return f'<span class="mt">{math_linear.to_html(m) if math_linear.has_structure(m) else esc(m)}</span>'   # 添え字・分数は組んで見せる
 
 
 def _pts(texts, typedef=None):
@@ -550,6 +555,15 @@ def _stage_badge(plan):
     return f'<span class="tz-stage" title="project.tazuna.stage">{esc(lab)}</span>' if lab else ""
 
 
+def _source_line(plan):
+    """取り込み元（project.tazuna.source。tazuna-explain の explain.mjs deck が書く）があるときだけ 1 行。無い deck の HTML は変えない。"""
+    src = ((plan.get("project") or {}).get("tazuna") or {}).get("source")
+    if not isinstance(src, dict) or not src.get("explain"):
+        return ""
+    when = f"（{esc(src['imported_at'])} に取り込み）" if src.get("imported_at") else ""
+    return f'<p class="tz-source" style="margin:.2em 0 1em;font-size:12px;color:var(--muted)">元: 説明ページ {esc(src.get("id") or src["explain"])}{when}</p>'
+
+
 def _warn_groups(plan):
     """警告を優先度（要対応 / 確認 / 参考）ごとの見出し付きの一覧にする。"""
     out = []
@@ -574,7 +588,7 @@ def build_review(plan, theme, deck_path=None):
     total = len(plan["slides"])
     out = [f'<div class="pg"><div class="top">{_nav("review.html", plan)}'
            f'<span class="rv-meta">{_stage_badge(plan)} 確認ビュー（警告はここにだけ出ます。✎ 赤ペン: 要素をタップして指摘・書き換え）</span></div>']
-    out.append(f'<h1 data-id="{esc(deck["id"])}">{rich(deck.get("name"))}</h1>')
+    out.append(f'<h1 data-id="{esc(deck["id"])}">{rich(deck.get("name"))}</h1>' + _source_line(plan))
     rows = [("聴衆", dp.get("audience")), ("持ち時間", f'{dp["minutes"]:g} 分' if isinstance(dp.get("minutes"), (int, float)) else None),
             ("起こしたい変化", dp.get("change")), ("種類", f'{plan["typedef"].get("label", "")} ・ {plan["chapter_type"].get("label", "")}'),
             ("発表", " ・ ".join(x for x in (dp.get("presenter"), dp.get("date")) if x))]
@@ -805,7 +819,7 @@ READ_JS = """
     if(k>=list.length){if(i<frames.length-1){show(i+1);k=0;setTimeout(say,400);}else{stop();}return;}
     var v=voice(); if(!v){stop();return;}
     mark();
-    var u=new SpeechSynthesisUtterance(list[k].textContent);
+    var u=new SpeechSynthesisUtterance(list[k].dataset.say||list[k].textContent);
     u.voice=v; u.lang=v.lang; u.rate=parseFloat(rate.value)||1;
     u.onend=function(){if(!on)return;k++;say();};
     synth.speak(u);
@@ -847,9 +861,11 @@ def build_read(plan, theme):
     units, total = _script_units(plan)
     rate = deck_model.script_rate(plan.get("typedef"))
     frames, texts = [], []
+    readings = deck_model.load_wording()["readings"]   # 読みの表（tazuna-wording）。読みが分かれる語・記号を決めた読みで読む
     for label, title, s, sents, n, _ in units:
         frames.append(f'<div class="frame" data-label="{label}">{slide_html(s, plan, total)}</div>')
-        body = "".join(f'<span class="sn">{esc(t)}</span>' for t in sents) or '<p class="none">ノートなし</p>'
+        body = "".join(f'<span class="sn" data-say="{esc(deck_model.apply_readings(t, readings))}">{esc(t)}</span>' if deck_model.apply_readings(t, readings) != t
+                       else f'<span class="sn">{esc(t)}</span>' for t in sents) or '<p class="none">ノートなし</p>'
         texts.append(f'<div class="u" data-id="{esc(s["node"]["id"])}"><p class="pgn">{label} ・ {n} 字 ・ 約 {n / rate:.1f} 分</p><p>{body}</p></div>')
     body = (f'<div class="pg"><div class="top">{_nav("read.html", plan)}<span class="empty">{_stage_badge(plan)} 読み上げビュー（文を押すとそこから読む）</span></div>'
             '<div class="rd"><div class="rd-slide">' + "".join(frames) + '</div><div class="rd-text">' + "".join(texts) + "</div></div></div>"

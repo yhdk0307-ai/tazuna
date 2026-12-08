@@ -15,13 +15,14 @@
 //   var     REPLY_HOST           例: <名前>.pages.dev（必須）
 //   var     REPLY_REPO           <持ち主>/<リポジトリ>（必須）
 //   var     REPLY_BRANCH         既定 review-replies
-//   var     REPLY_BELL           （任意）hub 当番の呼び鈴の PR 番号。置くと押した直後に起こす。トークンに Pull requests: Read and write が要る
+//   var     REPLY_FIRE_TRIGGER   （任意）押した直後に起こす hub の受け取り箱の定期実行 id（trig_…）
+//   secret  REPLY_FIRE_KEY       （任意）その定期実行の鍵（auto.mjs fire-receiver が環境変数 TAZUNA_FIRE_P0 から入れる）
 //   var     REPLY_DIR            答えを置くフォルダ（既定 replies）
 //   secret  REPLY_SIGN_KEY       （承認ボタン用）押した記録に付ける署名の鍵。GitHub Actions の secret
 //                                APPROVAL_SIGN_KEY と同じ値。AI もブランチに書けるので、
 //                                「この受け口を通った＝本人が押した」ことを CI が確かめるために付ける
 //
-// 承認ボタン（sheet が "approvals"）のときは、鍵が無ければ受け取らない。札を decided にするのは
+// 承認ボタン（sheet が "approvals"）のときは、鍵が無ければ受け取らない。カードを decided にするのは
 // 見回り（auto.mjs decide。署名は /api/verify で確かめる。2026-11-28 から CI は起こさない）。
 
 const MAX_BYTES = 256 * 1024;
@@ -37,9 +38,10 @@ export async function onRequestPost({ request, env }) {
   const origin = request.headers.get('origin');
   if (origin && origin !== `https://${host}`) return json(403, { ok: false, error: 'origin' });
   const email = (request.headers.get('cf-access-authenticated-user-email') || '').toLowerCase();
-  if (!env.REPLY_ALLOWED_EMAIL || email !== env.REPLY_ALLOWED_EMAIL.toLowerCase()) {
-    return json(403, { ok: false, error: 'access' });
-  }
+  const person = !!env.REPLY_ALLOWED_EMAIL && email === env.REPLY_ALLOWED_EMAIL.toLowerCase();
+  // E2E の試験役（Access のサービストークンで入る・メールの見出しが無い）は、試しのカード test-e2e-… を押すことだけ受ける（マージを付けられないカードなので、押されても何も変わらない）
+  const e2e = !person && !!request.headers.get('cf-access-jwt-assertion') && /^test-e2e-[A-Za-z0-9-]+$/.test(String(new URL(request.url).searchParams.get('e2e') || ''));
+  if (!person && !e2e) return json(403, { ok: false, error: 'access' });
   if (!env.REPLY_GITHUB_TOKEN) return json(500, { ok: false, error: 'token が未設定です' });
 
   const raw = await request.text();
@@ -51,6 +53,10 @@ export async function onRequestPost({ request, env }) {
   const clean = (s, d) => (String(s || '').replace(/\.html?$/, '').replace(/[^A-Za-z0-9_.-]/g, '_').replace(/^\.+/, '').slice(0, 80) || d);
   const sheet = clean(body.sheet, 'unknown');
   const kind = clean(body.kind, 'reply');
+  if (e2e) { // 試しのカードだけ: sheet は approvals・kind と本文の id が URL のカードと同じ・答えは「受けた」
+    const card = new URL(request.url).searchParams.get('e2e'); let b = {}; try { b = JSON.parse(text); } catch { /* 下で拒む */ }
+    if (sheet !== 'approvals' || kind !== card || b.id !== card || b.chose !== '受けた') return json(403, { ok: false, error: 'e2e' });
+  }
   const page = typeof body.page === 'string' ? body.page.slice(0, 500) : '';
 
   const now = new Date();
@@ -102,13 +108,16 @@ export async function onRequestPost({ request, env }) {
     body: JSON.stringify({ message: `reply: ${sheet} (${kind})`, content: b64, branch }),
   });
   if (!put.ok) return json(502, { ok: false, error: `put ${put.status}` });
-  // 呼び鈴（任意）: 記録を置いたら hub 当番が購読する PR にコメントを 1 つ書き、その場で起こす（中身は読まれない）。
-  // 失敗しても答えは置けているので ok のまま返す（次の毎時の見回りが拾う）
-  let bell = false;
-  if (/^\d+$/.test(String(env.REPLY_BELL || ''))) {
-    try { const c = await gh(`/issues/${env.REPLY_BELL}/comments`, { method: 'POST', body: JSON.stringify({ body: `呼び鈴: ${sheet}` }) }); bell = c.ok; } catch { bell = false; }
+  // 起こす（任意）: 記録を置いたら hub の受け取り箱を起動用 URL で起こす（数十秒。2026-12-06 番人の見張りをやめた代わり）。
+  // REPLY_FIRE_TRIGGER＝定期実行の id（trig_…）・REPLY_FIRE_KEY＝その鍵（Pages の秘密）。失敗しても答えは置けているので ok のまま返す（定期の回が拾う）
+  let woke = false;
+  if (/^trig_\w+$/.test(String(env.REPLY_FIRE_TRIGGER || '')) && env.REPLY_FIRE_KEY) {
+    try {
+      const r = await fetch(`https://api.anthropic.com/v1/claude_code/routines/${env.REPLY_FIRE_TRIGGER}/fire`, { method: 'POST', headers: { authorization: `Bearer ${env.REPLY_FIRE_KEY}`, 'anthropic-beta': 'experimental-cc-routine-2026-04-01', 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify({ text: `WAKE replies ${sheet}（ダッシュボードの受け口）` }) });
+      woke = r.ok;
+    } catch { woke = false; }
   }
-  return json(200, { ok: true, path, branch, bell });
+  return json(200, { ok: true, path, branch, woke });
 }
 
 export const onRequest = () => json(405, { ok: false, error: 'POST only' });

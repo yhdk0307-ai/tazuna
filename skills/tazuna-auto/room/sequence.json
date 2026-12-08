@@ -51,7 +51,7 @@
    "id": "h2",
    "type": "function",
    "label": "ファイル",
-   "sublabel": "承認条件・札・ステータス",
+   "sublabel": "承認条件・カード・ステータス",
    "x": 490,
    "y": 20,
    "w": 230,
@@ -1671,7 +1671,7 @@
    "from": "m1a",
    "to": "m1b",
    "kind": "straight",
-   "label": "札: 始め方の案"
+   "label": "カード: 始め方の案"
   },
   {
    "id": "em2",
@@ -1770,7 +1770,7 @@
    "from": "m15a",
    "to": "m15b",
    "kind": "straight",
-   "label": "札・ステータスを読む",
+   "label": "カード・ステータスを読む",
    "line": "dashed"
   },
   {
@@ -1785,14 +1785,14 @@
    "from": "m17a",
    "to": "m17b",
    "kind": "straight",
-   "label": "札＋カード（担当から）"
+   "label": "両方にカード（担当から）"
   },
   {
    "id": "em18",
    "from": "m18a",
    "to": "m18b",
    "kind": "straight",
-   "label": "札＋カード（lead から）"
+   "label": "両方にカード（lead から）"
   },
   {
    "id": "em19",
@@ -1806,7 +1806,7 @@
    "from": "m20a",
    "to": "m20b",
    "kind": "straight",
-   "label": "札を読んで件数を確かめる",
+   "label": "カードを読んで件数を確かめる",
    "line": "dashed"
   },
   {
@@ -1864,21 +1864,21 @@
    "from": "m28a",
    "to": "m28b",
    "kind": "straight",
-   "label": "記録を置く（hub-duty の番人が見つける）"
+   "label": "記録を置き、P0 を起こす（数十秒）"
   },
   {
    "id": "em29",
    "from": "m29a",
    "to": "m29b",
    "kind": "straight",
-   "label": "札を決める・担当の印（数分）"
+   "label": "カードを決める・担当の印（数分）"
   },
   {
    "id": "em30",
    "from": "m30a",
    "to": "m30b",
    "kind": "straight",
-   "label": "inbox の番人が起きて渡す（1 分ほど）"
+   "label": "ring で inbox が起きて渡す（数十秒）"
   },
   {
    "id": "em31",
@@ -1892,7 +1892,7 @@
    "from": "m32a",
    "to": "m32b",
    "kind": "straight",
-   "label": "配信で反映 → 札が畳まれる"
+   "label": "配信で反映 → カードが畳まれる"
   },
   {
    "id": "em34",
@@ -2007,7 +2007,7 @@
    "from": "m49a",
    "to": "m49b",
    "kind": "straight",
-   "label": "札: やり直しの進め方"
+   "label": "カード: やり直しの進め方"
   },
   {
    "id": "em50",
@@ -2099,7 +2099,7 @@
    "from": "m62a",
    "to": "m62b",
    "kind": "straight",
-   "label": "札（戻す手間が大のときだけ）"
+   "label": "カード（戻す手間が大のときだけ）"
   },
   {
    "id": "em63",
@@ -2113,7 +2113,7 @@
    "from": "m64a",
    "to": "m64b",
    "kind": "straight",
-   "label": "札: 新しい条件・進め方の案"
+   "label": "カード: 新しい条件・進め方の案"
   },
   {
    "id": "em65",
@@ -2219,14 +2219,14 @@
    "from": "u0a",
    "to": "u0b",
    "kind": "straight",
-   "label": "相手の箱に依頼を置く（鳴らさない）"
+   "label": "相手の箱に依頼を置き ring open"
   },
   {
    "id": "eu2",
    "from": "u2a",
    "to": "u2b",
    "kind": "straight",
-   "label": "相手の inbox の番人が見つけて起き、相手の lead に知らせる"
+   "label": "相手の inbox が起きて lead に知らせる"
   },
   {
    "id": "eu4",
@@ -2240,21 +2240,21 @@
    "from": "u5a",
    "to": "u5b",
    "kind": "straight",
-   "label": "返事を送り主の箱に置く"
+   "label": "返事を送り主の箱に置き ring open"
   },
   {
    "id": "eu7",
    "from": "u7a",
    "to": "u7b",
    "kind": "straight",
-   "label": "送り主の inbox の番人が起き、lead に知らせる"
+   "label": "送り主の inbox が起き、lead に知らせる"
   },
   {
    "id": "eu8",
    "from": "u8a",
    "to": "u8b",
    "kind": "straight",
-   "label": "hub-duty（毎時）: 1 時間 open なら鳴らし直す"
+   "label": "hub-duty（毎時）: 5 分 open なら ring で鳴らし直す"
   }
  ]
 }

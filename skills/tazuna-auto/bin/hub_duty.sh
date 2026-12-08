@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # hub 当番の決まった処理を 1 回まとめて回す（AI のトークンを使わない部分）。
 #   1. 受け口の新しい記録を拾い、担当の code を付ける（auto.mjs duty）
-#   1b. --verify-url（受け口の /api/verify）か APPROVAL_SIGN_KEY があれば、押した承認ボタンの札を decided にする（auto.mjs decide）
-#   2. patrol.json・札が変わったら「<作業ブランチ>-<時刻>」の枝へコミットして push（強制 push はしない）（PR とマージは呼んだ側＝AI か CI が行う）
+#   1b. --verify-url（受け口の /api/verify）か APPROVAL_SIGN_KEY があれば、押した承認ボタンのカードを decided にする（auto.mjs decide）
+#   2. patrol.json・カードが変わったら「<作業ブランチ>-<時刻>」の枝へコミットして push（強制 push はしない）（PR とマージは呼んだ側＝AI か CI が行う）
 #   3. main が前回の配信より新しければ、--deploy に渡したコマンドを順に回す（配信・秘書への連絡など。無ければ配らない）
-# 出力の最後の行は JSON: { ran, added, handed, lapses, decided, merge_prs, pr_branch, deployed }。merge_prs は札の merge_on が押された PR（マージの条件を確かめてから AI がマージする）。AI はこの 1 行だけを見て、PR が要るときだけ動く。
+# 出力の最後の行は JSON: { ran, added, handed, lapses, decided, merge_prs, pr_branch, deployed }。merge_prs はカードの merge_on が押された PR（マージの条件を確かめてから AI がマージする）。AI はこの 1 行だけを見て、PR が要るときだけ動く。
 # 使い方: bash hub_duty.sh [--dir tazuna/hub] [--branch <作業ブランチ>] [--replies <受け口のブランチ>]
 #                          [--deployed-ref <前回配った main を指す ref>] [--deploy "<コマンド>"]... [--verify-url <受け口>/api/verify]
 set -euo pipefail
@@ -30,7 +30,7 @@ fi
 PR=""
 if ! git diff --quiet -- "$DIR/patrol.json" "$DIR/approvals"; then
   git add "$DIR/patrol.json" "$DIR/approvals"
-  git -c user.name="${GIT_AUTHOR_NAME:-hub-duty}" -c user.email="${GIT_AUTHOR_EMAIL:-$(git config user.email || echo hub-duty)}" commit -qm "見回り: patrol.json・押した札（hub 当番）"
+  git -c user.name="${GIT_AUTHOR_NAME:-hub-duty}" -c user.email="${GIT_AUTHOR_EMAIL:-$(git config user.email || echo hub-duty)}" commit -qm "見回り: patrol.json・押したカード（hub 当番）"
   # 強制 push はしない（安全チェックに止められて毎時の実行が止まった・2026-11-24）。回ごとに新しい枝の名前で普通に push する
   NB="$BR-$(date -u +%Y%m%d-%H%M%S)"; git branch -q -M "$NB"
   git push -q origin "$NB"; PR="$NB"

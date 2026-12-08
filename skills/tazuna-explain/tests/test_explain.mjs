@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { check, build, planDiagram, parseReply, parseEdit, stats, logPack, mdLite } from '../bin/explain.mjs';
 import { checkReport, buildReport, treeDiagram, chartSvg, circled, cardStamps } from '../bin/report.mjs';
-import { reportToDeck } from '../bin/deck.mjs';
+import { reportToDeck, deckDiff, genOf } from '../bin/deck.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'explain-'));
 mkdirSync(join(dir, 'box', 'inner'), { recursive: true });
@@ -58,11 +58,11 @@ const rep = parseReply('---\nexplain: t1\nkind: explain\n---\nrating: unclear\ns
 assert.deepEqual([rep.id, rep.rating, rep.stage, rep.pens, rep.seconds], ['t1', 'unclear', 'concrete', 1, 90]);
 let log = logPack({ packs: [], ratings: [] }, { id: 't1', check: { errors: 0 } });
 log.ratings.push({ ...rep, date: '2026-11-22' });
-assert.equal(stats(log).card, false, '1 回では札を出さない');
+assert.equal(stats(log).card, false, '1 回ではカードを出さない');
 log.ratings.push({ ...rep, date: '2026-11-23' });
 const st = stats(log);
-assert.equal(st.card, true, '同じ段に 2 回で札'); assert.equal(st.byStage.concrete, 2); assert.equal(st.passed, 1);
-log.last_card = '2026-11-23'; assert.equal(stats(log).card, false, '札を出した日より前は数えない');
+assert.equal(st.card, true, '同じ段に 2 回でカード'); assert.equal(st.byStage.concrete, 2); assert.equal(st.passed, 1);
+log.last_card = '2026-11-23'; assert.equal(stats(log).card, false, 'カードを出した日より前は数えない');
 
 // ---- 静的なカード型レポート（① 概要 → ② 前提 → ③-1 研究内容 → ③-2 成果物）----
 const rpt = () => ({
@@ -170,6 +170,19 @@ assert.deepEqual(rerr(rpt()), [], '良いレポートは合格');
   assert.ok(html.includes('href="https://example.com/"') && /<details class="lk"><summary[^>]*>🔗<\/summary><div class="pop">[^]*📁 <code>box\/inner\/a\.txt/.test(html), '🔗 を押すとリンクと場所');
   assert.ok(existsSync(join(out, 'cards.json')), 'cards.json を書く');
 }
+// 既定は題＋主となる図だけ。根拠と図の説明は「▸ 根拠 N」で開く・番号と種類は tag（2026-12-08 explain_overview_20261208）
+{
+  const out = join(dir, 'rfold'); const s = rpt();
+  s.results[0].chart = { kind: 'bar', x: ['a', 'b'], series: [{ name: 'v', y: [1, 2] }], ylabel: '値 (m)', marks: [{ n: 1, x: 'b', series: 0 }], caption: '❶ 図の説明' }; s.results[0].tag = 'Q7';
+  await buildReport(s, { ...opt, out, engineDir: join(dir, 'no-engine'), mdLite, planDiagram });
+  const html = readFileSync(join(out, 'index.html'), 'utf8');
+  const art = (k) => new RegExp(`<article class="([^"]*)"[^>]*data-key="${k}"[^]*?</article>`).exec(html);
+  const r0 = art('results:0');
+  assert.ok(r0 && !/\bopen\b/.test(r0[1]) && /class="more"[^>]*aria-expanded="false"/.test(r0[0]) && /<div class="why">/.test(r0[0]), '図のあるカードは根拠を畳む');
+  assert.ok(/· Q7</.test(r0[0]), 'tag は左上の小さな字');
+  const f0 = art('findings:0'); assert.ok(f0 && /\bopen\b/.test(f0[1]), '図の無いカードは開いたまま');
+  assert.ok(html.includes('id="openall"'), '左に「すべて開く」');
+}
 
 // ---- 人が直した文（2026-12-04 計画シート report_edit_20261204）----
 {
@@ -196,3 +209,33 @@ assert.deepEqual(rerr(rpt()), [], '良いレポートは合格');
   assert.ok(/data-p="overview\.purpose\.0" data-src="[^"]*" data-human/.test(readFileSync(join(out2, 'index.html'), 'utf8')), '人の文に data-human（鉛筆印）');
 }
 console.log('ok tazuna-explain');
+
+// 文の作法（RESEARCH.md §10・資料と同じ W_* の規則）と式の組版（2026-12-05 P4 の指摘）
+{
+  const { craftWarnings, mathInlineHit } = await import('../bin/craft.mjs');
+  const { mathHtml, inlineMath } = await import('../bin/math.mjs');
+  for (const n of ['cad_kit を使う', 'boat_model と hull_mesh', '`D_over_L` はコード', '$L_{bulb}$ を伸ばす']) assert.equal(mathInlineHit(n), null, n);
+  for (const r of ['D_over_L が大きい', 'bulb_L を伸ばす', 'tau_D', 'x^2 に比例']) assert.ok(mathInlineHit(r), r);
+  const ws = craftWarnings([{ at: 'c1', card: { title: '結果（2026-12-01）', points: ['bulb_L を変えた', ''], chart: { marks: [{ n: 1 }], caption: '①の区間' } } }], { table: { replace: [{ from: '当てはめ', to: 'フィッティング' }] } });
+  for (const code of ['W_TITLE_PAREN', 'W_EMPTY_BULLET', 'W_MATH_INLINE', 'W_MARK_MIX']) assert.ok(ws.some((w) => w.startsWith(`[${code}]`)), code);
+  assert.ok(craftWarnings([{ at: 'c2', card: { title: '式', text: '当てはめた' } }], { table: { replace: [{ from: '当てはめ', to: 'フィッティング' }] } }).some((w) => w.startsWith('[W_WORDING]')));
+  assert.ok(craftWarnings([{ at: 'c3', card: { title: '図', figure: { caption: 'あ'.repeat(100) } } }], { table: null }).some((w) => w.startsWith('[W_CAPTION_LONG]')));
+  assert.equal(craftWarnings([{ at: 'c4', card: { title: '主題が **1 つ** だと分かった', points: ['$D/L$ が大きい'] } }], { table: null }).length, 0);
+  // 題は主張の 1 文（2026-12-08 explain_overview_20261208）
+  const { titleClaimHit } = await import('../bin/craft.mjs');
+  for (const ok of ['人と AI が **同じモデルで船体を設計できる** と確認', '0 次元の浸水面積は **CAD より 14〜20 % 小さい**', '船体を CAD で作り **4 隻とも基準 OK**', '17 部品中 13 部品で形が一致']) assert.equal(titleClaimHit(ok), null, ok);
+  for (const ng of ['Q7: 船体の細部を **人と AI で同じ設計に**', '欠けている所 **2 つ**', 'あ'.repeat(41) + 'た']) assert.ok(titleClaimHit(ng), ng);
+  assert.ok(craftWarnings([{ at: 'c5', card: { title: '欠けている所 2 つ' } }], { table: null }).some((w) => w.startsWith('[W_TITLE_CLAIM]')));
+  assert.equal(mathHtml('L_{bulb}'), '<span class="mth"><i>L</i><sub>bulb</sub></span>');
+  assert.ok(mathHtml('D/L').includes('mth-f'));
+  assert.ok(inlineMath('値 $x^2$ と $100').includes('<sup>2</sup>') && inlineMath('値 $x^2$ と $100').includes('$100'));
+  console.log('ok craft・math');
+}
+{ // 資料を起こした後は deck.json が正本: 差だけ出し、取り込み直しでは人が直した・足したノードを残す（2026-12-06）
+  const mk = (label) => { const n = { id: 's1', label, props: { kind: 'slide' } }; n.props.gen = genOf(n); return n; };
+  const prev = { graph: { nodes: [mk('元'), { id: 'h', label: '人が足した', props: { kind: 'point' } }], edges: [{ from: 's1', to: 'h' }] } };
+  const next = { graph: { nodes: [mk('レポートで変わった')], edges: [] }, diagrams: [] };
+  let d = deckDiff(prev, next); assert.deepEqual(d.changed, ['s1']); assert.deepEqual(d.human, ['h']); assert.equal(d.deck.graph.nodes[0].label, 'レポートで変わった'); assert.equal(d.deck.graph.edges.length, 1);
+  prev.graph.nodes[0].label = '人が直した'; d = deckDiff(prev, next); assert.deepEqual(d.edited, ['s1']); assert.equal(d.deck.graph.nodes[0].label, '人が直した');
+  console.log('ok deck の差と取り込み直し');
+}
