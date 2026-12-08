@@ -6,6 +6,9 @@
 //   node <パッケージ>/install.mjs --update        # 何が変わるかを見せるだけ
 //   node <パッケージ>/install.mjs --update --yes  # 置き換える
 //   node <パッケージ>/install.mjs --update --yes --force  # 手で変えたファイルがあっても置き換える
+//   node <パッケージ>/install.mjs --upgrade       # 上げる（1 回で全部）: 入っている部品を記録から見つけて全部入れ、新しい部品も入れる。
+//                                                #   手で変えたファイルは止まらずに tools/tazuna/.upgrade-backup/<版>/ へよけてから置き換え、
+//                                                #   hub があれば立ち上げの書き直し（今の答えを引き継ぎ、新しい問いは ★）・hub の決まりの置き換え・点検まで回す
 //   オプション: --target <リポジトリ>（既定: いまの場所） --parts engine,repo-map,code-map,docs,skills（既定: 全部）
 //             --no-claude-md（CLAUDE.md に確認ゲートの節を書かない）
 //
@@ -26,6 +29,7 @@
 //   - CLAUDE.md は印の間だけ書く。印の外は触らない。印の間を手で変えていたら、ほかのファイルと同じく --force が無ければ止まる
 // 依存ゼロ（Node 18+ の標準モジュールのみ）。
 
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -34,6 +38,8 @@ import { fileURLToPath } from 'node:url';
 const PKG = dirname(fileURLToPath(import.meta.url));
 const CONFIG = 'tazuna.config.json';
 const RECORD = 'tools/tazuna/.installed.json';
+const ALL_PARTS = ['engine', 'repo-map', 'code-map', 'docs', 'skills'];
+const BACKUP = 'tools/tazuna/.upgrade-backup';
 const KEEP_DIRS = ['scratchpad', 'dist', 'node_modules', '__pycache__', '.git'];
 const toPosix = (p) => p.split(sep).join('/');
 const hash = (p) => createHash('sha256').update(readFileSync(p)).digest('hex');
@@ -146,13 +152,13 @@ export function localEdits(target, p, record = readRecord(target)) {
   return { edited, added };
 }
 
-function writeRecord(target, p, version, cm) {
+function writeRecord(target, p, version, cm, parts = ALL_PARTS) {
   const prev = readRecord(target);
   const files = { ...(prev && prev.files) };
   for (const f of p.removed) delete files[f];
   for (const i of p.items) files[i.dst] = hash(i.src);
   const sorted = Object.fromEntries(Object.keys(files).sort().map((k) => [k, files[k]]));
-  const rec = { _comment: 'install.mjs が書く。手で直さない', version, files: sorted };
+  const rec = { _comment: 'install.mjs が書く。手で直さない', version, parts: [...new Set([...((prev && prev.parts) || []), ...parts])], files: sorted };
   const section = cm && cm.action !== 'none' ? hashText(cm.body) : prev && prev.claude_md_section;
   if (section) rec.claude_md_section = section;
   writeFileSync(join(target, RECORD), JSON.stringify(rec, null, 2) + '\n');
@@ -173,22 +179,54 @@ function printPlan(p, from, to, cm) {
   if (cm && cm.action === 'update') console.log(`  ~ ${CLAUDE_MD}（確認ゲートの節を置き換える）`);
 }
 
+// 入っている部品: 記録の parts。古い記録（parts 無し）は入っているフォルダから見る
+export function installedParts(target) {
+  const rec = readRecord(target); if (rec && Array.isArray(rec.parts) && rec.parts.length) return rec.parts.filter((p) => ALL_PARTS.includes(p));
+  const at = { engine: 'tools/tazuna/engine', 'repo-map': 'tools/tazuna/repo-map', 'code-map': 'tools/tazuna/code-map', docs: 'tools/tazuna/docs', skills: '.claude/skills/tazuna-auto' };
+  return ALL_PARTS.filter((p) => existsSync(join(target, at[p])));
+}
+// 上げた後の決まった手順（--upgrade）: AI が選ばずに全部回す。どれかが ✗ なら 5 で終わり、止まった行をそのまま人に見せる
+export function afterUpgrade(target, to, hub, { run = execFileSync } = {}) {
+  const auto = join(target, '.claude/skills/tazuna-auto/bin/auto.mjs'); const hubAbs = join(target, hub); const steps = []; let bad = 0;
+  const step = (name, args, env = {}) => { try { const out = run(process.execPath, [auto, ...args], { cwd: target, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } }); steps.push(`✓ ${name}`); return String(out || ''); } catch (e) { bad++; steps.push(`✗ ${name}\n${String(e.stdout || '')}${String(e.stderr || e.message || '')}`.trim()); return null; } };
+  if (!existsSync(auto)) { console.log('・tazuna-auto が入っていないので、立ち上げの書き直しは飛ばしました'); return 0; }
+  if (existsSync(join(hubAbs, 'setup.json'))) {
+    let before = {}; try { before = JSON.parse(readFileSync(join(hubAbs, 'setup.json'), 'utf8')).answers || {}; } catch { /* 読めない */ }
+    // 今の答えは引き継ぎ、新しい問いだけ ★ で埋める。hub の決まり（ops/*.md など）は手で変えていてもよけてから新しいひな形にする
+    const so = step('立ち上げの書き直し（setup --defaults --write）', ['setup', '--dir', hub, '--defaults', '--write'], { TAZUNA_UPGRADE_BACKUP: join(target, BACKUP, String(to)) });
+    for (const l of String(so || '').split('\n').filter((x) => /^\s*✓ .*(新しいひな形にした|を置いた)/.test(x))) steps.push(`  ${l.trim()}`);
+    let after = {}; try { after = JSON.parse(readFileSync(join(hubAbs, 'setup.json'), 'utf8')).answers || {}; } catch { /* 読めない */ }
+    const added = Object.keys(after).filter((k) => !(k in before));
+    if (added.length) steps.push(`・新しい問いは ★ で入れました: ${added.map((k) => `${k}=${after[k]}`).join('・')}（変えるなら setup --dir ${hub} --answer ${added[0]}=<値> --write）`);
+    step('上げた後の点検（upgrade-check）', ['upgrade-check', '--dir', hub]);
+    step('ダッシュボードの組み立て（room）', ['room', '--dir', hub]);
+  } else steps.push(`・${hub}/setup.json が無いので、立ち上げの書き直しは飛ばしました（まだ tazuna-auto を立ち上げていない。使うなら「tazuna を立ち上げて」）`);
+  const v = readVersion(join(target, 'tools/tazuna/VERSION')); if (v !== to) { bad++; steps.push(`✗ tools/tazuna/VERSION が ${v}（${to} のはず）`); } else steps.push(`✓ 版 ${to}`);
+  console.log(`\n## 上げた後の手順（--upgrade が全部回した）\n${steps.join('\n')}`);
+  console.log(bad ? `\n✗ ${bad} 件止まりました。止まった行をそのまま人に見せてください（飛ばしたり選んだりしない）` : '\n✓ 上げ終わりました。git add tools/tazuna .claude/skills tazuna/hub CLAUDE.md してコミットします');
+  return bad ? 5 : 0;
+}
+
 export function main(argv = process.argv.slice(2)) {
   const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
   const has = (n) => argv.includes(n);
   if (has('-h') || has('--help')) {
-    console.log('使い方: node install.mjs [--target <リポジトリ>] [--update [--yes [--force]]] [--parts engine,repo-map,code-map,docs,skills] [--no-claude-md]');
+    console.log('使い方: node install.mjs [--target <リポジトリ>] [--upgrade [--hub tazuna/hub]] [--update [--yes [--force]]] [--parts engine,repo-map,code-map,docs,skills] [--no-claude-md]');
     return 0;
   }
   const target = resolve(opt('--target') || process.cwd());
-  const parts = (opt('--parts') || 'engine,repo-map,code-map,docs,skills').split(',').map((s) => s.trim()).filter(Boolean);
-  for (const p of parts) if (!['engine', 'repo-map', 'code-map', 'docs', 'skills'].includes(p)) { console.error(`誤り: 知らない部品 ${p}`); return 2; }
+  const asked = (opt('--parts') || ALL_PARTS.join(',')).split(',').map((s) => s.trim()).filter(Boolean);
+  for (const p of asked) if (!ALL_PARTS.includes(p)) { console.error(`誤り: 知らない部品 ${p}`); return 2; }
+  // 上げるときは、前に入れた部品を記録（.installed.json の parts・無ければ入っているフォルダ）から見つけて必ず入れる。--parts で減らせない（入れ忘れで壊れないように）
+  const had = installedParts(resolve(opt('--target') || process.cwd()));
+  const parts = [...new Set([...asked, ...had])];
   if (resolve(target) === resolve(PKG)) { console.error('誤り: パッケージ自身には入れられません。使うリポジトリの直下で実行してください'); return 2; }
   if (!existsSync(join(target, '.git'))) {
     console.error(`誤り: ${target} は git リポジトリの直下ではありません。使うリポジトリの直下で実行するか --target で指定してください`);
     return 2;
   }
-  const update = has('--update');
+  const upgrade = has('--upgrade');
+  const update = has('--update') || upgrade;
   const from = readVersion(join(target, 'tools/tazuna/VERSION'));
   const to = readVersion(join(PKG, 'VERSION')) || '(版なし)';
   const p = plan(target, parts);
@@ -207,18 +245,21 @@ export function main(argv = process.argv.slice(2)) {
     local.edited.push(`${CLAUDE_MD}（確認ゲートの印の間）`);
   }
   if (local && (local.edited.length || local.added.length)) {
-    console.log('\n⚠ 手で変えた・足したファイルがあります。更新で上書き・削除されます:');
+    console.log(upgrade ? '\n・手で変えた・足したファイルがあります。よけてから置き換えます（止めません）:' : '\n⚠ 手で変えた・足したファイルがあります。更新で上書き・削除されます:');
     for (const f of local.edited) console.log(`  変えた ${f}`);
     for (const f of local.added) console.log(`  足した ${f}`);
     console.log(`  残したいものは ${CONFIG}・tazuna/ などツールの外へ移してください（README「上書きされる場所と、されない場所」）`);
   } else if (!local && update && (p.changed.length || p.removed.length)) {
     console.log(`\n・${RECORD} が無いので、手で変えたファイルかどうか見分けられません。~ と - の一覧を確かめてください`);
   }
-  if (update && !has('--yes')) {
+  if (update && !has('--yes') && !upgrade) {
     console.log('\n（見せただけで、書いていません。置き換えるなら --update --yes）');
     return 0;
   }
-  if (local && (local.edited.length || local.added.length) && !has('--force')) {
+  const backups = [];
+  if (local && (local.edited.length || local.added.length) && upgrade) { // 上げるときは止めない: 手で変えた・足したファイルをよけてから置き換える（消えない・入れ忘れない）
+    for (const f of [...local.edited, ...local.added]) { const src = join(target, f.replace(/（.*$/, '')); if (!existsSync(src)) continue; const d = join(target, BACKUP, String(to), f.replace(/（.*$/, '')); mkdirSync(dirname(d), { recursive: true }); copyFileSync(src, d); backups.push(toPosix(relative(target, d))); }
+  } else if (local && (local.edited.length || local.added.length) && !has('--force')) {
     console.error('\n止めました（何も書いていません）。移してからやり直すか、上書きしてよければ --force を付けてください');
     return 4;
   }
@@ -229,9 +270,11 @@ export function main(argv = process.argv.slice(2)) {
   }
   for (const f of p.removed) rmSync(join(target, f), { force: true });
   if (cm.action === 'add' || cm.action === 'update') writeFileSync(join(target, CLAUDE_MD), cm.text);
-  writeRecord(target, p, to, cm);
+  writeRecord(target, p, to, cm, parts);
 
-  console.log(`\n✓ ${update ? '更新' : '導入'}しました（${to}）。git diff で確かめてコミットしてください`);
+  console.log(`\n✓ ${update ? '更新' : '導入'}しました（${to}・部品 ${parts.join(',')}）。git diff で確かめてコミットしてください`);
+  if (backups.length) { console.log(`・手で変えていた ${backups.length} 件は ${BACKUP}/${to}/ へよけてから置き換えました。要る変更があれば ${CONFIG}・tazuna/ など上書きされない場所へ移します:`); backups.forEach((b) => console.log(`  ${b}`)); }
+  if (upgrade) return afterUpgrade(target, to, opt('--hub') || 'tazuna/hub');
   console.log('・tools/tazuna/ と .claude/skills/tazuna-* は次の更新で上書きされます。変えたいことは ' + CONFIG + ' か tazuna/ に書いてください');
   if (!existsSync(join(target, CONFIG))) {
     console.log(`・設定（見た目・PPTX のテンプレート）は ${CONFIG} に書きます（無くても既定値で動きます。書き方は tools/tazuna/docs/DECK_FORMAT.md）`);

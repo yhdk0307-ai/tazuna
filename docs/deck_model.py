@@ -11,6 +11,7 @@ types/<doc_type>.json に置き、ここには書かない（種類が変われ�
 """
 import json
 import re
+import struct
 from pathlib import Path
 
 import part_draw
@@ -124,6 +125,58 @@ def figure_image(f, deck_dir):
         q = Path(deck_dir) / "figures" / f"{f['id']}.png"
         return q if q.is_file() else None
     return None
+
+
+def image_size(path):
+    """画像の幅・高さ（px）。PNG・JPEG・GIF のヘッダーだけ読む（追加の部品は要らない）。読めなければ None。"""
+    try:
+        with open(path, "rb") as fh:
+            b = fh.read(32)
+            if b[:8] == b"\x89PNG\r\n\x1a\n":
+                return struct.unpack(">II", b[16:24])
+            if b[:6] in (b"GIF87a", b"GIF89a"):
+                return struct.unpack("<HH", b[6:10])
+            if b[:2] == b"\xff\xd8":
+                fh.seek(2)
+                while True:
+                    m = fh.read(4)
+                    if len(m) < 4 or m[0] != 0xFF:
+                        return None
+                    if m[1] == 0x01 or 0xD0 <= m[1] <= 0xD8:
+                        fh.seek(-2, 1)
+                        continue
+                    if 0xC0 <= m[1] <= 0xCF and m[1] not in (0xC4, 0xC8, 0xCC):
+                        h, w = struct.unpack(">HH", fh.read(5)[1:5])
+                        return (w, h)
+                    fh.seek(struct.unpack(">H", m[2:4])[0] - 2, 1)
+    except (OSError, struct.error):
+        return None
+    return None
+
+
+FIGURE_BOX_ASPECT = 1.76   # 図＋説明で図に割り当てる箱の縦横比（幅 7 割・本体の高さ。16:9 の資料）
+
+
+def figure_flow(figs, deck_dir=None):
+    """図が 2 つ以上あるスライドで、図をどう並べるか。"col"（上下）か "row"（左右）。HTML も PPTX もこの関数 1 つで決める。
+    規則: 全部の図の縦横比が分かる（画像がある）ときだけ、箱に収めたときの図の面積が大きい方を選ぶ
+    （横長の図は上下・縦長に近い図は左右）。縦横比が分からない図（画像が無い枠・表・部品）が 1 つでもあれば上下。
+    表・グラフ・ダイアグラムは横長が多く、左右に並べると 1 つあたりの幅が半分になって字が潰れる・下が切れるため、既定は上下。"""
+    n = len(figs)
+    if n < 2:
+        return "col"
+    ratios = []
+    for f in figs:
+        q = figure_image(f, deck_dir)
+        sz = image_size(q) if q else None
+        if not sz or not sz[0] or not sz[1]:
+            return "col"
+        ratios.append(sz[0] / sz[1])
+
+    def fit(bw, bh):   # 幅 bw・高さ bh の箱に、縦横比を保って収めた図の面積の合計
+        return sum(min(bw, bh * a) * min(bh, bw / a) for a in ratios)
+    r = FIGURE_BOX_ASPECT
+    return "row" if fit(r / n, 1.0) > fit(r, 1.0 / n) + 1e-9 else "col"
 
 
 # 読まない行・印: 「［クリック］」のような括弧だけの行・「メモ:」で始まる行。行の頭の括弧の印も読まない

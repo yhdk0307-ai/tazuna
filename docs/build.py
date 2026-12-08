@@ -343,6 +343,7 @@ def build(deck_path, out_dir=None, config="auto", sync_views=False, check_only=F
     out.mkdir(parents=True, exist_ok=True)
     written = []
     plan["figure_images"] = copy_figure_images(plan, deck_path.parent, out)
+    plan["deck_dir"] = deck_path.parent   # 図の並べ方（deck_model.figure_flow）が画像の縦横比を読む
     if tool_link:   # 配信先で deck.json を図ツール（構成ツリー・ストーリーボード）で開くリンク。場所は配信先ごとに違うので外から渡す
         plan["tool_link"] = tool_link
     if pptx:   # 落とす名前に作った日時を入れる（同じ deck.pptx が手元に何版も残って取り違えるのを防ぐ）

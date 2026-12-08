@@ -23,7 +23,7 @@
 .pts li::before{content:"–";flex:none}
 .pts li.mk::before{display:none}
 .mk-g{flex:none;color:var(--ink);font-weight:700}
-.fig{flex:1;min-width:0;display:flex;flex-direction:column;gap:.4cqw}
+.fig{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:.4cqw}
 .fig-box{flex:1;min-height:0;position:relative;border:1px solid var(--line);background:var(--canvas);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6cqw}
 /* 画像の無い図の枠: 図の箱の高さいっぱい。種類の名前は上・❶❷❸ は横に等間隔で中段（PPTX と同じ） */
 .fig:not(.has-img) .fig-box{justify-content:flex-start;padding:1.125cqw 0}
@@ -67,6 +67,11 @@
 /* ④ 図＋説明（主力）: 図 7 割・文 3 割。文は図の高さの中央に */
 .L-figure_text .fig{flex:var(--fig-ratio)}
 .L-figure_text .pts{flex:var(--text-ratio);justify-content:center}
+/* 図が 2 つ以上: 上下（flow-col）か左右（flow-row）。どちらかは deck_model.figure_flow が決める（PPTX と同じ） */
+.figs{flex:var(--fig-ratio,1);min-width:0;min-height:0;display:flex;gap:1.1cqw}
+.figs.flow-col{flex-direction:column}
+.figs.flow-row{flex-direction:row;gap:3cqw}
+.figs>.fig,.L-figure_text .figs>.fig{flex:1 1 0;min-height:0}
 /* ⑤ 図のみ */
 .L-figure_only .s-body{flex-direction:column}
 /* ⑥ 比較・⑧ 3 列（同じ見た目）: 地の色・枠は使わず、列の間は空きだけ（5cqw）。上ぞろえで、タイトルの罫線から 3cqw（0.4in）空ける。
@@ -126,9 +131,9 @@
 
 
 .fig.has-part .fig-box{border:0;background:none;align-items:stretch;justify-content:flex-start}
-.pt{width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;gap:.9cqw;font-size:var(--fs-body);line-height:1.45;color:var(--ink);text-align:left}
+.pt{width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;gap:.9cqw;font-size:calc(var(--fs-body) * var(--pk,1));line-height:1.45;color:var(--ink);text-align:left}
 /* 上下のつり合い: 表とガントは行を ROW_MAX まで高くして埋め、それでも余れば上下の真ん中に置く（PPTX も同じ） */
-.pt-grid{display:grid;column-gap:1.2cqw}
+.pt-grid{display:grid;column-gap:1.2cqw;min-height:0}
 .pt-c,.pt-h{display:flex;align-items:center}
 .pt-h{font-weight:700;padding:.35cqw 0;border-bottom:2px solid var(--ink)}
 .pt-c{padding:.45cqw 0;border-bottom:1px solid var(--line)}
@@ -232,6 +237,8 @@
 .views{display:flex;gap:16px;font-size:13px;font-family:var(--font-mono);white-space:nowrap}
 .views a{color:var(--muted);text-decoration:none;border-bottom:1px solid transparent}
 .views a[aria-current]{color:var(--ink);border-bottom-color:var(--ink)}
+.views [hidden]{display:none}
+.pptx-hint{font-size:11px;color:var(--muted);white-space:normal;max-width:32em}
 
 .empty{font-size:13px;color:var(--muted)}
 .tz-stage{font-family:var(--font-mono);font-size:11px;color:var(--ink);border:1px solid var(--ink);border-radius:3px;padding:0 8px;white-space:nowrap}

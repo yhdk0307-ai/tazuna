@@ -107,7 +107,7 @@ SLIDE_CSS = """
 .pts li::before{content:"–";flex:none}
 .pts li.mk::before{display:none}
 .mk-g{flex:none;color:var(--ink);font-weight:700}
-.fig{flex:1;min-width:0;display:flex;flex-direction:column;gap:.4cqw}
+.fig{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:.4cqw}
 .fig-box{flex:1;min-height:0;position:relative;border:1px solid var(--line);background:var(--canvas);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6cqw}
 /* 画像の無い図の枠: 図の箱の高さいっぱい。種類の名前は上・❶❷❸ は横に等間隔で中段（PPTX と同じ） */
 .fig:not(.has-img) .fig-box{justify-content:flex-start;padding:1.125cqw 0}
@@ -150,6 +150,11 @@ SLIDE_CSS = """
 /* ④ 図＋説明（主力）: 図 7 割・文 3 割。文は図の高さの中央に */
 .L-figure_text .fig{flex:var(--fig-ratio)}
 .L-figure_text .pts{flex:var(--text-ratio);justify-content:center}
+/* 図が 2 つ以上: 上下（flow-col）か左右（flow-row）。どちらかは deck_model.figure_flow が決める（PPTX と同じ） */
+.figs{flex:var(--fig-ratio,1);min-width:0;min-height:0;display:flex;gap:1.1cqw}
+.figs.flow-col{flex-direction:column}
+.figs.flow-row{flex-direction:row;gap:3cqw}
+.figs>.fig,.L-figure_text .figs>.fig{flex:1 1 0;min-height:0}
 /* ⑤ 図のみ */
 .L-figure_only .s-body{flex-direction:column}
 /* ⑥ 比較・⑧ 3 列（同じ見た目）: 地の色・枠は使わず、列の間は空きだけ（5cqw）。上ぞろえで、タイトルの罫線から 3cqw（0.4in）空ける。
@@ -290,11 +295,15 @@ def column_style(node):
     return v if v in COLUMN_STYLES else "numbers"
 
 
-def _figs_html(s, figs, marks, im):
-    """図のかたまり。スライドの figure_grid（n）があれば n 列の格子に並べ、同じ行の隣どうしを → でつなぐ（ストーリーボードと同じ）。"""
+def _figs_html(s, figs, marks, im, deck_dir=None):
+    """図のかたまり。スライドの figure_grid（n）があれば n 列の格子に並べ、同じ行の隣どうしを → でつなぐ（ストーリーボードと同じ）。
+    図が 2 つ以上なら、上下か左右かを deck_model.figure_flow で決める（PPTX と同じ関数）。"""
     g = p_(s["node"]).get("figure_grid")
     if not (isinstance(g, int) and g > 0 and figs):
-        return "".join(_fig(f, marks if i == 0 else (), im) for i, f in enumerate(figs))
+        cells = "".join(_fig(f, marks if i == 0 else (), im) for i, f in enumerate(figs))
+        if len(figs) < 2:
+            return cells
+        return f'<div class="figs flow-{deck_model.figure_flow(figs, deck_dir)}">{cells}</div>'
     cells = "".join(_fig(f, (), im, arrow=(i % g != g - 1 and i != len(figs) - 1)) for i, f in enumerate(figs))
     return f'<div class="fgrid" style="--g:{g}">{cells}</div>'
 
@@ -366,14 +375,14 @@ def slide_html(s, plan, total):
         inner = sec + '<div class="s-body">' + title + _pts(body) + "".join(_fig(f, (), im) for f in figs) + "</div>"
     elif lay == "figure_text":
         marks = _marks_of(body)
-        inner = sec + title + f'<div class="s-body">{_figs_html(s, figs, marks, im)}{_pts(body)}</div>'
+        inner = sec + title + f'<div class="s-body">{_figs_html(s, figs, marks, im, plan.get("deck_dir"))}{_pts(body)}</div>'
     elif lay == "figure_only":
-        inner = sec + title + '<div class="s-body">' + _figs_html(s, figs, _marks_of(body), im) + _pts(body) + "</div>"
+        inner = sec + title + '<div class="s-body">' + _figs_html(s, figs, _marks_of(body), im, plan.get("deck_dir")) + _pts(body) + "</div>"
     elif lay in ("compare", "columns3"):
         by, rest = _col_figs(figs)   # 列の頭の図（ストーリーボードと同じ）
         inner = sec + title + _columns_html(s, sid, by, im) + "".join(_fig(f, (), im) for f in rest)
     else:  # summary ほか
-        inner = sec + title + f'<div class="s-body">{_pts(body)}' + "".join(_fig(f, (), im) for f in figs) + "</div>"
+        inner = sec + title + f'<div class="s-body">{_pts(body)}' + _figs_html(s, figs, (), im, plan.get("deck_dir")) + "</div>"
     return (f'<section class="slide L-{esc(lay)}{cls}" data-id="{sid}" data-no="{s["no"]}"{style}>'
             f'<div class="in">{inner}</div>{foot}</section>')
 
@@ -397,6 +406,10 @@ def appendix_html(a, plan, total):
 
 
 def _page(title, theme, css, body, script=""):
+    if "data-pptx-dl" in body:   # PPTX のリンク: サンドボックスの中では新しいタブへ逃がす（PPTX_JS）
+        script = (script + "\n" if script else "") + PPTX_JS
+    if 'class="pt ' in body:   # 描いた表がある: 箱に入りきらないとき表の字を縮める（part_draw.FIT_JS）
+        script = (script + "\n" if script else "") + part_draw.FIT_JS
     return ("<!DOCTYPE html>\n<html lang=\"ja\">\n<head>\n<meta charset=\"utf-8\">\n"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
             f"<title>{esc(title)}</title>\n<style>\n{theme_css(theme)}\n{SLIDE_CSS}\n{part_draw.PART_CSS}\n{css}\n</style>\n</head>\n"
@@ -407,7 +420,27 @@ NAV_CSS = """
 .views{display:flex;gap:16px;font-size:13px;font-family:var(--font-mono);white-space:nowrap}
 .views a{color:var(--muted);text-decoration:none;border-bottom:1px solid transparent}
 .views a[aria-current]{color:var(--ink);border-bottom-color:var(--ink)}
+.views [hidden]{display:none}
+.pptx-hint{font-size:11px;color:var(--muted);white-space:normal;max-width:32em}
 """
+
+# PPTX を落とすリンクの代わり（Claude のアーチファクトなど、サンドボックスされた iframe の中）。
+# サンドボックスに allow-downloads が無いと、download 属性のリンクも data:・blob: の URL も止められる（ブラウザの決まり）ので、
+# 埋め込みの中だと分かったら「新しいタブで開く」リンクを出す。新しいタブ（allow-popups が要る）で開けばブラウザがそのまま保存する。
+# 開けなかったとき（ポップアップも止められている）は、場所を知らせる 1 行を出す。※アーチファクトの実機では未確認
+PPTX_JS = """(function(){
+var a=document.querySelector('a[data-pptx-dl]'); if(!a) return;
+var alt=document.querySelector('.pptx-alt'), hint=document.querySelector('.pptx-hint');
+var framed=false; try{framed=window.top!==window;}catch(e){framed=true;}
+var opaque=location.origin==='null'||/^(about|data|blob):/.test(location.protocol);
+if(framed||opaque){ if(alt) alt.hidden=false; }
+a.addEventListener('click',function(ev){
+  if(!(framed||opaque)) return;
+  ev.preventDefault();
+  var w=null; try{w=window.open(a.href,'_blank','noopener');}catch(e){}
+  if(!w&&hint) hint.hidden=false;
+});
+})();"""
 
 
 def _nav(cur, plan=None):
@@ -415,7 +448,9 @@ def _nav(cur, plan=None):
     dl = (plan or {}).get("pptx_download")   # PPTX も作ったときだけ（作った日時入りの名前で落ちる＝古い版と取り違えない）
     return '<nav class="views">' + "".join(
         f'<a href="{h}"' + (' aria-current="page"' if h == cur else "") + f">{t}</a>" for h, t in items) + (
-        f'<a href="deck.pptx" download="{esc(dl)}">PPTX</a>' if dl else "") + (
+        (f'<a href="deck.pptx" download="{esc(dl)}" data-pptx-dl>PPTX</a>'
+         f'<a class="pptx-alt" href="deck.pptx" target="_blank" rel="noopener" hidden>PPTX を新しいタブで開く</a>'
+         f'<span class="pptx-hint" hidden>ここでは保存が止められます。新しいタブで開くか、この HTML と同じ場所の deck.pptx をブラウザで直接開いて保存してください</span>') if dl else "") + (
         f'<a href="{esc(tl)}" target="_blank" rel="noopener">図ツール</a>' if (tl := (plan or {}).get("tool_link")) else "") + "</nav>"
 
 

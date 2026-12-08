@@ -35,7 +35,8 @@
    "secretary",
    "secretary-press",
    "merge-mail-secretary",
-   "merge-token-mode"
+   "merge-token-mode",
+   "merge-add-project"
   ],
   "wide": [
    "merge-sheets",
@@ -61,7 +62,8 @@
    "secretary-press",
    "merge-mail-secretary",
    "ci-local",
-   "merge-token-mode"
+   "merge-token-mode",
+   "merge-add-project"
   ]
  },
  "only": {
@@ -155,6 +157,22 @@
    "paths": [
     "<hub>/mail/*/*.md",
     "<hub>/mail/*/_seen.json"
+   ]
+  },
+  {
+   "id": "merge-add-project",
+   "what": "新しいプロジェクト（P<番号>）を足すだけの登録の PR（registry・room.json の持ち場・fire.json・秘書向けの表・mail の箱）をマージ",
+   "who": "新しいプロジェクトの最初のスレッド",
+   "kind": "merge",
+   "check": "auto.mjs add-project --check が 0（新しい P と rules の空の統括だけ・既にある行は変えない）",
+   "stop": "PR にラベル hold",
+   "rule": "新しいプロジェクトの登録の PR は自動でマージする",
+   "paths": [
+    "<hub>/registry.json",
+    "<hub>/room.json",
+    "<hub>/fire.json",
+    "<hub>/secretary_primer.md",
+    "<hub>/mail/*/.keep"
    ]
   },
   {
@@ -346,6 +364,7 @@
   "秘書": "秘書は秘書用の台帳（`auto.mjs secretary` が作る）だけを読む。秘書がダッシュボードのボタンを押すのは、人が声か文字で選んだカードだけ。秘書の伝言の写し（<hub>/mail/ の追加だけ・from: secretary）の PR はマージしてよい。",
   "CI が動かないとき": "CI が動かないとき（無料枠切れなど）は、手元の検査（テスト・純度の検査）を CI 緑の代わりにしてよい。結果を PR に 1 回書く。",
   "受け取り箱の mail を済みにする PR は自動でマージする": "<hub>/mail/<P>/ の mail の印（open→read と read_at・done／declined と末尾の返事）・送り主の箱への新しい返事（kind: reply・reply_to・status: open）・_seen.json だけの PR は、`auto.mjs mail-close` が 0 なら AI が人に聞かずにマージしてよい。新しい依頼の追加・削除・本文の書き換えが混ざる PR は人の承認を待つ。",
-  "トークンの構えの PR は自動でマージする": "**`<hub>/token_mode.json`（週の見込みが上限に近いときの自動ブレーキ）と `<hub>/token_modes.json`（ダッシュボードのボタンで選んだ案件ごとの構え）だけを変える PR は、AI が人に聞かずにマージしてよい。** 書くのは `auto.mjs token-brake`・`token-mode-apply`。ブレーキが入ったら人には 1 行知らせるだけ。止めるときは PR にラベル `hold`。"
+  "トークンの構えの PR は自動でマージする": "**`<hub>/token_mode.json`（週の見込みが上限に近いときの自動ブレーキ）と `<hub>/token_modes.json`（ダッシュボードのボタンで選んだ案件ごとの構え）だけを変える PR は、AI が人に聞かずにマージしてよい。** 書くのは `auto.mjs token-brake`・`token-mode-apply`。ブレーキが入ったら人には 1 行知らせるだけ。止めるときは PR にラベル `hold`。",
+  "新しいプロジェクトの登録の PR は自動でマージする": "新しいプロジェクト（P<番号>）を足すだけの PR（`auto.mjs add-project` が書く <hub>/registry.json・room.json の持ち場・fire.json・secretary_primer.md・mail/<P>/.keep）は、`auto.mjs add-project --check` が 0 なら AI が人に聞かずにマージしてよい。足すのは rules の空の統括だけで、任せる範囲は広がらない。既にある行の変更が混ざる PR は人の承認を待つ。手順は <hub>/ops/new-project.md。"
  }
 }

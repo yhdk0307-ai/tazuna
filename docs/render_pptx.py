@@ -1302,6 +1302,7 @@ class Builder:
     def figures(self, slide, figs, b, marks=(), ph=None, grid=None):
         """図を箱 b に縦に並べる。先頭の図だけが ❶❷❸ を持つ（HTML と同じ）。
         grid（スライドの figure_grid）があれば n 列の格子に並べ、同じ行の隣どうしを → でつなぐ（HTML の .fgrid と同じ）。"""
+        import deck_model
         if not figs:
             if ph is not None:
                 _remove(ph)
@@ -1321,6 +1322,12 @@ class Builder:
                                         anchor=MSO_ANCHOR.MIDDLE, align=PP_ALIGN.CENTER)
                     _no_inset(a.text_frame)
                     _name(a, f"{f['id']}:arrow")
+            return
+        if deck_model.figure_flow(figs, self.deck_dir) == "row":   # 並べ方は HTML と同じ関数で決める（縦長の図は左右）
+            gap = int(0.4 * IN)
+            w = (b.w - gap * (len(figs) - 1)) // len(figs)
+            for i, f in enumerate(figs):
+                self.figure(slide, f, Box(b.x + i * (w + gap), b.y, w, b.h), marks if i == 0 else (), ph if i == 0 else None)
             return
         gap = int(0.15 * IN)
         h = (b.h - gap * (len(figs) - 1)) // len(figs)
