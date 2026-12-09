@@ -20,9 +20,9 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash, createHmac, createSign, timingSafeEqual } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readSync, rmSync, writeFileSync, statSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readSync, rmSync, writeFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, extname, join, relative, resolve } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { STANCE_FROM, AI_RANGE, tokenPillHtml, aiAllowed, autoModels, AUTO_ROLES, caseTokenStats, effectiveStance, loadClaude, loadClaudeRows, loadGithub, mergeRows, parseTokenMode, readGithub, STANCES, stanceButtonsHtml, stanceText, tilesHtml, tokenBreakdown, tokenBrake, tokenSectionHtml, usageConfig, weekStart } from './usage.mjs';
@@ -99,6 +99,16 @@ export function parseBrief(text) {
     if (kv[2] === '') { out[kv[1]] = []; listKey = kv[1]; } else { out[kv[1]] = inline(kv[2]); listKey = null; }
   });
   return out;
+}
+
+// ---- 説明者の置き場（聞かずにマージしてよい場所の既定）----
+// setup.json の explain_paths（一覧）があればそれ、無ければ tazuna-explain の build --out・--log の既定。{theme} は案件名、{dir} は受け渡し場所（--dir）
+export const EXPLAIN_PATHS = ['docs/explain/{theme}/**', 'docs/explain/interactive/{theme}/**', '{dir}/explain.json']; // 既定（雛形の docs/research と同じ並び）。この PC の置き場が違えば setup.json の explain_paths に書く
+export function explainPaths(dir, theme) {
+  let list = EXPLAIN_PATHS;
+  try { const v = JSON.parse(readFileSync(join(dir, 'setup.json'), 'utf8')); if (isList(v.explain_paths) && v.explain_paths.length) list = v.explain_paths.map(String); } catch { /* setup.json が無い・読めない: 既定 */ }
+  const d = (isAbsolute(dir) ? relative(process.cwd(), dir) : String(dir)).replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/$/, '') || '.';
+  return list.map((x) => x.replace(/\{theme\}/g, theme).replace(/\{dir\}/g, d));
 }
 
 // ---- brief.yaml を書く（ダッシュボードの入力欄から。parseBrief が読める形だけを出す。ページへそのまま埋め込むので自己完結にする）----
@@ -477,9 +487,32 @@ export const cardRouteHint = (a) => /^p\d+-/i.test(String(a.id || '')) || /(?:^|
 export const BRIEF_KEYS = [['now', '現状'], ['issue', '課題'], ['plan', '対策と根拠']];
 export const NOTE_MAX = 200; // 条件付き承認の条件（ボタンのコメント）の長さ
 export const CARD_PLAIN_SINCE = '2026-12-09';
+// 説明のそろったカードだけを出す（2026-12-09 人「現状・課題・効果や影響もよくわからない。判断できない」「基準図はどれ？図で変更点を説明する約束だったはず」）:
+//   人に判断を求めるカードは brief（現状・課題・対策と根拠）＋ effect（効果・影響）＋ diagram（基準図と変わる箱。合う図が無いときだけ { none: 理由 }）を必ず持つ。
+//   card-put は今すぐ止める。台帳の検査（lintApproval）は CARD_FULL_SINCE から。既に出ている足りないカードは System Issues（thincard）に出す。試しのカード（test-）と知らせ（notice_until）は見ない
+export const CARD_FULL_SINCE = '2026-12-10';
+export const THINCARD_SINCE = '2026-12-09';
+export function cardThin(a, diagrams) {
+  if (!a || /^test-/.test(String(a.id || '')) || a.notice_until) return [];
+  const miss = []; const b = a.brief && typeof a.brief === 'object' ? a.brief : {};
+  const lack = BRIEF_KEYS.filter(([k]) => !isList(b[k]) || !b[k].length).map(([, l]) => l);
+  if (lack.length) miss.push(`${lack.join('・')}（brief）`);
+  if (!isList(b.effect) || !b.effect.length) miss.push('効果・影響（brief.effect。数字で 1〜2 行）');
+  const d = a.diagram && typeof a.diagram === 'object' ? a.diagram : null;
+  if (!d || (!d.base && !(typeof d.none === 'string' && d.none.trim()))) miss.push('基準図（diagram: { base, focus }。合う図が無いときだけ { none: 理由 }）');
+  else if (d.base && !(isList(d.focus) && d.focus.length)) miss.push('基準図の変わる箱（diagram.focus）');
+  else if (d.base && diagrams && isList(diagrams.items)) {
+    const it = diagrams.items.find((x) => x.id === d.base);
+    if (!it) miss.push(`基準図「${d.base}」が台帳に無い（auto.mjs diagrams で一覧）`);
+  }
+  return miss;
+}
 export const CARD_JARGON = /`|◆|[A-Za-z]{3,}_[A-Za-z]{2,}|[\w-]+\.(?:mjs|json|md|yaml|sh)\b|--[a-z]{2,}/;
-export function lintApproval(a, name) {
-  const e = []; const at = name || (a && a.id) || '?';
+// 検査は 2 種類: 形の誤り（読めない）と、説明の誤り（soft。形は読めるが、説明が足りない・内部の言葉）。opt.split で分けて返す。
+//   説明の誤りは「出す前」に止める（card-put・カードだけの PR の検査）。既に出ているカードに後から検査が厳しくなっても Action Required に「読めない」とは出さず、
+//   カードごと人の番から外して System Issues（直し手 = 出したスレッド）へ回す（2026-12-09 人「その他の 2 件ってなに？」）
+export function lintApproval(a, name, opt = {}) {
+  const e = []; const soft = []; const at = name || (a && a.id) || '?';
   if (!a || typeof a !== 'object' || Array.isArray(a)) return [`${at}: 中身がオブジェクトでない`];
   if (!APPROVAL_ID.test(String(a.id || ''))) e.push(`${at}: id は英数字・_・.・- だけ（80 字まで）`);
   else if (name && name !== `${a.id}.json`) e.push(`${at}: ファイル名は <id>.json にする`);
@@ -487,7 +520,8 @@ export function lintApproval(a, name) {
   if (!isList(a.options) || !a.options.length || a.options.some((x) => typeof x !== 'string' || !x.trim())) e.push(`${at}: options（選択肢）を 1 つ以上書く`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(a.since || ''))) e.push(`${at}: since は YYYY-MM-DD`);
   if (a.pr !== undefined && a.pr !== null && !Number.isInteger(a.pr)) e.push(`${at}: pr は番号（整数）`);
-  if (a.merge_on !== undefined && (!Number.isInteger(a.pr) || !isList(a.options) || !a.options.includes(a.merge_on))) e.push(`${at}: merge_on は options のどれかで、pr が要る`);
+  if (a.merge_on !== undefined && ((!Number.isInteger(a.pr) && !LAND_BRANCH.test(String(a.branch || ''))) || !isList(a.options) || !a.options.includes(a.merge_on))) e.push(`${at}: merge_on は options のどれかで、pr（1 台完結の PC では branch）が要る`);
+  if (a.branch !== undefined && !LAND_BRANCH.test(String(a.branch))) e.push(`${at}: branch は land が作った手元のブランチ（tazuna/land-…）`);
   if (a.due !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(String(a.due))) e.push(`${at}: due（いつまでに答えてほしいか）は YYYY-MM-DD`);
   // 予告のカード: notice_until（この時刻まで止められなければ進む）。ボタンは「止める」1 つだけ
   if (a.notice_until !== undefined && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(String(a.notice_until)) || Number.isNaN(Date.parse(a.notice_until)))) e.push(`${at}: notice_until は YYYY-MM-DDTHH:MM+09:00（この時刻まで止められなければ進む）`);
@@ -509,28 +543,30 @@ export function lintApproval(a, name) {
       else if (v !== undefined && v.some((x) => !/[0-9０-９]/.test(x))) e.push(`${at}: brief.effect（効果・影響）は数字のある行だけ（時間・金額・件数・%）。定性的な効果は書かない`);
     }
   }
-  if (a.diagram !== undefined && (!a.diagram || typeof a.diagram !== 'object' || !/^[a-z0-9][a-z0-9_-]*$/.test(String(a.diagram.base || '')) || (a.diagram.focus !== undefined && (!isList(a.diagram.focus) || a.diagram.focus.some((x) => typeof x !== 'string'))))) e.push(`${at}: diagram は { base: 基準図の id, focus: [変わる箱の id] }`);
+  if (a.diagram !== undefined && (!a.diagram || typeof a.diagram !== 'object' || (a.diagram.none !== undefined ? (typeof a.diagram.none !== 'string' || !a.diagram.none.trim() || a.diagram.base !== undefined) : !/^[a-z0-9][a-z0-9_-]*$/.test(String(a.diagram.base || ''))) || (a.diagram.focus !== undefined && (!isList(a.diagram.focus) || a.diagram.focus.some((x) => typeof x !== 'string'))))) e.push(`${at}: diagram は { base: 基準図の id, focus: [変わる箱の id] }（合う図が無いときだけ { none: 理由 }）`);
+  if (String(a.since || '') >= CARD_FULL_SINCE && a.state !== 'decided') { const m = cardThin(a); if (m.length) soft.push(`${at}: 説明が足りない: ${m.join('／')}。人が判断できる形にしてから出す`); }
   if (a.note !== undefined && (typeof a.note !== 'string' || !a.note.trim() || [...a.note].length > NOTE_MAX)) e.push(`${at}: note（条件付き承認の条件）は ${NOTE_MAX} 字までの文字`);
   // 人が読む文の型（2026-12-07 人の決定・2026-12-08「詳しくが全然わからない」）: 「詳しく」は brief の 3 段で書き、人に見せる文に内部の言葉（道具・関数・ファイルの名前、記号）を出さない。この日より後に足すカードだけ見る
   if (String(a.since || '') >= CARD_PLAIN_SINCE && a.state !== 'decided') {
-    if (a.detail !== undefined && a.brief === undefined) e.push(`${at}: 「詳しく」は detail でなく brief { now, issue, plan }（現状・課題・対策と根拠。各 1〜3 行・初めて読む人が分かる言葉）で書く`);
+    if (a.detail !== undefined && a.brief === undefined) soft.push(`${at}: 「詳しく」は detail でなく brief { now, issue, plan }（現状・課題・対策と根拠。各 1〜3 行・初めて読む人が分かる言葉）で書く`);
     const txt = [a.ask, a.reason, a.detail, ...(isList(a.options) ? a.options : []), ...(isList(a.then) ? a.then : []), ...(a.brief && typeof a.brief === 'object' ? Object.values(a.brief).flat() : [])].filter((x) => typeof x === 'string');
-    const hit = txt.map((x) => (CARD_JARGON.exec(x) || [])[0]).find((x) => x); if (hit) e.push(`${at}: 人に見せる文に内部の言葉「${hit}」がある。道具・関数・ファイルの名前や記号を使わず、何が起きるかを普通の言葉で書く`);
+    const hit = txt.map((x) => (CARD_JARGON.exec(x) || [])[0]).find((x) => x); if (hit) soft.push(`${at}: 人に見せる文に内部の言葉「${hit}」がある。道具・関数・ファイルの名前や記号を使わず、何が起きるかを普通の言葉で書く`);
   }
   for (const k of ['reason', 'detail', 'sheet']) if (a[k] !== undefined && (typeof a[k] !== 'string' || !a[k].trim())) e.push(`${at}: ${k} は文字で書く`);
   if (a.state === 'waiting') { if ('chose' in a || 'decided_at' in a || 'by' in a || 'note' in a) e.push(`${at}: 待ちの件に chose・decided_at・by・note は書けない`); }
   else if (a.state === 'decided') { if (!isList(a.options) || !a.options.includes(a.chose)) e.push(`${at}: chose は options のどれか`); }
   else e.push(`${at}: state は waiting か decided`);
-  return e;
+  return opt.split ? { hard: e, soft } : [...e, ...soft];
 }
 export function loadApprovals(dir) {
-  const base = join(dir, 'approvals'); const out = { waiting: [], decided: [], errors: [] };
+  const base = join(dir, 'approvals'); const out = { waiting: [], decided: [], errors: [], thin: [] };
   if (!existsSync(base)) return out;
   for (const name of readdirSync(base).filter((n) => n.endsWith('.json')).sort()) {
     let a; try { a = JSON.parse(readFileSync(join(base, name), 'utf8')); } catch (e) { out.errors.push(`${name}: JSON として読めない`); continue; }
-    const e = lintApproval(a, name);
+    const { hard: e, soft } = lintApproval(a, name, { split: true });
     if (e.length) { out.errors.push(...e); continue; }
-    const x = { id: a.id, from: String(a.from || ''), case: a.case ? String(a.case) : '', request: a.request ? String(a.request) : '', ask: String(a.ask), options: a.options.map(String), pr: a.pr || null, merge_on: a.merge_on ? String(a.merge_on) : '', blocks: a.blocks ? String(a.blocks) : '', due: a.due ? String(a.due) : '', role: a.role ? String(a.role) : '', sha: a.sha ? String(a.sha) : '', thread: a.thread ? String(a.thread) : '', card: a.card ? String(a.card) : '', owner: a.owner ? String(a.owner).toLowerCase() : '', then: isList(a.then) ? a.then.map(String) : [], recommended: Number.isInteger(a.recommended) ? a.recommended : -1, reason: a.reason ? String(a.reason) : '', purpose: a.purpose ? String(a.purpose) : '', detail: a.detail ? String(a.detail) : '', brief: a.brief || null, diagram: a.diagram || null, sheet: a.sheet ? String(a.sheet) : '', notice_until: a.notice_until ? String(a.notice_until) : '', since: a.since, chose: a.chose ? String(a.chose) : '', ...(a.note ? { note: String(a.note) } : {}), decided_at: a.decided_at ? String(a.decided_at) : '' };
+    if (soft.length) { out.thin.push({ id: String(a.id), from: String(a.from || ''), case: a.case ? String(a.case) : '', thread: a.thread ? String(a.thread) : '', ask: String(a.ask || ''), since: a.since, why: soft.map((x) => x.replace(/^[^:]+: /, '')) }); continue; } // 説明の誤り: 人の番には出さず System Issues へ
+    const x = { id: a.id, from: String(a.from || ''), case: a.case ? String(a.case) : '', request: a.request ? String(a.request) : '', ask: String(a.ask), options: a.options.map(String), pr: a.pr || null, ...(a.branch ? { branch: String(a.branch) } : {}), merge_on: a.merge_on ? String(a.merge_on) : '', blocks: a.blocks ? String(a.blocks) : '', due: a.due ? String(a.due) : '', role: a.role ? String(a.role) : '', sha: a.sha ? String(a.sha) : '', thread: a.thread ? String(a.thread) : '', card: a.card ? String(a.card) : '', owner: a.owner ? String(a.owner).toLowerCase() : '', then: isList(a.then) ? a.then.map(String) : [], recommended: Number.isInteger(a.recommended) ? a.recommended : -1, reason: a.reason ? String(a.reason) : '', purpose: a.purpose ? String(a.purpose) : '', detail: a.detail ? String(a.detail) : '', brief: a.brief || null, diagram: a.diagram || null, sheet: a.sheet ? String(a.sheet) : '', notice_until: a.notice_until ? String(a.notice_until) : '', since: a.since, chose: a.chose ? String(a.chose) : '', ...(a.note ? { note: String(a.note) } : {}), decided_at: a.decided_at ? String(a.decided_at) : '' };
     out[a.state].push(x);
   }
   // 押す順: ほかを止めている件（blocks あり）が上、同じなら古い順
@@ -574,14 +610,14 @@ export function applyApproval(dir, reply, path, key, now, trusted = false) {
   const file = join(dir, 'approvals', `${id}.json`);
   if (!existsSync(file)) return bad(`カードが無い: ${id}`);
   let a; try { a = JSON.parse(readFileSync(file, 'utf8')); } catch (e) { return bad('カードが読めない'); }
-  if (lintApproval(a, `${id}.json`).length) return bad('カードの形が違う');
+  if (lintApproval(a, `${id}.json`, { split: true }).hard.length) return bad('カードの形が違う');
   if (a.state !== 'waiting') return bad(`もう決まっている: ${id}`);
   if (!a.options.includes(body.chose)) return bad('選択肢に無い答え');
   // 条件付き承認（note）: カードに条件を残し、答えの mail で担当へ届ける。マージ付きのカードでも自動マージしない（担当が条件を反映してからマージ。2026-12-08 approval_cards_20261208）
   const note = typeof body.note === 'string' ? [...body.note.replace(/\s+/g, ' ').trim()].slice(0, NOTE_MAX).join('') : '';
   const next = { ...a, state: 'decided', chose: body.chose, ...(note ? { note } : {}), decided_at: now, by: 'human', ...(path ? { record: path } : {}) };
   writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`);
-  return { ok: true, id, chose: body.chose, note, pr: a.pr || null, merge: !!a.pr && a.merge_on === body.chose && !note, sha: a.sha || '', ask: a.ask };
+  return { ok: true, id, chose: body.chose, note, pr: a.pr || null, ...(a.branch ? { branch: String(a.branch) } : {}), merge: !!(a.pr || a.branch) && a.merge_on === body.chose && !note, sha: a.sha || '', ask: a.ask };
 }
 
 // ボタンの記録を受け取り箱の道具の中で片づける（2026-12-06 E2E: 起動用 URL で起きた P0 の Haiku が「WAKE replies」の知らせを読まず、カードが決まらなかった。
@@ -616,6 +652,8 @@ export function questionMail(dir, path, text, { now, registry, approvals } = {})
   const th = (/thread=(cmsg_[A-Za-z0-9]+)/.exec(thread) || [])[1] || '';
   const ask = String((card && card.ask) || b.ask || '').replace(/[\r\n]+/g, ' ').slice(0, 200);
   const oneLine = q.replace(/[\r\n]+/g, ' ').slice(0, 200);
+  if (b.done === true && /^thread-/.test(key)) return mailAdd(dir, P, { from: 'P0', title: `スレッドで回答済 ${key}`, now, kind: 'ask', extra: { thread: th, qkey: key, confirm: '1', record: path },
+    body: `人がダッシュボードの Action Required の行「スレッドで待っている: ${ask || key}」で「回答済」を押した。スレッドで答えた（判断カード・許可・文字）はず、という意味で、何と答えたかはここに無い。\n\n担当スレッドは、自分のスレッドで人の答えを確かめて続きを進め、同じ回にステータス（threads/<id>.json）の waiting を空に（カードがあれば answered にその id）してマージする。答えが見つからないときは推測で決めず、スレッドで人に 1 行だけ聞き直す。ダッシュボードの行は ${CONFIRM_FOLD_H} 時間「確認中」に畳まれ、その後もまだ待っていれば元に戻る。` });
   if (b.done === true) return mailAdd(dir, P, { from: 'P0', title: `スレッドで回答済 ${key}`, now, kind: 'ask', extra: { thread: th, qkey: key, confirm: '1', record: path },
     body: `人がダッシュボードの Action Required のカード「${ask || key}」で「回答済」を押した。スレッドかチャットで答えたはず、という意味で、どの選択肢を選んだかはここに無い。\n\n担当スレッドは、自分のスレッド（とチャット）で人の答えを確かめ、同じ回にステータス（threads/<id>.json）の answered へ「${key}」、answers へ { "${key}": "人の答え" } を書いてマージし、答えのとおりに進める（判断カードがあれば close_decision で閉じる）。答えが見つからないときは推測で決めず、スレッドで人に 1 行だけ聞き直す。それまでカードは「確認中」で残る。` });
   return mailAdd(dir, P, { from: 'P0', title: `ダッシュボードの質問 ${key}`, now, kind: 'ask', extra: { thread: th, qkey: key, q: JSON.stringify(oneLine), record: path },
@@ -794,6 +832,15 @@ export const BUILTIN_DIAGRAMS = [
   { id: 'screen-dashboard', class: '画面', title: 'ダッシュボードの画面の構成', name: 'screen', covers: ['ダッシュボードの節', '開いた先のページ'] },
   { id: 'screen-explain', class: '画面', title: '説明ページの部品', name: 'explain_parts', covers: ['説明ページ', '台本とカード'] },
 ];
+// 基準図の変わる箱に色を付ける（2026-12-09 人「図で変更点を説明する約束だったはず」: 細い枠の色だけでは変化が見えなかった）。
+// カードの「詳しく」と計画シートの図（base-fig）で同じ色を使う。changed＝変わる箱（橙）。label で箱の 2 行目（今と案の違い）を差し替える
+export const FOCUS_STYLE = { fill: '#FFF4D6', stroke: '#D98E04', strokeWidth: 4 };
+export function baseFig(g, focus = [], { labels = {}, edges = [] } = {}) {
+  const f = new Set(focus); const p = JSON.parse(JSON.stringify(g));
+  p.nodes = (p.nodes || []).map((n) => { const st = { ...(n.style || {}) }; delete st.accent; if (f.has(n.id)) Object.assign(st, FOCUS_STYLE); return { ...n, ...(labels[n.id] ? { label: labels[n.id] } : {}), style: st }; });
+  p.edges = [...(p.edges || []), ...edges.map((e, i) => ({ id: e.id || `chg-${i + 1}`, ...e, style: { ...(e.style || {}), stroke: FOCUS_STYLE.stroke, strokeWidth: 3 } }))];
+  return p;
+}
 export function loadDiagrams(dir, root) {
   const file = join(dir, 'diagrams.json'); const out = { items: [], errors: [], want: [] };
   const ids = new Set(); const srcs = new Set(); const names = new Set(); const topics = new Map();
@@ -891,7 +938,7 @@ export const isScheduled = (t, st) => !!(t?.scheduled || st?.scheduled || namesO
 export function lintThread(t, at = 'thread') {
   const e = []; const line = (x) => typeof x === 'string' && x.trim() && !/[\r\n]/.test(x) && x.length <= 200;
   if (!t || typeof t !== 'object' || isList(t)) return [`${at}: { role, updated, now } の形で書く`];
-  for (const k of Object.keys(t)) if (!THREAD_KEYS.includes(k)) e.push(`${at}: 書けるのは ${THREAD_KEYS.join('・')} だけ（${k} は不可）`);
+  for (const k of Object.keys(t)) if (!THREAD_KEYS.includes(k)) e.push(`${at}: 書けるのは ${THREAD_KEYS.join('・')} だけ（${k} は不可${k === 'card' ? '。card はダッシュボードのカード（approvals/<id>.json）に書く項目。ステータスの人待ちは waiting に「…（カード <id>）」と書く' : k === 'cards' ? '。人待ちは waiting にカードの id を書く' : ''}）`);
   if (!line(t.role)) e.push(`${at}: role（役割の名前）が無い`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(t.updated || ''))) e.push(`${at}: updated は YYYY-MM-DD`);
   if (!line(t.now)) e.push(`${at}: now（いましていること）を 1 行（200 字まで）で書く`);
@@ -907,7 +954,7 @@ export function lintThread(t, at = 'thread') {
   if (t.clear_at !== undefined && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(String(t.clear_at))) e.push(`${at}: clear_at は ISO の時刻（YYYY-MM-DDTHH:MM…Z）`);
   if (t.live_info !== undefined) {
     if (!t.live_info || typeof t.live_info !== 'object' || isList(t.live_info) || Object.keys(t.live_info).length > 100) e.push(`${at}: live_info は { "スレッドの id": { title, at, stalled } } の形で 100 件まで`);
-    else for (const [k, x] of Object.entries(t.live_info)) if (!/^[\w-]{6,}$/.test(k) || !x || typeof x !== 'object' || (x.title !== undefined && (typeof x.title !== 'string' || x.title.length > 200 || /[\r\n]/.test(x.title))) || (x.stalled !== undefined && typeof x.stalled !== 'boolean')) e.push(`${at}: live_info の ${k} は { title（1 行）, at, stalled（true/false） }`);
+    else for (const [k, x] of Object.entries(t.live_info)) if (!/^[\w-]{6,}$/.test(k) || !x || typeof x !== 'object' || (x.title !== undefined && (typeof x.title !== 'string' || x.title.length > 200 || /[\r\n]/.test(x.title))) || (x.stalled !== undefined && typeof x.stalled !== 'boolean') || (x.need !== undefined && (typeof x.need !== 'string' || x.need.length > 200 || /[\r\n]/.test(x.need))) || (x.url !== undefined && !/^https:\/\/claude\.ai\/code\/[\w?=&/-]+$/.test(String(x.url)))) e.push(`${at}: live_info の ${k} は { title（1 行）, at, stalled（true/false）, need（何を押すか・1 行）, url（スレッドを開く claude.ai の URL） }`);
   }
   // answered（任意）: スレッドのカードや文字で人がもう答えたダッシュボードのカードの id。ダッシュボードはそのカードを「答え済み」に畳む（カードのファイルは書き換えない）
   // url（任意）: そのスレッドを開く URL。registry に無いスレッドも、このファイルだけで PROJECTS に出る（withCases）
@@ -921,6 +968,7 @@ export function lintThread(t, at = 'thread') {
   if (t.qa !== undefined && (!t.qa || typeof t.qa !== 'object' || isList(t.qa) || Object.keys(t.qa).length > 100 || Object.entries(t.qa).some(([k, v]) => !QKEY.test(k) || typeof v !== 'string' || !v.trim() || v.length > 400))) e.push(`${at}: qa は { "行の鍵": "答え（400 字まで）" }（100 件まで）`);
   return e;
 }
+const stampIso = (x) => { const v = String(x || ''); return /^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v}T00:00:00Z` : /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? `${v}:00Z` : v; };
 // スレッドがいま動いているか（任意）。<dir>/live.json = { "at": "YYYY-MM-DDTHH:MM", "threads": { "<スレッドの URL に含まれる id>": "working" | "blocked" | "review_ready" | "done"（待機中） | "resolved"（完了） | "stopped" | "failed" } }
 // 統括などが自分のプロジェクトの一覧から書き写す。読めないものは無視する（表示は更新日の印に戻る）
 export const LIVE_STATES = ['working', 'blocked', 'review_ready', 'done', 'resolved', 'stopped', 'failed'];
@@ -934,25 +982,36 @@ export function loadLive(dir, th) {
     if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(v?.at || ''))) at = v.at;
     for (const k of Object.keys(threads)) ats[k] = at.slice(0, 10);
   }
+  const full = {}; // 鍵ごとに、写した時刻（live_at、無ければ更新日）。同じ日の写しは時刻の新しい方が勝つ（2026-12-09: 統括経由の許可待ちの印と hub 当番の毎時の写しが同じ日に並ぶ）
   for (const t of th?.list || []) {
     if (t.live_at) stamps[t.id] = String(t.live_at);
     for (const [k, x] of Object.entries(t.live || {})) {
-      const d = String(t.updated || '').slice(0, 10);
+      const d = String(t.updated || '').slice(0, 10); const f = String(t.live_at || d);
       if (ats[k] && d && d < ats[k]) continue; // より新しい写しがある
+      if (full[k] && f < full[k]) continue; full[k] = f;
       threads[k] = x; ats[k] = d || ats[k] || ''; src[k] = t.id;
       if (t.live_info?.[k]) info[k] = t.live_info[k]; else delete info[k];
     }
   }
+  // hub 当番の写し（hub-live）が始まった環境では、統括が手で写した古い入力待ちを信じない（2026-12-09: 統括はコマンドを動かせず写しが止まり、
+  //   12/8 の入力待ち 2 件が System Issues に残り続けた）。許可待ちの印（<p>-wait）と hub 当番の写しはそのまま
+  const hubAt = Date.parse(stampIso(stamps[LIVE_FILE]));
+  if (hubAt) for (const k of Object.keys(threads)) { if (threads[k] !== 'blocked' || !src[k] || src[k] === LIVE_FILE || /-wait$/.test(src[k])) continue; const a = Date.parse(stampIso(full[k])); if (a && hubAt - a > LIVE_STALE_HOURS * 3600000) { delete threads[k]; delete info[k]; delete ats[k]; delete src[k]; } }
   return { at, threads, ats, info, src, stamps };
 }
-export function loadThreads(dir) {
-  const sub = join(dir, 'threads'); const out = { list: [], errors: [] };
+// 長い・複数行の now／next／waiting は、読むときは 1 行 200 字に畳んで載せる（2026-12-09: 朝の点検のステータスが 276 字で丸ごと落ち、
+//   「宣言した役が一度も動いていない」と出た。書く側の検査（auto.mjs threads・strict）は今までどおり止める）
+export const foldLine = (x) => { const v = String(x).replace(/\s*[\r\n]+\s*/g, ' ').trim(); return v.length > 200 ? `${v.slice(0, 199)}…` : v; };
+export function loadThreads(dir, { strict = false } = {}) {
+  const sub = join(dir, 'threads'); const out = { list: [], errors: [], long: [] };
   if (!existsSync(sub)) return out;
   for (const f of readdirSync(sub).filter((x) => x.endsWith('.json')).sort()) {
     let t; try { t = JSON.parse(readFileSync(join(sub, f), 'utf8')); } catch (e) { out.errors.push(`threads/${f}: JSON として読めない`); continue; }
+    if (!strict && t && typeof t === 'object' && !isList(t)) for (const k of ['now', 'next', 'waiting']) if (typeof t[k] === 'string' && t[k].trim() && (t[k].length > 200 || /[\r\n]/.test(t[k]))) { t[k] = foldLine(t[k]); out.long.push(`threads/${f}: ${k}`); }
     const e = lintThread(t, `threads/${f}`);
     if (!/^[A-Za-z0-9][\w.-]*\.json$/.test(f)) e.push(`threads/${f}: ファイル名は英数字と . _ -`);
-    if (out.list.some((x) => x.role === t?.role)) e.push(`threads/${f}: role「${t.role}」のファイルが 2 つある`);
+    { const dup = out.list.find((x) => x.role === t?.role); const coded = (x) => /^p\d+-\d+$/i.test(x); // 番号の名前のファイル（p1-00・p2-00）どうしは番号で見分けられるので重ねてよい（2026-12-09 どの統括も「統括」）
+      if (dup && !(coded(dup.id) && coded(f.replace(/\.json$/, '')))) e.push(`threads/${f}: role「${t.role}」のファイルが 2 つある（ファイル名を番号（例 p2-00.json）にするか、role にプロジェクトの番号を入れる（例「P2 lead」））`); }
     if (e.length) { out.errors.push(...e); continue; }
     out.list.push({ id: f.replace(/\.json$/, '').toLowerCase(), role: t.role, updated: t.updated, now: t.now, next: t.next || '', waiting: t.waiting || '', live: t.live || {}, answered: t.answered || [], answers: t.answers || {}, url: t.url || '', ...(t.scheduled ? { scheduled: t.scheduled } : {}), ...(t.session ? { session: String(t.session) } : {}), ...(t.session_name ? { session_name: String(t.session_name) } : {}), ...(t.live_at ? { live_at: String(t.live_at) } : {}), ...(t.live_info ? { live_info: t.live_info } : {}), ...(t.qa ? { qa: t.qa } : {}), ...(t.clear_at ? { clear_at: String(t.clear_at) } : {}) });
   }
@@ -1027,6 +1086,7 @@ export function cardTrack(sg, why = '') {
   // ⑤ 決まった まで済んだら ④ スレッドが受けた も済みとして塗る（スレッドがステータスに answered を書き忘れても、決まった件は受け取り済みとみなす。2026-12-07 ユーザー「④ が飛ばされているのはどういう意味？」）
   if (S.by === 'board') { const fin = (st[4] || [])[1] || ''; return CARD_TRACK.map((l, i) => [i ? l : '答えた（ダッシュボード）', (st[i] || [])[1] || (i === 3 && fin ? '済み' : ''), '']); }
   if (S.by === 'chat') { const at = (st[0] || [])[1] || '済み'; const fin = (st[1] || [])[1] || ''; return [['答えた（チャット）', at, ''], [CARD_TRACK[1], '', 'skip'], [CARD_TRACK[2], '', 'skip'], [CARD_TRACK[3], at, ''], [CARD_TRACK[4], fin, '']]; }
+  if (S.confirm && !st.length && !why) return CARD_TRACK.map((l, i) => (i ? [l, '', ''] : ['答えた（回答済を押した・担当が確認中）', S.confirm, '']));
   if (st.length || why) return CARD_TRACK.map((l, i) => (i === 4 ? [why || l, '済み', ''] : [l, '', 'skip']));
   return CARD_TRACK.map((l) => [l, '', '']);
 }
@@ -1069,13 +1129,33 @@ export function sheetPlaces(dir) {
 const repliesRe = (replies) => new RegExp('^' + replies.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^/]+)/[^/]+$');
 export const sheetName = (href) => (/([^/?#]+)\.html(?:[?#].*)?$/.exec(String(href || '')) || [])[1] || '';
 // 受け口（review-replies）にある計画シートの回答: { シート名: 最後に送った時刻 }。見回りの記録が遅れても、答えたシートのカードを畳めるように
-// origin/<名> が無ければ、その枝だけ取ってくる。1 本の枝だけを clone した場所では `git fetch origin <名>` が origin/<名> を作らず、
+// origin/<名> が無ければ、そのブランチだけ取ってくる。1 本のブランチだけを clone した場所では `git fetch origin <名>` が origin/<名> を作らず、
 //   受け口が「0 件」に見えて答えが拾えなかった（2026-11-23）。取れなければ false
+// 取り込み（git fetch）を止まらせない: 新しいコンテナで本線以外のブランチ（受け口 review-replies など）を初めて取ると、
+//   履歴ごと 2GB 超のパックが来て index-pack が 10 分以上止まり、受け取り箱が何もせずに終わった（2026-12-08 に 2 回）。
+//   まだ手元に無いブランチは中身（blob）抜きで取り（数 MB・要るファイルは読むときに取れる）、どの取り込みも時間で打ち切って 1 回やり直す。
+//   返すのは [{ ref, ok, how, sec }]。run は試し用の差し替え（(args, timeoutMs) => void。失敗は throw）
+export const SYNC_TIMEOUT_S = 90;
+export function syncRefs(dir, refs = ['main', 'review-replies'], { run, timeoutS = SYNC_TIMEOUT_S, has } = {}) {
+  const g = run || ((args, ms) => execFileSync('git', args, { cwd: dir, stdio: 'ignore', timeout: ms }));
+  const have = has || ((r) => { try { execFileSync('git', ['rev-parse', '-q', '--verify', `origin/${r}^{commit}`], { cwd: dir, stdio: 'ignore' }); return true; } catch { return false; } });
+  const out = [];
+  for (const r of refs) {
+    const spec = `+refs/heads/${r}:refs/remotes/origin/${r}`; const t0 = Date.now();
+    const light = ['fetch', '-q', '--filter=blob:none', 'origin', spec]; const full = ['fetch', '-q', 'origin', spec];
+    const tries = have(r) ? [['full', full], ['light', light]] : [['light', light], ['light', light]];
+    let ok = false; let how = '';
+    for (const [name, args] of tries) { try { g(args, timeoutS * 1000); ok = true; how = name; break; } catch { /* 次の取り方 */ } }
+    if (how === 'light') { try { g(['config', '--unset', 'remote.origin.partialclonefilter'], 5000); } catch { /* 無い */ } } // 次からの本線は今までどおり全部取る
+    out.push({ ref: r, ok, how, sec: Math.round((Date.now() - t0) / 1000) });
+  }
+  return out;
+}
 export function ensureRemoteRef(dir, ref) {
   const run = (args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   try { run(['rev-parse', '-q', '--verify', `${ref}^{commit}`]); return true; } catch { /* 無い */ }
   const m = /^origin\/(.+)$/.exec(String(ref)); if (!m) return false;
-  try { run(['fetch', '-q', 'origin', `+refs/heads/${m[1]}:refs/remotes/origin/${m[1]}`]); run(['rev-parse', '-q', '--verify', `${ref}^{commit}`]); return true; } catch { return false; }
+  try { if (!syncRefs(dir, [m[1]])[0].ok) return false; run(['rev-parse', '-q', '--verify', `${ref}^{commit}`]); return true; } catch { return false; }
 }
 export function sheetRepliesFromGit(dir, ref = 'origin/review-replies', places = sheetPlaces(dir)) {
   const out = {}; const re = repliesRe(places.replies);
@@ -1199,13 +1279,13 @@ export function openPrsFromGh(dir, now) {
   const owner = slug.split('/')[0]; const t0 = Date.parse(now || new Date().toISOString());
   let res = autoPrFiles(); try { const top = execFileSync('git', ['rev-parse', '--show-toplevel'], opt).trim(); const hub = relative(top, resolve(dir)).split('\\').join('/') || '.'; const old = ((readJsonFile(join(dir, 'room.json')) || {}).old_dirs || []).map((d) => relative(top, resolve(dir, String(d))).split('\\').join('/')); res = autoPrFiles(hub, old); } catch { /* 既定のまま */ }
   let rows = []; try { rows = JSON.parse(execFileSync('gh', ['api', `repos/${slug}/pulls?state=open&per_page=100`, '--jq', '[.[] | {number, title, url: .html_url, draft, login: .user.login, updated: .updated_at, labels: [.labels[].name], same: (.head.repo.full_name == .base.repo.full_name), body: ((.body // "")[0:3000])}]'], opt) || '[]'); } catch { return []; }
-  const out = [];
+  const out = []; Object.defineProperty(out, 'allOpen', { value: new Set(rows.map((x) => Number(x.number))) }); // 開いている PR の番号の全部（threadWaits の prDone が使う）
   const picked = rows.filter((x) => x.login === owner && !x.draft && x.same && !(x.labels || []).includes('hold') && t0 - Date.parse(x.updated) >= PR_IDLE_MIN * 60000).slice(0, 30);
   // PR ごとの変更ファイルは同時に取る（2026-12-07・1 本ずつだと 29 本で約 12 秒。同期 1 回を 2 分未満にするため）
   const filesOf = ghParallel(picked.map((r) => ['api', `repos/${slug}/pulls/${r.number}/files?per_page=100`, '--jq', '[.[].filename]']), dir);
   for (const [k, r] of picked.entries()) {
     let files = []; try { if (filesOf[k] == null) continue; files = JSON.parse(filesOf[k] || '[]'); } catch { continue; }
-    if (isAutoPr(files, res)) continue;
+    if (!files.length || isAutoPr(files, res)) continue; // 変更が 1 つも無い PR（中身がもう main にある）は人が決めることが無い（2026-12-09: 空の PR が「説明待ち」に出続けた）
     // 出したスレッド: PR の説明の先頭にある「project thread」のリンク（claude.ai/code/project/<チャンネル>?thread=…）。プロジェクトへの振り分けに使う（2026-12-07 ユーザー「その他はどこが出している？」）
     const thread = (/https:\/\/claude\.ai\/code\/project\/chan_[A-Za-z0-9]+\?thread=[A-Za-z0-9_]+/.exec(String(r.body || '')) || [])[0] || '';
     out.push({ number: r.number, title: String(r.title || '').slice(0, 120), url: r.url, updated: r.updated, files: files.slice(0, 100), ...(thread ? { thread } : {}) });
@@ -1216,13 +1296,17 @@ export function openPrsFromGh(dir, now) {
 //   working のまま LIVE_STALL_MIN 分動きの無いスレッドは「止まっている（許可待ちかも）」として blocked に数える（許可 Allow / Deny が一覧で blocked にならない場合の受け皿）
 export const LIVE_STALL_MIN = 20;
 export const LIVE_STALE_HOURS = 12; // 写しがこれより古いと System Issues（live）
+// Claude アプリ（デスクトップ）のスレッド一覧の状態も受ける（2026-12-09 1 台完結の PC: idle を live-put が受け付けなかった）。
+//   idle・waiting は待機中（done）、running・busy は working、入力待ち・許可待ちは blocked。知らない状態は読まない（表示は更新日の印に戻る）
+export const LIVE_ALIAS = { idle: 'done', waiting: 'done', ready: 'done', completed: 'resolved', running: 'working', busy: 'working', active: 'working', requires_action: 'blocked', needs_input: 'blocked', waiting_for_input: 'blocked', awaiting_input: 'blocked', permission: 'blocked', error: 'failed', archived: 'resolved' };
+export const liveStateOf = (x) => { const v = String(x || '').trim().toLowerCase(); return LIVE_STATES.includes(v) ? v : (LIVE_ALIAS[v] || ''); };
 export function livePut(status, list, now) {
   const t0 = Date.parse(now); const rows = Array.isArray(list) ? list : (list?.sessions || list?.threads || []);
   const live = {}; const info = {}; const before = new Set(Object.entries(status?.live || {}).filter(([, v]) => v === 'blocked').map(([k]) => k));
   for (const r of rows) {
     const k = String(r.thread_id || r.id || ''); if (!/^[\w-]{6,}$/.test(k)) continue;
-    let st = String(r.state || ''); if (!LIVE_STATES.includes(st)) continue;
-    const at = String(r.last_activity_at || '');
+    let st = liveStateOf(r.state || r.status); if (!st) continue;
+    const at = String(r.last_activity_at || r.updated_at || '');
     const stalled = st === 'working' && at && t0 - Date.parse(at) >= LIVE_STALL_MIN * 60000;
     if (stalled) st = 'blocked';
     live[k] = st;
@@ -1231,8 +1315,74 @@ export function livePut(status, list, now) {
   const added = Object.entries(live).filter(([k, v]) => v === 'blocked' && !before.has(k)).map(([k]) => k);
   return { status: { ...(status || {}), updated: String(now).slice(0, 10), live, live_info: info, live_at: String(now).slice(0, 16) }, added };
 }
+// 全プロジェクトのスレッドの状態を hub 当番が写す（2026-12-09 計画シート live_session_20261209-02: 統括はコマンドを動かせず live-put を回せなかった）。
+//   入力: get_session の結果を並べた配列（list_sessions はプロジェクトのスレッドを返さない・12/9 実測）。読む相手は live-targets が出す。プロジェクトのスレッド（origin claude-in-hearth）で LIVE_SESSION_DAYS 日以内に動いたものだけ。
+//   鍵: ステータス（session と url）か registry で分かればスレッドの id（cmsg_…）、分からなければセッションの id。need（何を押すか）と url（開く先）も写す。
+//   イベント駆動との分担: カードで聞く件は、カードを足したスレッドがその場で配信する（すぐ届く）。許可（Allow / Deny）で止まったスレッドは自分では知らせられないので、この見回り（毎時）が拾う
+export const LIVE_SESSION_DAYS = 7;
+export const LIVE_FILE = 'hub-live';
+const BUCKET = { BLOCKED: 'blocked', WORKING: 'working', REVIEW_READY: 'review_ready', COMPLETED: 'done', FAILED: 'failed' };
+export function liveSession(pages, keyOf, now) {
+  const t0 = Date.parse(now); const rows = (Array.isArray(pages) ? pages : [pages]).flatMap((x) => (Array.isArray(x) ? x : x?.ccr?.data || (x?.ccr && typeof x.ccr === 'object' ? [x.ccr] : null) || x?.data || x?.sessions || [x])).filter((r) => r && typeof r === 'object');
+  const live = {}; const info = {};
+  for (const r of rows) {
+    const sid = String(r.id || r.session_id || ''); if (!/^session_[\w]+$/.test(sid)) continue;
+    if (r.origin && r.origin !== 'claude-in-hearth') continue;
+    if (/ARCHIVED/.test(String(r.session_status || ''))) continue;
+    const at = String(r.updated_at || r.last_activity_at || ''); if (!at || t0 - Date.parse(at) > LIVE_SESSION_DAYS * 864e5) continue;
+    let st = BUCKET[String(r.status_bucket || '').replace(/^SESSION_STATUS_BUCKET_/, '')] || ''; if (!st) continue;
+    const stalled = st === 'working' && t0 - Date.parse(at) >= LIVE_STALL_MIN * 60000; if (stalled) st = 'blocked';
+    const k = (keyOf && keyOf(sid)) || sid; if (live[k] === 'blocked') continue;
+    live[k] = st;
+    if (st === 'blocked' || st === 'working') {
+      const pts = r.post_turn_summary || r.external_metadata?.post_turn_summary || {};
+      const need = String(pts.needs_action || '').replace(/[\r\n]+/g, ' ').slice(0, 200);
+      info[k] = { title: String(r.title || '').replace(/[\r\n]+/g, ' ').slice(0, 200), at: at.slice(0, 19), ...(stalled ? { stalled: true } : {}), ...(st === 'blocked' && need ? { need } : {}), ...(k === sid ? { url: `https://claude.ai/code/${sid}` } : {}) };
+    }
+  }
+  // live_info は 100 件まで: 人を待つもの → 動いているものの順で残す
+  const keep = Object.keys(info).sort((a, b) => (live[a] === 'blocked' ? 0 : 1) - (live[b] === 'blocked' ? 0 : 1)).slice(0, 100); for (const k of Object.keys(info)) if (!keep.includes(k)) delete info[k];
+  const n = Object.keys(live); if (n.length > 300) for (const k of n.filter((x) => !info[x]).slice(0, n.length - 300)) delete live[k];
+  return { role: 'スレッドの状態の写し（hub 当番）', updated: String(now).slice(0, 10), now: `全プロジェクトのスレッド ${Object.keys(live).length} 件を写した（人を待つ ${Object.values(live).filter((x) => x === 'blocked').length} 件）`, live, live_info: info, live_at: String(now).slice(0, 16) };
+}
+// hub 当番が状態を読むスレッド（get_session の相手）: ステータスに session があり、LIVE_SESSION_DAYS 日以内に書き直したか人を待っているもの。定期実行のスレッドは除く
+// session の無いステータスを System Issues に出すのは、決まりができた日（LIVE_SESSION_SINCE）以後に書き直したスレッドだけ（2026-12-09: 写しが始まった瞬間に、
+//   眠っているスレッド 22 件が一度に出るところだった）。登録の URL から session が引けるスレッド・定期の役（operations.json の thread）は数えない
+export const LIVE_SESSION_SINCE = '2026-12-09';
+export function liveTargets(threads, today, { registry = null, ops = null } = {}) {
+  const d0 = dayOf(today); const out = []; const missing = [];
+  const duty = new Set((ops?.duties || []).map((x) => String(x.thread || '').toLowerCase()).filter(Boolean));
+  for (const t of threads?.list || []) {
+    if (t.id === LIVE_FILE || t.scheduled || SCHED_TITLE.test(String(t.role || '')) || duty.has(t.id)) continue;
+    const fresh = !NO_WAIT.test(String(t.waiting || '').trim()) || (d0 - dayOf(String(t.updated || '').slice(0, 10))) / 864e5 <= LIVE_SESSION_DAYS;
+    if (!fresh) continue;
+    const se = /^session_\w+$/.test(String(t.session || '')) ? t.session : (registry ? directTarget({ threads, registry }, { code: t.id })?.session : '') || '';
+    if (se) out.push(se); else if (String(t.updated || '').slice(0, 10) >= LIVE_SESSION_SINCE) missing.push(t.id);
+  }
+  return { sessions: [...new Set(out)], missing };
+}
+// 許可待ちの知らせ（2026-12-09 人「許可で止まる場合って統括が気づくよね？教えてくれるようにできない？」）:
+//   スレッドが許可（Allow / Deny）で止まると、そのプロジェクトの統括がすぐ知らせを受ける。統括はコマンドを動かせないので、同じプロジェクトの受け取り箱へ
+//   message_thread で 1 行送り、受け取り箱が live-mark で threads/<p>-wait.json に「人を待つ」印を付けて配信する（イベント駆動・数分）。
+//   印は MARK_HOURS 時間で消す。許可が済んだ後は hub 当番の毎時の写し（時刻の新しい方が勝つ）で外れる
+export const MARK_HOURS = 24;
+export function liveMark(status, P, key, { title = '', need = '', url = '' } = {}, now) {
+  const t0 = Date.parse(now); const live = {}; const info = {};
+  for (const [k, v] of Object.entries(status?.live || {})) { const at = Date.parse(status?.live_info?.[k]?.at || ''); if (Number.isFinite(at) && t0 - at <= MARK_HOURS * HOUR) { live[k] = v; info[k] = status.live_info[k]; } }
+  live[key] = 'blocked'; info[key] = { title: String(title).replace(/[\r\n]+/g, ' ').slice(0, 200), at: String(now).slice(0, 19), ...(need ? { need: String(need).replace(/[\r\n]+/g, ' ').slice(0, 200) } : {}), ...(url ? { url } : {}) };
+  return { role: `${String(P).toUpperCase()} 許可待ちの知らせ（統括から受け取り箱へ）`, updated: String(now).slice(0, 10), now: `人を待つスレッドの印 ${Object.keys(live).length} 件`, live, live_info: info, live_at: String(now).slice(0, 16) };
+}
+// セッションの id → スレッドの id（ステータスの session と url から）
+export function sessionKeys(threads, registry) {
+  const m = {}; const cm = (u) => (/[?&]thread=(cmsg_[\w]+)/.exec(String(u || '')) || [])[1];
+  for (const t of threads?.list || []) if (t.session && cm(t.url)) m[t.session] = cm(t.url);
+  for (const p of registry?.projects || []) for (const t of p.threads || []) if (t.session && cm(t.url)) m[t.session] = cm(t.url);
+  return (sid) => m[sid] || '';
+}
 // 定期実行のスレッドの題名（[Scheduled] <P> <役>・旧名【定期実行】）
 export const SCHED_TITLE = /^\s*(?:\[Scheduled\]|【定期実行】)/;
+// 一覧から出す人待ちの文: 何を押すか（need）があればそれを出す（2026-12-09 計画シート live_session_20261209-02「題名と何を押すか」）
+export const liveWaitText = (inf) => inf?.need ? `何を押すか: ${inf.need}` : inf?.stalled ? '止まっている（許可待ちかも。スレッドを開いて Allow / Deny を確かめる）' : '入力待ち（スレッドで判断カードか許可を待っている。開いて押す）';
 export function threadWaits(o, old = false) {
   const all = [...(o.approvals?.waiting || []), ...(o.approvals?.decided || []).filter((a) => o.today && a.decided_at && String(a.decided_at).slice(0, 10) >= String(o.today))];
   const projects = o.registry?.projects || [];
@@ -1255,10 +1405,14 @@ export function threadWaits(o, old = false) {
   const decidedIds = new Set([...(o.approvals?.decided || [])].map((a) => a.id));
   const mergedSet = new Set([...(o.merged || [])].map(Number));
   const cardDone = (w) => { const ids = [...String(w || '').matchAll(/(?:札|カード)\s*([\w-]+)/g)].map((x) => x[1]); return ids.length > 0 && ids.every((id) => decidedIds.has(id) || [...(o.approvals?.waiting || [])].some((a) => a.id === id && a.pr && mergedSet.has(Number(a.pr)))); };
+  // waiting が PR の番号だけを挙げ（カードの id は無い）、その PR がどれももう開いていないなら、人待ちは済み（2026-12-09: 閉じた PR #4253 の
+  //   「マージを OK するか」が残り続けた）。開いている PR の一覧を GitHub から取れた回（openPrs.allOpen）だけ判定する
+  const openAll = o.openPrs?.allOpen;
+  const prDone = (w) => { const s = String(w || ''); if (!openAll || /(?:札|カード)\s*[\w-]+/.test(s)) return false; const ns = [...s.matchAll(/PR\s*#?\s*(\d+)/gi)].map((x) => Number(x[1])); return ns.length > 0 && ns.every((n) => !openAll.has(n)); };
   const isBlocked = (url) => !!url && blockedKeys.some((k) => url.includes(k));
   const hasCard = (url, t) => all.some((a) => (url && a.thread === url) || fromThread(a, t));
   for (const st of o.threads?.list || []) {
-    if (NO_WAIT.test(String(st.waiting || '').trim()) || cardDone(st.waiting)) continue;
+    if (NO_WAIT.test(String(st.waiting || '').trim()) || cardDone(st.waiting) || prDone(st.waiting)) continue;
     let pr = null; let rt = null;
     for (const p of projects) { const t = p.threads.find((x) => statusOfThread(st, x)); if (t) { pr = p; rt = t; break; } }
     const code = rt?.code || (/^[a-z]\d+-[a-z]?\d+$/i.test(String(st.id || '')) ? String(st.id).toUpperCase() : '');
@@ -1276,12 +1430,21 @@ export function threadWaits(o, old = false) {
     if (hasCard(t.url, t)) continue;
     const inf = (o.live?.info || {})[blockedKeys.find((k) => t.url.includes(k))] || {};
     if (SCHED_TITLE.test(String(inf.title || ''))) continue; // 定期実行のスレッドは人待ちに出さない
-    out.push({ role: t.role, label: t.label || '', code: t.code || '', project: p.name || '', url: t.url, waiting: inf.stalled ? '止まっている（許可待ちかも。スレッドを開いて Allow / Deny を確かめる）' : '入力待ち（スレッドで判断カードか許可を待っている。開いて押す）', updated: o.live?.ats?.[blockedKeys.find((k) => t.url.includes(k))] || (st?.updated || ''), blocked: true, ...(inf.stalled ? {} : { empty: true }) });
+    out.push({ role: t.role, label: t.label || '', code: t.code || '', project: p.name || '', url: t.url, waiting: liveWaitText(inf), updated: o.live?.ats?.[blockedKeys.find((k) => t.url.includes(k))] || (st?.updated || ''), blocked: true, ...(inf.stalled || inf.need ? {} : { empty: true }) });
   }
   // registry に無いスレッドの入力待ち（2026-12-07 human_turn）: 写した統括のプロジェクトのチャンネルと、写した題名で出す
   if (!old) for (const k of blockedKeys) {
     if (projects.some((p) => (p.threads || []).some((t) => t.url && t.url.includes(k))) || out.some((w) => w.url && w.url.includes(k))) continue;
-    const sid = String(o.live?.src?.[k] || ''); const pc = (/^(p\d+)-/i.exec(sid) || [])[1];
+    // hub 当番の写しは鍵がセッションの id のことがある（スレッドの URL が cmsg でセッションと結べないとき）。ステータスの session から持ち主を引く
+    //   （2026-12-09 人「この 3 件ってなに？なんでその他？」: P4 の 3 件が「その他」に出て、うち 2 件はカードと二重だった）
+    const own = (o.threads?.list || []).find((t) => t.session && t.session === k) || null;
+    const ownT = own ? projects.flatMap((p) => p.threads || []).find((t) => statusOfThread(own, t)) || null : null;
+    const ownCode = own ? (ownT?.code || (/^[a-z]\d+-[a-z]?\d+$/i.test(String(own.id || '')) ? String(own.id).toUpperCase() : '')) : '';
+    const done = new Set([...(own?.answered || []), ...Object.keys(o.answered?.cards || {})]);
+    const ownCard = own && (o.approvals?.waiting || []).some((a) => !done.has(a.id) && !(a.pr && mergedSet.has(Number(a.pr))) && ((ownT?.url && a.thread === ownT.url) || fromThread(a, ownT || { role: own.role, code: ownCode }) || (ownCode && new RegExp(`^${ownCode}(?![\\w-])`, 'i').test(String(a.from || ''))) || (own.url && a.thread === own.url)));
+    if (cardDone((o.live?.info || {})[k]?.need) || prDone((o.live?.info || {})[k]?.need)) continue; // 写しの「何を押すか」が挙げたカード・PR がもう決まった・閉じた（写しが古いだけ）
+    if (own && (ownCard || out.some((w) => ownCode && w.code === ownCode))) continue; // その件はまだ答えていないカードで出ている（二重に出さない）
+    const sid = String(own?.id || o.live?.src?.[k] || ''); const pc = (/^(p\d+)-/i.exec(sid) || [])[1];
     const pr = pc ? projects.find((p) => String(p.code || '').toLowerCase() === pc.toLowerCase()) : null;
     const ch = pr ? leadChannel(pr) : '';
     const inf = (o.live?.info || {})[k] || {};
@@ -1289,7 +1452,7 @@ export function threadWaits(o, old = false) {
     // 題名の無い写し（live_info の無い古い写し方）は、開いても何を判断するか分からない（2026-12-07 ユーザー「どこをどう判断していいか全くわからない」）。
     //   Action Required には出さず、写し直しを System Issues（live）で統括に求める。定期実行のスレッド（受け取り箱など裏方）も人待ちに出さない（中身はカードで出す）
     if (!inf.title || SCHED_TITLE.test(inf.title)) continue;
-    out.push({ role: inf.title || 'スレッド', label: '', code: '', project: pr ? pr.name : '', url: ch ? `${ch}?thread=${k}` : '', waiting: inf.stalled ? '止まっている（許可待ちかも。スレッドを開いて Allow / Deny を確かめる）' : '入力待ち（スレッドで判断カードか許可を待っている。開いて押す）', updated: o.live?.ats?.[k] || '', blocked: true, ...(inf.stalled ? {} : { empty: true }) });
+    out.push({ role: own ? (ownT?.role || own.role) : inf.title || 'スレッド', label: own ? (ownT?.label || inf.title || '') : '', code: ownCode, project: pr ? pr.name : '', url: inf.url || (ch ? `${ch}?thread=${k}` : ''), waiting: liveWaitText(inf), updated: o.live?.ats?.[k] || '', blocked: true, ...(inf.stalled || inf.need ? {} : { empty: true }) });
   }
   return out;
 }
@@ -1561,7 +1724,7 @@ export function loadMail(dir, project) {
   return readdirSync(d).filter((f) => f.endsWith('.md')).sort().map((f) => {
     const t = readFileSync(join(d, f), 'utf8').replace(/\r\n/g, '\n'); const fm = (/^---\n([\s\S]*?)\n---/.exec(t) || [])[1] || '';
     const v = (k) => ((new RegExp(`^${k}:\\s*(.*)$`, 'm').exec(fm) || [])[1] || '').replace(/\s+#.*$/, '').trim();
-    return { file: `mail/${String(project).toUpperCase()}/${f}`, head: /^status:/m.test(fm), status: v('status') || 'open', kind: v('kind') || 'ask', reply_to: v('reply_to'), thread: v('thread'), read_at: v('read_at'), handed: v('handed'), topic: v('topic'), see: v('see'), withdraws: v('withdraws'), from: v('from'), date: v('date'), at: v('at'), title: ((/^#\s+(.+)$/m.exec(t.replace(/^---[\s\S]*?---/, '')) || [])[1] || f).trim() };
+    return { file: `mail/${String(project).toUpperCase()}/${f}`, head: /^status:/m.test(fm), status: v('status') || 'open', kind: v('kind') || 'ask', confirmed: /^(確かめた|やり直しを頼んだ)[:：]/m.test(t), reply_to: v('reply_to'), thread: v('thread'), read_at: v('read_at'), handed: v('handed'), topic: v('topic'), see: v('see'), withdraws: v('withdraws'), from: v('from'), date: v('date'), at: v('at'), title: ((/^#\s+(.+)$/m.exec(t.replace(/^---[\s\S]*?---/, '')) || [])[1] || f).trim() };
   });
 }
 // ダッシュボードの質問と説明の依頼（mail の qkey）と、担当の答え（ステータスの qa）を行の鍵ごとに（2026-12-07 計画シート ar_explain_20261207）
@@ -1618,7 +1781,32 @@ export const mailIsOpen = (t) => { const fm = (/^---\n([\s\S]*?)\n---/.exec(Stri
 export const HAND_MIN = 10;
 export const HAND_SINCE = '2026-12-06T10:00:00Z'; // これより前に読んだ mail は数えない（印の仕組みの前）
 // 渡す印が要る mail（一覧の「必ず渡す」と audit の mailhand で同じ判定。古い既読・知らせ・返事・E2E は出さない）
-export const needsHand = (m) => m.status === 'read' && !m.handed && !['notice', 'e2e', 'reply'].includes(m.kind) && !/E2E e2e-/.test(m.title || '') && ms(m.read_at) >= ms(HAND_SINCE);
+// 統括へ渡したまま LEAD_STALL_H 時間、返事も済みも無い依頼。統括は人が話しかけた時しか起きないので、渡しただけでは進まない
+//   （2026-12-09 P0 の箱で 6 件が 5〜8 日そのまま。2 回催促しても動かなかった）。受け取り箱が次に起きた回に自分で片づける
+// 依頼元が結果を確かめる（2026-12-09 ユーザー「依頼したら、必ず依頼元が確認する仕組みも」）: 頼んだスレッド（thread:）つきの返事は、
+//   頼んだスレッドが成果（PR のマージ・本番の表示・ファイル）を実際に見てから mail-confirm で閉じる。読んだまま CONFIRM_H 時間・確かめずに閉じた返事は System Issues
+export const CONFIRM_H = 24; export const CONFIRM_SINCE = '2026-12-09T00:00:00Z';
+export const needsConfirm = (m) => m.kind === 'reply' && !!m.thread && !m.confirmed && !/E2E e2e-/.test(m.title || '') && m.status !== 'open' && m.status !== 'declined' && ms(m.read_at || m.at || m.since) >= ms(CONFIRM_SINCE);
+export function mailConfirm(dir, file, { checked = '', redo = '', from = '', now = new Date().toISOString() } = {}) {
+  const rel = String(file).replace(/^.*?(mail\/)/, '$1'); const f = join(dir, rel); let t = readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+  if (!/^kind:[ \t]*reply[ \t]*$/m.test(t)) throw new Error('返事（kind: reply）だけを確かめて閉じる');
+  if (/^(確かめた|やり直しを頼んだ)[:：]/m.test(t)) return { file: rel, already: true };
+  const note = String(checked || redo).trim(); if (note.length < 8) throw new Error(checked ? '--checked に、何を見て確かめたか（PR の番号・開いた URL・回したコマンドと結果）を書く' : '--redo に、何が済んでいないかを書く');
+  let asked = '';
+  if (redo) { // 済んでいなかった: 返事をくれた相手の箱へ、同じ頼んだスレッドつきで頼み直す
+    const v = (k) => ((new RegExp(`^${k}:[ \\t]*(.*)$`, 'm').exec(t) || [])[1] || '').trim(); const to = v('from').toUpperCase(); const me = (from || v('to')).toUpperCase(); const title = ((/^#\s+(.+)$/m.exec(t) || [])[1] || '').replace(/^返事[:：]\s*/, '');
+    if (!/^P\d+$/.test(to)) throw new Error(`頼み直す宛先が読めない（from: ${v('from') || '無い'}）`);
+    asked = mailAdd(dir, to, { from: me, title: `やり直し: ${title}`, body: `依頼元が結果を確かめたところ、まだ済んでいませんでした。\n\n${note}\n\n元の返事: ${rel}`, kind: 'ask', now, extra: { thread: v('thread'), topic: v('topic') || 'redo' } });
+  }
+  t = t.replace(/^(status:[ \t]*)(open|read)[ \t]*$/m, '$1done').replace(/\s+$/, '') + `\n\n${redo ? `やり直しを頼んだ: ${note}（${asked}）` : `確かめた: ${note}`}（${now}）\n`;
+  writeFileSync(f, t); return { file: rel, already: false, asked };
+}
+export const LEAD_STALL_H = 24;
+export const leadStalled = (m, now) => m.status === 'read' && (m.kind || 'ask') === 'ask' && !/E2E e2e-/.test(m.title || '') && !m.withdraws && Number.isFinite(ms(m.read_at)) && ms(now) - ms(String(m.handed || '').split(/\s+/)[0] || m.read_at) > LEAD_STALL_H * HOUR;
+export const HAND_REPLY_SINCE = '2026-12-08T00:00:00Z'; // 頼んだスレッド（thread:）つきの返事も渡す相手がいる。これより前に読んだ返事は数えない
+// 渡す相手がいる mail か（状態は見ない）: 依頼と、頼んだスレッドつきの返事。知らせ・E2E の試しは渡さない
+export const handKind = (m) => !['notice', 'e2e'].includes(m.kind) && !/E2E e2e-/.test(m.title || '') && (m.kind !== 'reply' || !!m.thread);
+export const needsHand = (m) => m.status === 'read' && !m.handed && handKind(m) && ms(m.read_at) >= ms(m.kind === 'reply' ? HAND_REPLY_SINCE : HAND_SINCE);
 // 答えの渡し先（2026-12-08）: 道具が mail ごとに担当（カードの owner・from の番号・人待ちにカードを書いたスレッド）を引く。渡すのは統括（受け取り箱は ★ の 1 行で統括へ知らせる）。
 //   受け取り箱から担当への直送は、合図で起きた回がその道具を持たないので使わない（人の判断「統括経由のまま」）。
 export const ANSWER_RED_MIN = 20; // 答えを渡してからこの分たっても担当が answered を書かなければ System Issues に赤
@@ -1656,7 +1844,7 @@ export function directOf(m, P, o) {
   if (!to && card) { const w = (o.threads?.list || []).find((t) => String(t.waiting || '').includes(card)); if (w) to = directTarget(o, { code: w.id }); } // 人待ちにカードの id を書いているスレッドが担当
   if (to && to.id === lead.id) to = null;
   const got = !!card && (o.threads?.list || []).some((t) => (t.answered || []).includes(card));
-  return { card, to, lead, got };
+  return { card, to, lead, got, cmsg: to ? '' : cmsg };
 }
 export function mailHand(dir, file, to, now = new Date().toISOString(), again = false) {
   const f = join(dir, String(file).replace(/^.*?(mail\/)/, '$1')); let t = readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
@@ -1668,10 +1856,11 @@ export function mailHand(dir, file, to, now = new Date().toISOString(), again = 
   writeFileSync(f, t); return { file: f, already: false };
 }
 // 受け取り箱が読んだ印を付ける: open → read（kind: notice は done）・read_at。起きた記録も書く。付けたファイルの一覧を返す
-export function markMailRead(dir, P, now) {
+export function markMailRead(dir, P, now, { noHand = false } = {}) {
   const d = join(dir, 'mail', P); if (!existsSync(d)) mkdirSync(d, { recursive: true });
   const done = [];
   for (const m of loadMail(dir, P).filter((x) => x.status === 'open')) {
+    if (noHand && handKind(m)) continue; // 渡す道具の無い回: 渡す相手のいる mail は open のまま残す（読んだ印だけ付いて誰にも渡らなかった・2026-12-09）。次の回が拾う
     const f = join(dir, m.file); let t = readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
     t = mailWithFront(t, P, basename(f)); // 頭の --- が無い mail（2026-12-05 秘書の写しが本文だけで置いた）は、読んだ印を付けられなかった
     t = t.replace(/^status:.*$/m, `status: ${m.kind === 'notice' ? 'done' : 'read'}`);
@@ -1805,6 +1994,110 @@ export function sessionNameIssues(dir) {
   }
   return bad;
 }
+// 別のリポジトリで動くセッションへ台帳の道具をつなぐ（2026-12-09 1 台完結の PC: 別のリポジトリのセッションには台帳のリポジトリのスキルと CLAUDE.md が読み込まれず、道具を相対パスで呼ぶしかなかった）。
+//   そのリポジトリの CLAUDE.md の印（tazuna:link）の間に、台帳と道具の絶対パス・最初に読む役のファイルを書く。印の外は触らない
+export const LINK_START = '<!-- tazuna:link:start（auto.mjs link-repo が書く。印の間は書き直される） -->'; export const LINK_END = '<!-- tazuna:link:end -->';
+export function linkRepoText(hub, auto, P = '') {
+  const skill = dirname(dirname(auto)); const q = (x) => `\`${x}\``;
+  return [LINK_START, '## tazuna（台帳は別のリポジトリ）', '',
+    `- このリポジトリのセッションにも tazuna の決まりが効く。台帳は ${q(hub)}、道具は ${q(`node "${auto}"`)}（**必ず絶対パスで呼び、--dir に台帳を渡す**: ${q(`node "${auto}" inbox ${P || '<P>'} --dir "${hub}"`)}）`,
+    `- 最初に読む: ${q(join(skill, 'roles', 'project-lead.md'))}（統括）・${q(join(skill, 'SKILL.md'))}・台帳の ${q(join(hub, 'README.md'))}`,
+    `- ステータス・カード・mail は台帳のリポジトリに書いてそちらでコミットする（このリポジトリには書かない）。同時に書くと git の index.lock で失敗するので、コミットは ${q(`node "${auto}" commit --dir "${hub}" -m "<文>" <ファイル…>`)} で（待って入れ直す）`,
+    LINK_END].join('\n');
+}
+export function linkRepo(repo, hub, auto, P = '') {
+  const f = join(repo, 'CLAUDE.md'); const old = existsSync(f) ? readFileSync(f, 'utf8') : ''; const block = linkRepoText(hub, auto, P);
+  const re = /<!-- tazuna:link:start[^>]*-->[\s\S]*?<!-- tazuna:link:end -->/;
+  const text = re.test(old) ? old.replace(re, block) : `${old}${old && !old.endsWith('\n') ? '\n' : ''}${old ? '\n' : ''}${block}\n`;
+  return { file: f, text, changed: text !== old };
+}
+// git のコミットを、ほかのセッションの書き込み中（index.lock）なら待って入れ直す（2026-12-09 1 台完結の PC: 同じ時刻に複数のセッションがコミットして失敗した）。lock のファイルは消さない
+// 1 台完結の PC（リモート無し・PR が無い）で「自動でマージしてよい」をどう読むか（2026-12-09 人が計画シート local_automerge_20261209 で A を選択）:
+//   変えたファイルが全部「AI が人に聞かずにマージしてよい種類」なら、PR のときと同じ検査を手元で通して main に直接コミットする。
+//   1 つでも外れれば、別の手元ブランチ（tazuna/land-…）にコミットして作業ツリーを元に戻し、カード（branch・merge_on・sha）で人に聞く。
+//   人がボタンで merge_on を押すと、手元のサーバーがそのブランチを main へ入れ、ブランチを消す（人「消す」）。読み方の正本はこの表 1 つ（各 P が自分で読まない）
+export const LAND_BRANCH = /^tazuna\/land-[\w.-]+$/;
+export function landKind(rel, hub, status = 'M', sheets = 'docs/reviews/') {
+  const h = hub === '.' || !hub ? '' : `${hub}/`; const f = rel.split('\\').join('/'); const sd = String(sheets || '').replace(/\/?$/, '/');
+  const tests = [
+    ['sheet', new RegExp(`^${reEsc(sd)}[^/]+\\.(html|png|svg|jpg|webp)$`), 'AM'], // 計画シートの置き場所は room.json の sheet_places.index のフォルダ
+    ['status', new RegExp(`^${h}threads/[^/]+\\.json$`), 'AM'],
+    ['card', new RegExp(`^${h}approvals/[^/]+\\.json$`), 'A'],
+    ['mail', new RegExp(`^${h}mail/(P\\d+|S)/[^/]+\\.(md|json)$`), 'AM'],
+    ['patrol', new RegExp(`^${h}(patrol\\.json|summary\\.md|research\\.md|token_modes?\\.json)$`), 'AM'],
+    ['e2e', new RegExp(`^${h}e2e/runs/e2e-[\\w-]+\\.json$`), 'AM'],
+  ];
+  for (const [k, re, ok] of tests) if (re.test(f) && ok.includes(status)) return k;
+  return '';
+}
+export function landPlan(top, dir, files, { run = execFileSync } = {}) {
+  const hub = relative(top, resolve(dir)).split('\\').join('/') || '.';
+  const rels = files.map((f) => relative(top, resolve(f)).split('\\').join('/'));
+  const st = new Map(); try { for (const l of String(run('git', ['-c', 'core.quotePath=false', '-C', top, 'status', '--porcelain', '--untracked-files=all', '--', ...rels], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })).split('\n').filter(Boolean)) { const x = l.slice(0, 2); const f = l.slice(3).replace(/^"|"$/g, ''); st.set(f, x === '??' || x.includes('A') ? 'A' : x.includes('D') ? 'D' : 'M'); } } catch { /* git なし */ }
+  let sp = {}; try { sp = JSON.parse(readFileSync(join(dir, 'room.json'), 'utf8')).sheet_places || {}; } catch { /* 無い */ } const sheets = sp.index ? dirname(String(sp.index)) : 'docs/reviews';
+  const items = rels.map((f) => ({ file: f, status: st.get(f) || '', kind: st.get(f) ? landKind(f, hub, st.get(f), sheets) : '' }));
+  const changed = items.filter((x) => x.status);
+  return { hub, items: changed, auto: changed.length > 0 && changed.every((x) => x.kind), other: changed.filter((x) => !x.kind).map((x) => x.file) };
+}
+// 自動の種類の検査（PR のときと同じもの）: ステータスとカードは変えたファイルだけを一時フォルダへ写して検査する
+export function landChecks(top, dir, plan, { self = fileURLToPath(import.meta.url), run = execFileSync } = {}) {
+  const bad = []; const kinds = new Set(plan.items.map((x) => x.kind));
+  const node = (args) => { try { run(process.execPath, [self, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); return ''; } catch (e) { return String(e.stdout || e.message || '').split('\n').filter((l) => /✗/.test(l)).slice(0, 3).join(' / ') || '検査が落ちた'; } };
+  for (const [k, sub, cmd] of [['status', 'threads', ['threads']], ['card', 'approvals', ['approvals', '--only-waiting']]]) {
+    if (!kinds.has(k)) continue; const t = mkdtempSync(join(tmpdir(), 'tazuna-land-')); mkdirSync(join(t, sub));
+    for (const x of plan.items.filter((y) => y.kind === k)) copyFileSync(join(top, x.file), join(t, sub, basename(x.file)));
+    const r = node([...cmd, '--dir', t]); rmSync(t, { recursive: true, force: true }); if (r) bad.push(`${sub}: ${r}`);
+  }
+  if (kinds.has('mail')) { const r = node(['mail-close', '--dir', resolve(dir)]); if (r) bad.push(`mail: ${r}`); }
+  if (kinds.has('e2e')) { const r = node(['e2e', 'lint', '--dir', resolve(dir)]); if (r) bad.push(`e2e: ${r}`); }
+  return bad;
+}
+// 人に聞く変更: 作業ツリーを動かさずに別のブランチへコミットし（一時の index）、そのファイルを作業ツリーから元に戻す。ブランチ名と sha を返す
+export function landBranch(top, files, msg, { run = execFileSync, now = new Date() } = {}) {
+  const git = (a, env = {}) => String(run('git', ['-C', top, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } })).trim();
+  const name = `tazuna/land-${now.toISOString().replace(/\D/g, '').slice(0, 14)}`; const idx = join(tmpdir(), `tazuna-land-index-${process.pid}-${Date.now()}`);
+  try {
+    const E = { GIT_INDEX_FILE: idx }; git(['read-tree', 'HEAD'], E); git(['add', '-A', '--', ...files], E);
+    const tree = git(['write-tree'], E); const sha = git(['commit-tree', tree, '-p', 'HEAD', '-m', msg]); git(['branch', name, sha]);
+    const tracked = files.filter((f) => { try { git(['cat-file', '-e', `HEAD:${f}`]); return true; } catch { return false; } });
+    if (tracked.length) git(['checkout', 'HEAD', '--', ...tracked]); for (const f of files.filter((x) => !tracked.includes(x))) rmSync(join(top, f), { force: true });
+    return { ok: true, branch: name, sha };
+  } catch (e) { return { ok: false, error: String(e.stderr || e.message || e).split('\n')[0] }; } finally { rmSync(idx, { force: true }); }
+}
+// ボタンで merge_on が押された: 手元の main にいて、ブランチの先頭がカードの sha と同じなら入れ、ブランチを消す
+export function landMerge(dir, branch, sha = '', { run = execFileSync, msg = '' } = {}) {
+  if (!LAND_BRANCH.test(String(branch))) return { ok: false, error: 'land のブランチでない' };
+  let top = ''; try { top = String(run('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })).trim(); } catch { return { ok: false, error: 'git が無い' }; }
+  const git = (a) => String(run('git', ['-C', top, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })).trim();
+  try {
+    const head = git(['rev-parse', `refs/heads/${branch}`]); if (sha && head !== sha) return { ok: false, error: `ブランチの先頭がカードと違う（${head.slice(0, 7)}）。担当が出し直す` };
+    const cur = git(['rev-parse', '--abbrev-ref', 'HEAD']); if (cur !== 'main' && cur !== 'master') return { ok: false, error: `作業ツリーが ${cur} にいる（main で入れる）` };
+    git(['merge', '--no-ff', '-q', '-m', msg || `land: ${branch}`, branch]); git(['branch', '-D', branch]); return { ok: true, branch };
+  } catch (e) { try { git(['merge', '--abort']); } catch { /* 途中でなければよい */ } return { ok: false, error: String(e.stderr || e.message || e).split('\n')[0] }; }
+}
+export function commitRetry(top, msg, files = [], { run = execFileSync, tries = 6, wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms) } = {}) {
+  let last = '';
+  for (let i = 0; i < tries; i++) {
+    try { if (files.length) run('git', ['-C', top, 'add', '--', ...files], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); run('git', ['-C', top, 'commit', '-q', '-m', msg, ...(files.length ? ['--', ...files] : [])], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); return { ok: true, tries: i + 1 }; }
+    catch (e) { last = `${e.stderr || ''}${e.message || ''}`; if (!/index\.lock|Unable to create .*\.lock|another git process/i.test(last)) return { ok: false, tries: i + 1, error: last.split('\n').find((l) => l.trim()) || last }; wait(1000 * 2 ** i); }
+  }
+  return { ok: false, tries, error: 'ほかのセッションが git を使い続けている（index.lock）。少し待ってもう一度' };
+}
+// ダッシュボードのサーバーをログオン時に起こす（2026-12-09 1 台完結の PC: サーバーが立てたセッションの裏でしか動かず、そのセッションが止まると落ちた）。
+//   AI ではない常駐の役（serve と、自前の受け口なら watch-replies）を、OS のログオン時の起動へ載せるスクリプトを <hub>/.local/ に書く。登録は人が 1 行（OS の設定を変えるため）
+export function serveAutostart(dir, { root = '.', platform = process.platform, node = process.execPath, host = '', port = '', replies = false } = {}) {
+  const auto = resolve(root, '.claude/skills/tazuna-auto/bin/auto.mjs'); const hub = resolve(dir); const L = join(hub, '.local'); const win = platform === 'win32';
+  const args = ['serve', '--dir', hub, ...(host ? ['--host', String(host)] : []), ...(port ? ['--port', String(port)] : [])];
+  const q = (x) => (win ? `"${x}"` : `'${String(x).replace(/'/g, "'\\''")}'`);
+  const lines = win
+    ? ['@echo off', 'rem tazuna dashboard server (started at logon; written by auto.mjs serve-autostart)', `cd /d ${q(resolve(root))}`, ...(replies ? [`start "tazuna-watch-replies" /min ${q(node)} ${q(auto)} watch-replies --dir ${q(hub)}`] : []), `${q(node)} ${q(auto)} ${args.map((a) => (a === hub ? q(a) : a)).join(' ')} >> ${q(join(L, 'serve.log'))} 2>&1`]
+    : ['#!/bin/sh', '# tazuna: ダッシュボードのサーバー（ログオン時に起こす・auto.mjs serve-autostart が書いた）', `cd ${q(resolve(root))} || exit 1`, ...(replies ? [`${q(node)} ${q(auto)} watch-replies --dir ${q(hub)} >> ${q(join(L, 'watch-replies.log'))} 2>&1 &`] : []), `exec ${q(node)} ${q(auto)} ${args.map((a) => (a === hub ? q(a) : a)).join(' ')} >> ${q(join(L, 'serve.log'))} 2>&1`];
+  const file = join(L, win ? 'serve-start.cmd' : 'serve-start.sh');
+  const register = win ? `schtasks /Create /SC ONLOGON /TN "tazuna-serve" /TR "\\"${file}\\"" /RL LIMITED /F`
+    : platform === 'darwin' ? `(crontab -l 2>/dev/null; echo "@reboot ${file}") | crontab -   # またはシステム設定のログイン項目に ${file}`
+      : `(crontab -l 2>/dev/null; echo "@reboot ${file}") | crontab -`;
+  return { file, text: `${lines.join(win ? '\r\n' : '\n')}${win ? '\r\n' : '\n'}`, register, check: win ? 'schtasks /Query /TN "tazuna-serve"' : 'crontab -l | grep serve-start' };
+}
 // 手元の受け口の見張り（AI ではない・2026-12-09）: 受け口（serve か、自前の受け口）が <hub>/.local/replies/approvals/ に置いた答えを、
 //   まだ渡していないものだけ deliverLocal へ回す。渡した記録は <hub>/.local/delivered.json（serve がその場で渡した分もここに書く）
 const deliveredFile = (dir) => join(dir, '.local', 'delivered.json');
@@ -1826,13 +2119,14 @@ export function deliverLocal(dir, res, { now = new Date().toISOString(), run = e
   let card = {}; try { card = JSON.parse(readFileSync(join(dir, 'approvals', `${res.id}.json`), 'utf8')); } catch { /* 無い */ }
   const o = { approvals: loadApprovals(dir), threads: loadThreads(dir), registry: loadRegistry(dir) };
   const P = String((/^(P\d+)/i.exec(String(card.owner || '')) || /(?:^|[^A-Za-z0-9])(P\d+)(?![A-Za-z0-9])/.exec(String(card.from || '')) || /^(p\d+)-/i.exec(res.id) || [])[1] || '').toUpperCase();
-  if (!P) return { ...res, delivered: 'noowner' };
+  const landed = res.merge && res.branch ? landMerge(dir, res.branch, res.sha, { run, msg: `${res.id}: 人がダッシュボードで「${res.chose}」（${res.ask || ''}）` }) : null; // 1 台完結の PC: ボタンで手元のブランチを main へ入れ、ブランチを消す（2026-12-09 計画シート local_automerge_20261209）
+  if (!P) return { ...res, delivered: 'noowner', ...(landed ? { landed } : {}) };
   const mail = answerMail(dir, { id: res.id, chose: res.chose, note: res.note, ask: res.ask, to: P, thread: card.thread, now });
   const d = directOf({ title: `ダッシュボードの答え ${res.id}`, thread: '' }, P, o);
   const name = (d.to && appSessionName(dir, d.to.id)) || leadAppName(dir, P);
   const w = ringLocal(name, { run, env, why: `ダッシュボードの答え ${res.id}「${res.chose}」が届いた` });
   if (mail && w.result === 'ok') { try { const f = join(dir, mail); const t = readFileSync(f, 'utf8'); if (!/^status:\s*read/m.test(t)) writeFileSync(f, t.replace(/^status:.*$/m, `status: read\nread_at: ${now}\nhanded: ${now} ${d.to?.id || 'lead'}`)); } catch { /* 印は付けられなくても届いている */ } }
-  return { ...res, delivered: w.result, mail, to: d.to?.id || `${P.toLowerCase()}-00`, name };
+  return { ...res, delivered: w.result, mail, to: d.to?.id || `${P.toLowerCase()}-00`, name, ...(landed ? { landed } : {}) };
 }
 export const FIRE_URL = (id) => `https://api.anthropic.com/v1/claude_code/routines/${id}/fire`;
 // 起こし直しの間隔（分）: 同じ受け取り箱を RING_GAP 分のうちに 2 度起こさない（2026-12-08 QA: 通し試験と依頼の送付で 5 分に 3 回ずつ起こし、同時に動かせる作業の上限に達して定期実行が動けなかった）。
@@ -1863,9 +2157,12 @@ function ringFireNow(dir, P, { env = process.env, run = execFileSync, why = '' }
 // 受け取り箱が最後に起きた時刻（seen・mail/<P>/_seen.json）より新しい mail があるときだけ鳴らす。起きた後も open のまま残っている mail は、
 // 最後に起きてから RING_QUIET 分たつまで鳴らし直さない（起きた箱がまだ処理中か、処理できなかった。何度起こしても同じ）
 export const RING_QUIET = 30;
+export const RING_STUCK_H = 6; // 読んだまま渡していない mail を起こし直すのは、読んでからこの時間まで（それより先は System Issues で品質担当が見る。起こし続けない）
 export function ringTargets(mail, now = new Date().toISOString(), min = 0, seen = {}, quiet = RING_QUIET) {
   const due = (m) => { const s = ms(seen[m.project]); return !Number.isFinite(s) || ms(m.since) > s || ms(now) - s >= quiet * 60000; };
-  const out = [...new Set(mail.filter((m) => (m.status || 'open') === 'open' && ms(now) - ms(m.since) >= min * 60000 && due(m)).map((m) => m.project))];
+  // 読んだまま渡していない mail（needsHand）も、HAND_MIN 分を過ぎたら起こし直す（2026-12-09: P4 の受け取り箱が読んだだけで 3 時間止まり、ring open は鳴らさなかった）
+  const stuck = (m) => needsHand(m) && ms(now) - ms(m.read_at) >= HAND_MIN * 60000 && ms(now) - ms(m.read_at) <= RING_STUCK_H * 3600000 && (!Number.isFinite(ms(seen[m.project])) || ms(now) - ms(seen[m.project]) >= quiet * 60000);
+  const out = [...new Set(mail.filter((m) => ((m.status || 'open') === 'open' && ms(now) - ms(m.since) >= min * 60000 && due(m)) || stuck(m)).map((m) => m.project))];
   return out.sort();
 }
 // 新しい mail を置く（mail-add）: 頭（to・from・kind・status: open・at）を必ず付ける。名前は <JST の日付>_<from>_<題>.md（同じ名前があれば -2…）
@@ -2068,11 +2365,35 @@ export function e2eLedgerHas(run, env = process.env, dir = '') {
     const tok = driveToken(env); const H = ['-H', `Authorization: Bearer ${tok}`];
     const parent = (curlJson([...H, `https://www.googleapis.com/drive/v3/files/${folder}?fields=parents`]).parents || [])[0]; if (!parent) return { error: 'to-hub の親フォルダが見えない（「tazuna 秘書」が鍵に共有されていない）' };
     const q = encodeURIComponent(`'${parent}' in parents and name = 'tazuna 秘書 台帳' and trashed=false`);
-    const f = (curlJson([...H, `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,modifiedTime)&orderBy=${encodeURIComponent('modifiedTime desc')}`]).files || [])[0]; if (!f) return { error: '台帳が見つからない' };
-    const text = execFileSync('curl', ['-sS', '--max-time', '30', ...H, `https://www.googleapis.com/drive/v3/files/${f.id}/export?mimeType=text/plain`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    const f = (curlJson([...H, `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,modifiedTime,mimeType)&orderBy=${encodeURIComponent('modifiedTime desc')}`]).files || [])[0]; if (!f) return { error: '台帳が見つからない' };
+    // 台帳は Google ドキュメントのことも、ただの文字のファイル（text/plain）のこともある。後者は export で読めない（2026-12-09: 載っているのに「載っていない」と出た）
+    const text = execFileSync('curl', ['-sS', '--max-time', '30', ...H, ledgerReadUrl(f)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    if (/^\s*\{\s*"error"/.test(text)) return { error: `台帳を読めない（${(/"message":\s*"([^"]{0,80})/.exec(text) || [])[1] || 'Drive の誤り'}）` };
     return text.includes(run) ? f.modifiedTime : '';
   } catch (e) { return { error: `台帳を読めない（${String(e.message || e).split('\n')[0].slice(0, 80)}）` }; } // 鍵なしと取り違えない（12/6 URL の空白で落ちていたのを「鍵なし」と出し、人に共有を頼んだ）
 }
+// 秘書の台帳を、AI を起こさずにその場で書き直す（2026-12-09 秘書経由の人の問い「呼び鈴で知らせる仕組みじゃなかった？ 1 時間は保険では？」:
+//   台帳は毎時の hub 当番が写しの定期実行を起こすまで古いままで、秘書宛ての知らせが最大 1 時間遅れていた）。
+//   鍵（TAZUNA_DRIVE_SA）で、今ある台帳の中身だけを入れ替える（新しいファイルは作らない＝鍵の容量は要らない）。鍵・台帳が無ければ何もしない（定期の写しが保険で残る）
+export const LEDGER_NAME = 'tazuna 秘書 台帳';
+export function ledgerBody(text, { commit = '', repo = '', now = new Date().toISOString() } = {}) { return `tazuna 秘書の台帳（${repo || 'リポジトリ'} の secretary ブランチの写し）\n写した時刻: ${now} 元のコミット: ${commit}\n\n${text}`; }
+export function ledgerPut(text, { env = process.env, commit = '', repo = '', now, http } = {}) {
+  const folder = env.TAZUNA_TOHUB_FOLDER; if (!folder || !env.TAZUNA_DRIVE_SA) return { skip: '鍵が無い（定期の写しに任せる）' };
+  try {
+    const tok = http ? '' : driveToken(env); const call = http || ((args, input) => execFileSync('curl', ['-sS', '--max-time', '60', '-H', `Authorization: Bearer ${tok}`, ...args], { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'ignore'], maxBuffer: 64 << 20 }));
+    const parent = (JSON.parse(call([`https://www.googleapis.com/drive/v3/files/${folder}?fields=parents`])).parents || [])[0]; if (!parent) return { error: '「tazuna 秘書」フォルダが鍵に共有されていない' };
+    const q = encodeURIComponent(`'${parent}' in parents and name = '${LEDGER_NAME}' and trashed=false`);
+    const f = (JSON.parse(call([`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,modifiedTime,mimeType)&orderBy=${encodeURIComponent('modifiedTime desc')}`])).files || [])[0];
+    if (!f) return { skip: '台帳がまだ無い（最初の 1 枚は定期の写しが作る）' };
+    if (f.mimeType !== 'text/plain') return { skip: '台帳が文字だけのファイルでない（定期の写しに任せる）' };
+    const body = ledgerBody(text, { commit, repo, now });
+    const r = call(['-X', 'PATCH', `https://www.googleapis.com/upload/drive/v3/files/${f.id}?uploadType=media&fields=id,modifiedTime`, '-H', 'Content-Type: text/plain; charset=utf-8', '--data-binary', '@-'], body);
+    let j = {}; try { j = JSON.parse(r); } catch { /* 読めない返事 */ } if (!j.id) return { error: `台帳を書けない（${(/"message":\s*"([^"]{0,80})/.exec(r) || [])[1] || '返事が読めない'}）` };
+    const back = call([ledgerReadUrl(f)]); if (!back.startsWith(body.slice(0, 200))) return { error: '書いた台帳を読み直したら中身が違う' };
+    return { ok: true, id: f.id, at: j.modifiedTime || '' };
+  } catch (e) { return { error: `台帳を書けない（${String(e.message || e).split('\n')[0].slice(0, 80)}）` }; }
+}
+export const ledgerReadUrl = (f) => `https://www.googleapis.com/drive/v3/files/${f.id}${String(f.mimeType || '').startsWith('application/vnd.google-apps.') ? '/export?mimeType=text/plain' : '?alt=media'}`;
 // 受け口とダッシュボードの場所は room.json の page_base から（無ければ R5/R6 は見ない）
 export function e2eHost(dir) { try { const u = new URL(JSON.parse(readFileSync(join(dir, 'room.json'), 'utf8')).page_base || ''); return u.host; } catch { return ''; } }
 // 送り先は page_base の書き方に合わせる（http の手元のサーバーにも届く。2026-12-08 ワークステーション: https 固定で届かなかった）
@@ -2145,9 +2466,24 @@ export function e2eText(rec) {
   return L.join('\n');
 }
 // 回し忘れ（e2e due）: 最後に通った試験より後に、連絡の仕組みに触れたコミットが main にあるか
+// 比べる基準（2026-12-09 1 台完結の PC: origin/main が無いと git diff が例外で止まった）: --ref を渡せばそれ、無ければ origin/main、
+//   それも無い（リモートの無い手元だけの git）なら手元の HEAD を基準に、まだコミットしていない変更（足したファイルも）を見る
+export function gitBase(top, given = '', { run = execFileSync } = {}) {
+  const git = (a) => run('git', ['-c', 'core.quotePath=false', '-C', top, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
+  const has = (r) => { try { git(['rev-parse', '-q', '--verify', `${r}^{commit}`]); return true; } catch { return false; } };
+  const ref = given || (has('origin/main') ? 'origin/main' : 'HEAD'); const local = !given && ref === 'HEAD';
+  const lines = () => {
+    if (!local) return String(git(['diff', '--name-status', `${ref}...HEAD`])).split('\n').filter(Boolean);
+    const ch = has('HEAD') ? String(git(['diff', '--name-status', 'HEAD'])).split('\n').filter(Boolean) : [];
+    const add = String(git(['ls-files', '--others', '--exclude-standard'])).split('\n').filter(Boolean).map((f) => `A\t${f}`);
+    return [...ch, ...add];
+  };
+  const show = (f) => { try { return String(git(['show', `${ref}:${f}`])); } catch { return null; } };
+  return { ref, local, label: local ? '手元の HEAD（まだコミットしていない変更）' : ref, lines, show };
+}
 export function e2eDue(dir, { root = '.', ref = 'origin/main' } = {}) {
   const ok = e2eRuns(dir).filter((x) => x.state === 'ok').map((x) => x.at).sort().pop() || '1970-01-01T00:00:00Z';
-  const hub = relative(root, dir) || '.'; const git = (a) => { try { return execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }); } catch { return ''; } };
+  const hub = relative(root, dir).split('\\').join('/') || '.'; const git = (a) => { try { return execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }); } catch { return ''; } };
   const out = new Map();
   // リモートが無い（手元だけの git・2026-12-08 ワークステーション）: origin/main の代わりに手元の HEAD と、まだコミットしていない変更を見る
   if (!git(['rev-parse', '--verify', '-q', ref]).trim()) {
@@ -2217,13 +2553,17 @@ export function knownCommands() { if (!knownCache) { const src = readFileSync(fi
 export function staleCalls(text) { const k = knownCommands(); return [...new Set([...String(text || '').matchAll(/auto\.mjs\s+([a-z][a-z0-9-]*)/g)].map((m) => m[1]).filter((c) => !k.has(c)))]; }
 // 上げた後の点検（upgrade-check・2026-12-08 ワークステーション）: ①手順書・CLAUDE.md・運用の表が消えたコマンドを呼んでいないか ②同じ節が 2 つ並んでいないか（README・CLAUDE.md）③運用の型
 //   triggers: 定期実行の指示文（list_triggers の結果か [{ name, prompt }]）。渡せばそれも照らす。mail・試験の記録は昔の文なので見ない
+// 定期実行の作業フォルダ（アプリの定期実行の JSON。cwd・working_directory・folder など）と、そこがパッケージの入れ物か（install.mjs と VERSION と export/ がある）
+export const trigFolderOf = (t) => String(t?.cwd || t?.working_directory || t?.workingDirectory || t?.folder || t?.directory || t?.workspace || '').trim();
+export const isPkgFolder = (p) => { if (/(^|[\\/])tazuna-pkg[^\\/]*([\\/]|$)/.test(String(p))) return true; try { return existsSync(join(p, 'install.mjs')) && existsSync(join(p, 'VERSION')) && !existsSync(join(p, '.claude')); } catch { return false; } };
 export function upgradeCheck(dir, { root = '.', triggers = null } = {}) {
   const bad = []; const files = [];
   const walk = (d, depth = 0) => { let es = []; try { es = readdirSync(d, { withFileTypes: true }); } catch { return; } for (const e of es) { const p = join(d, e.name); if (e.isDirectory()) { if (depth < 3 && !['mail', 'runs', 'ideas', '.local', 'node_modules', '.git', 'threads', 'approvals'].includes(e.name)) walk(p, depth + 1); } else if (/\.(md|json|yaml|sh)$/.test(e.name) && !['legacy.json', 'escapes.json'].includes(e.name)) files.push(p); } };
   walk(dir); for (const f of ['CLAUDE.md', 'README.md']) if (existsSync(join(root, f))) files.push(join(root, f));
-  for (const f of files) { let t = ''; try { t = readFileSync(f, 'utf8'); } catch { continue; } for (const c of staleCalls(t)) bad.push(`${relative(root, f)}: 無くなったコマンド「auto.mjs ${c}」を呼んでいる`); }
+  for (const f of files) { let t = ''; try { t = readFileSync(f, 'utf8'); } catch { continue; } for (const c of staleCalls(t)) bad.push(`${relative(root, f).split('\\').join('/')}: 無くなったコマンド「auto.mjs ${c}」を呼んでいる`); }
+  for (const t of triggers ? (Array.isArray(triggers) ? triggers : triggers.triggers || triggers.data || []) : []) { const w = trigFolderOf(t); if (w && isPkgFolder(w)) bad.push(`定期実行「${t.name || t.id}」: 作業フォルダ ${w} がパッケージの入れ物（作業フォルダは使うリポジトリにする。入れ物を作業フォルダにすると使用中で入れ替えられない。アプリの定期実行は作り直さず、設定の作業フォルダだけ変える）`); }
   for (const t of triggers ? (Array.isArray(triggers) ? triggers : triggers.triggers || triggers.data || []) : []) for (const c of staleCalls(promptOf(t))) bad.push(`定期実行「${t.name || t.id}」: 無くなったコマンド「auto.mjs ${c}」を呼んでいる（指示文を直す）`);
-  for (const f of ['CLAUDE.md', 'README.md', relative(root, join(dir, 'README.md'))]) {
+  for (const f of ['CLAUDE.md', 'README.md', relative(root, join(dir, 'README.md')).split('\\').join('/')]) {
     let t = ''; try { t = readFileSync(join(root, f), 'utf8'); } catch { continue; }
     for (const lv of [2, 3]) { const heads = [...t.matchAll(new RegExp(`^${'#'.repeat(lv)} (.+)$`, 'gm'))].map((m) => m[1].trim()); const dup = heads.filter((h, i) => heads.indexOf(h) !== i); for (const h of new Set(dup)) bad.push(`${f}: 同じ節「${h}」が 2 つ並んでいる（前の版の方を消す。CLAUDE.md の tazuna の印の間は setup --write が消す）`); }
   }
@@ -2232,7 +2572,7 @@ export function upgradeCheck(dir, { root = '.', triggers = null } = {}) {
 }
 // 見える不具合の点検（2026-12-08 QA・人の指示「自分で自分を直す」）: 人の目から見て壊れているものだけを数える。
 //   見つけるのは道具（hub 当番の回で回す）、直すのは品質担当のスレッド（registry の role: qa）。定期実行は増やさない
-export const SEE_KINDS = { idea: 'IDEA に担当が決まっていない', unhanded: 'ダッシュボードの答えが担当へ渡っていない', ungot: '答えを担当が受け取っていない', mailhand: '届いた連絡を担当へ渡していない', unapplied: '押したボタンが反映されていない', oldcard: '長く待っているカード', nochat: 'チャットに出ていないカード', live: '許可待ち・入力待ちがダッシュボードに出ない（一覧の写しが古い）', ledger: '秘書の台帳が古い', inbox: '受け取り箱が止まっている', e2e: '仕組みを変えた後の回帰テスト（通し試験）がまだ', e2efail: '通し試験でつながらない経路がある', mail: '届いた連絡が読まれていない（受け取り箱が起きていない・上限で動けなかった）' };
+export const SEE_KINDS = { idea: 'IDEA に担当が決まっていない', unhanded: 'ダッシュボードの答えが担当へ渡っていない', ungot: '答えを担当が受け取っていない', mailhand: '届いた連絡を担当へ渡していない', unapplied: '押したボタンが反映されていない', oldcard: '長く待っているカード', thincard: '説明の足りないカード', badcard: '読めないカード・登録', nochat: 'チャットに出ていないカード', live: '許可待ち・入力待ちがダッシュボードに出ない（一覧の写しが古い）', ledger: '秘書の台帳が古い', inbox: '受け取り箱が止まっている', e2e: '仕組みを変えた後の回帰テスト（通し試験）がまだ', e2efail: '通し試験でつながらない経路がある', mail: '届いた連絡が読まれていない（受け取り箱が起きていない・上限で動けなかった）' };
 export const SEE_PROGRESS_H = 24; export const SEE_OLD_H = 72;
 export function e2eSee(dir, { now = new Date().toISOString(), today = now.slice(0, 10) } = {}) {
   const inp = auditInputs(dir, today); const items = openLapses(audit({ ...inp, now }));
@@ -2308,18 +2648,34 @@ export function openMailOf(dir, registry) {
 }
 // 答えの渡し先の 1 行: 道具がカードから担当を引いて出す（渡すのは統括。2026-12-08 人の判断「統括経由のまま」。受け取り箱から担当への直送はやめた）
 export function directLines(m, b) {
-  const d = m.direct; if (!d || !d.to || (d.card && d.got)) return [];
+  const d = m.direct; if (m.other || !d || (!d.to && !(d.card && d.cmsg)) || (d.card && d.got)) return [];
   const pend = !!d.card && !!m.handed; // 渡したが、担当がまだ受け取っていない
   if (!(needsHand(m) || pend)) return [];
+  // 担当のステータスが引けなくても、カードにスレッド（cmsg）があれば渡す先は分かる（2026-12-09: p1-inbox-fetch の答えが統括で止まり、担当に届かなかった）
+  if (!d.to) return [`  ◆ 渡す先（${m.file}）: カードを出したスレッド ${d.cmsg}（統括が message_thread で渡す。ステータスにそのスレッドの印が無いので道具は担当を引けなかった）${pend ? '　送り直し: 渡したが、担当がまだ answered を書いていない' : ''}`];
   return [`  ◆ 渡す先（${m.file}）: 担当 ${d.to.id}（統括が message_thread で渡す）${pend ? '　送り直し: 渡したが、担当がまだ answered を書いていない' : ''}`];
 }
+// 同じ mail を 2 つの回が渡さない（2026-12-09 統括「同じ知らせが別々のセッションから 4 回来た」: 4 つの箱がほぼ同時に P3 を起こし、
+//   どの回も「読んだが渡した印が無い」mail を見て、それぞれ統括へ知らせた）。この回が読んだ印を付けたのではない mail で、読んで HAND_MIN 分たっていないものは
+//   「ほかの回が渡している最中」として、この回は渡さない（other）。HAND_MIN 分たっても印が無ければ、次の回が渡す（今までどおり）
+export function markOthers(mail, mine, now) {
+  const own = new Set(mine || []);
+  for (const m of mail || []) m.other = needsHand(m) && !own.has(m.file) && Number.isFinite(ms(m.read_at)) && ms(now) - ms(m.read_at) < HAND_MIN * 60000;
+  return mail;
+}
+// 受け取り箱の一覧で省いてよい mail: 読み済みの返事で、頼んだスレッドの印（thread）が無く、渡す・確かめる必要も無いもの
+export function inboxQuiet(m) { return m.status === 'read' && m.kind === 'reply' && !m.thread && !m.other && !needsHand(m) && !needsConfirm(m); }
 export function inboxText(b) {
   const L = [`${b.project} の宿題（hub）`];
   L.push(`■ 答え（人が押した・書いた）${b.answers.length} 件${b.answers.length ? '　済んだら自分のステータスの answered にカードの id（シートならシート名）を足す' : ''}`);
   b.answers.forEach((x) => L.push(`  - ${x.card ? `カード ${x.card}` : `シート ${x.sheet}`}（${String(x.at).slice(0, 16)}・${x.to || '担当未定'}）${x.ask ? `　${x.ask}` : ''}\n    ${b.local ? `cat ${b.local}${x.path}` : `git show origin/review-replies:${x.path}`}`));
-  L.push(`■ プロジェクト間の依頼・返事 ${b.mail.length} 件${b.marked && b.marked.length ? `（いま ${b.marked.length} 件に読んだ印を付けた）` : ''}`); b.mail.forEach((m) => L.push(`  - ${m.kind === 'reply' ? '返事' : m.kind === 'notice' ? '知らせ' : '依頼'}: ${m.title}（${m.from || '?'}・${m.status}${m.handed ? '・渡し済み' : ''}）　${m.file}${m.thread ? `\n    → 頼んだスレッド ${m.thread} へ今すぐ message_thread で渡す（返事を待っている）` : ''}${needsHand(m) && !m.thread ? `\n    → 必ず渡す（読んだだけで終わらない）: 統括へ message_coordinator（担当スレッドがあれば message_thread。どちらも無い回は下の「統括へ」の 1 行だけを post_message）→ 渡したら node .claude/skills/tazuna-auto/bin/auto.mjs mail-hand ${m.file} --to <lead かスレッドの id> --dir <hub> を印の PR に入れる。渡せなかったら印を付けない（付けると見張りが見逃す）` : ''}${needsHand(m) && m.thread ? `\n    → 渡したら mail-hand ${m.file} --to ${m.thread}` : ''}`));
+  L.push(`■ プロジェクト間の依頼・返事 ${b.mail.length} 件${b.marked && b.marked.length ? `（いま ${b.marked.length} 件に読んだ印を付けた）` : ''}`); const quiet = b.mail.filter(inboxQuiet); // 読み済みで、もう渡す先も返事も要らない返事（終わった通し試験の返事など）は 1 行にまとめる（2026-12-09: 一覧が 125 件になり受け取り箱が毎回全部読んでいた）
+  if (quiet.length) L.push(`  （読み済みで、することの無い返事 ${quiet.length} 件は省いた）`);
+  b.mail.filter((m) => !inboxQuiet(m)).forEach((m) => L.push(`  - ${m.kind === 'reply' ? '返事' : m.kind === 'notice' ? '知らせ' : '依頼'}: ${m.title}（${m.from || '?'}・${m.status}${m.handed ? '・渡し済み' : ''}）　${m.file}${m.thread && !m.other && !m.handed ? `\n    → 頼んだスレッド ${m.thread} へ今すぐ message_thread で渡す（返事を待っている）` : ''}${m.other ? `\n    → ほかの回が受け取って渡している最中（この回は渡さない・知らせない・印も付けない。${HAND_MIN} 分たっても渡した印が無ければ次の回が渡す）` : ''}${needsHand(m) && !m.other && !m.thread ? `\n    → 必ず渡す（読んだだけで終わらない）: 統括へ message_coordinator（担当スレッドがあれば message_thread。どちらも無い回は下の「統括へ」の 1 行だけを post_message）→ 渡したら node .claude/skills/tazuna-auto/bin/auto.mjs mail-hand ${m.file} --to <lead かスレッドの id> --dir <hub> を印の PR に入れる。渡せなかったら印を付けない（付けると見張りが見逃す）` : ''}${needsHand(m) && !m.other && m.thread ? `\n    → 渡したら mail-hand ${m.file} --to ${m.thread}` : ''}`));
   for (const m of b.mail) { const x = directLines(m, b); if (x.length) L.push(...x); }
-  { const h = b.mail.filter((m) => needsHand(m)); if (h.length) L.push(`  ★ 渡す道具（message_coordinator）が無い回は、次の 1 行だけをそのまま post_message する（言い換えない・お願いを書かない・道具名やファイル名を足さない）:\n    統括へ（人の作業なし）: ${b.project} に ${h.map((m) => `${m.from === 'secretary' ? '秘書' : m.from || '?'}から「${m.title}」`).join('、')} が届きました。`); }
+  { const h = b.mail.filter((m) => needsHand(m) && !m.other); if (h.length) L.push(`  ★ 渡す道具（message_coordinator）が無い回は、次の 1 行だけをそのまま post_message する（言い換えない・お願いを書かない・道具名やファイル名を足さない）:\n    統括へ（人の作業なし）: ${b.project} に ${h.map((m) => `${m.from === 'secretary' ? '秘書' : m.from || '?'}から「${m.title}」`).join('、')} が届きました。`); }
+  { const st = b.now ? b.mail.filter((m) => leadStalled(m, b.now)) : []; if (st.length) L.push(`■ 渡したまま ${LEAD_STALL_H} 時間たった依頼 ${st.length} 件　統括は人が話しかけた時しか起きない。待たずに、この回で受け取り箱が自分で片づける（人には聞かない・チャットに書かない）:`, ...st.map((m) => `  - ${m.file}（${m.from || '?'} から「${m.title}」）`), `    1 件ずつ中身を読んで、次のどれかにする:`, `    (a) もう済んでいる・今の仕組みでは要らない → node .claude/skills/tazuna-auto/bin/auto.mjs mail-reply <その mail> --from ${b.project} --body "<確かめた事実 1〜2 行>"（要らないなら --declined）`, `    (b) 道具・仕組みへの要望でまだ入っていない → node .claude/skills/tazuna-auto/bin/auto.mjs idea-add --from ${b.project} --to <道具を作るプロジェクト> --title "<題>" --body-file <その mail> のあと、mail-reply で「IDEA に移した」と返す`, `    (c) 自分のプロジェクトの担当スレッドの仕事 → message_thread でそのスレッドへ渡し直し、mail-hand … --again を付ける（渡す道具の無い回は残す）`); }
+  { const cf = b.mail.filter((m) => m.kind === 'reply' && m.thread && !m.confirmed && m.status === 'read' && !/E2E e2e-/.test(m.title || '')); if (cf.length) L.push(`■ 依頼元が確かめる返事 ${cf.length} 件　頼んだスレッドが、返事の言う成果（PR のマージ・本番の表示・ファイル）を実際に見てから閉じる。返事を読んだだけで閉じない:`, ...cf.map((m) => `  - ${m.file}（頼んだスレッド ${m.thread}）`), `    済んでいた → node .claude/skills/tazuna-auto/bin/auto.mjs mail-confirm <その返事> --checked "<何を見て確かめたか>"`, `    済んでいなかった → … mail-confirm <その返事> --redo "<何が済んでいないか>"（相手の箱へ頼み直しを置く。マージ後に ring open）`); }
   for (const m of b.mail) if (m.withdraws) L.push(`  ✂ 取り下げ（${m.file}）: 元の依頼 ${m.withdraws} は実施しない。統括が元の依頼を mail-reply --declined で閉じ、その依頼で出したカードを畳む（担当の answered にカードの id）`);
   if (b.sent && b.sent.length) { const g = {}; for (const m of b.sent) (g[m.topic || '（案件の名前なし）'] ||= []).push(m); L.push(`■ 自分が出して、まだ済んでいない依頼 ${b.sent.length} 件　方針が変わった案件は、その回のうちに取り下げる: node .claude/skills/tazuna-auto/bin/auto.mjs mail-withdraw <案件の名前> --from ${b.project} --why "<理由>" --dir <hub>`); for (const [k, v] of Object.entries(g)) L.push(`  - ${k}: ${v.map((m) => `${m.file.split('/')[1]}「${m.title}」`).join('・')}`); }
   L.push(`■ 拾った IDEA ${b.ideas.length} 件`); b.ideas.forEach((x) => L.push(`  - ${x.title}（${x.taken_by || `担当の候補・${x.from === 'secretary' ? '秘書から' : x.from || '?'}。担当を決めて note.md の status: taken・taken_by を書く`}）　ideas/${x.name}/`));
@@ -2356,17 +2712,21 @@ export function mailBoard(dir, now) {
   const seen = {}; for (const P of Object.keys(rows.reduce((o, r) => ({ ...o, [r.to]: 1 }), {}))) { try { const v = JSON.parse(readFileSync(join(root, P, '_seen.json'), 'utf8')); if (Number.isFinite(ms(v.seen))) seen[P] = String(v.seen); } catch { /* まだ無い */ } }
   return {
     seen, now: now || new Date().toISOString(),
-    open: rows.filter((r) => (r.status === 'open' || r.status === 'read')),
-    done: rows.filter((r) => r.status !== 'open' && r.status !== 'read' && age(r) <= MAIL_DROP_DAYS * day),
+    // 秘書の箱（mail/S/）は台帳で届く。秘書は読んだ印を付けられないので、台帳に載る MAIL_REPLY_D 日だけ「やりとり中」、過ぎたら済み扱い
+    //   （2026-12-09 ユーザー「止まり 21 は不具合では」: 21 件とも秘書宛てで、印が付かないだけだった）
+    open: rows.filter((r) => (r.status === 'open' || r.status === 'read') && !(byLedger(r) && t - ms(r.at) > MAIL_REPLY_D * day)),
+    done: rows.filter((r) => ((r.status !== 'open' && r.status !== 'read') || (byLedger(r) && t - ms(r.at) > MAIL_REPLY_D * day)) && age(r) <= MAIL_DROP_DAYS * day),
   };
 }
 // 連絡の段の印（2026-12-06 計画シート secretary_ideas4_20261206 ③）: カードと同じ ●○ で「置いた → 箱が起きた → 読んだ → 渡した → 済み」。
 //   箱が起きた = 読んだ印か、受け取り箱の起きた時刻（mail/<P>/_seen.json）が置いた後。知らせ・返事は 渡した の段が無い。読まれないまま MAIL_STALL_H 時間で赤
 export const MAIL_STALL_H = 6;
+export const byLedger = (r) => String(r.to || '') === 'S'; // 秘書宛て: 受け取り箱が無く、台帳（auto.mjs secretary）で届く
 // 画面の呼び名（2026-12-06 ユーザー「読んだって誰が読んだって意味？」「秘書からの連絡もここにでるの？」）
 export const mailWho = (x) => (/^(secretary|S)$/i.test(String(x || '')) ? '秘書' : String(x || '?'));
 export const MAIL_STATE = { open: 'まだ読まれていない', read: '宛先が読んだ', done: '済み', declined: '見送り' };
 export function mailSteps(r, seen = '') {
+  if (byLedger(r)) return [[`${mailWho(r.from)}が置いた`, r.at || '済み'], ['秘書の台帳に載る（次の配信から 3 日間。読んだ印は付かない）', r.at || '済み']];
   const woke = r.read_at || (Number.isFinite(ms(seen)) && Number.isFinite(ms(r.at)) && ms(seen) >= ms(r.at) ? seen : '');
   const closed = r.status !== 'open' && r.status !== 'read' ? (r.updated || '済み') : '';
   const handed = String(r.handed || '').split(/\s+/)[0];
@@ -2375,7 +2735,8 @@ export function mailSteps(r, seen = '') {
   steps.push([r.status === 'declined' ? '見送り' : '済み', closed]);
   return steps;
 }
-export const mailStalled = (r, now) => (r.status || 'open') === 'open' && Number.isFinite(ms(r.at)) && ms(now) - ms(r.at) > MAIL_STALL_H * HOUR;
+// 止まり = 受け取り箱のある宛先で、読まれないまま MAIL_STALL_H 時間。同じものが必ず System Issues（audit の「読まれていない」15 分〜）にも出る
+export const mailStalled = (r, now) => !byLedger(r) && (r.status || 'open') === 'open' && Number.isFinite(ms(r.at)) && ms(now) - ms(r.at) > MAIL_STALL_H * HOUR;
 export function mailHtml(b, fileHref) {
   const dot = (on, tip) => `<span class="dot${on ? ' on' : ''}" title="${esc(tip)}">${on ? '●' : '○'}</span>`;
   const sig = (r) => `<span class="sig">${mailSteps(r, (b.seen || {})[r.to]).map(([l, at]) => dot(!!at, `${l}${at ? (at === '済み' ? '' : ` ${noticeAt(at)}`) : '・まだ'}`)).join('')}</span>`;
@@ -2407,14 +2768,16 @@ export function loadOps(dir) {
   }
   for (const d of isList(v?.duties) ? v.duties : []) {
     const own = d && (d.project === '*' || out.projects.some((p) => p.code === d.project)); // 運用の役は手順書（prompt）が要る。各プロジェクトの役は一覧に載せるだけ（中身はそのプロジェクトが持つ）
-    const bad = !d || !/^[\w.-]+$/.test(String(d.id || '')) || !String(d.cron || '').trim() || (own && !String(d.prompt || '').trim()) || !String(d.project || '').trim();
+    // 時刻の無い常駐の役（resident: true。例: ダッシュボードのサーバー・受け口の見張り。2026-12-09 1 台完結の PC で書けなかった）は cron なしでよい
+    if (d && d.resident !== undefined && typeof d.resident !== 'boolean') { out.errors.push(`operations.json: ${d.id} の resident は true か false（true = 時刻なしで常に動く役）`); continue; }
+    const bad = !d || !/^[\w.-]+$/.test(String(d.id || '')) || (!d.resident && !String(d.cron || '').trim()) || (own && !String(d.prompt || '').trim()) || !String(d.project || '').trim();
     if (bad) { out.errors.push(`operations.json: duties は { id, project, thread, role, cron, prompt, what }: ${JSON.stringify(d).slice(0, 60)}`); continue; }
     if (d.seen && !/^(patrol|handoff|thread:.+|git:.+)$/.test(String(d.seen))) { out.errors.push(`operations.json: ${d.id} の seen は patrol / handoff / thread:<役割名> / git:<パス>`); continue; }
     if (out.duties.some((x) => x.id === d.id)) { out.errors.push(`operations.json: id「${d.id}」が 2 つある`); continue; }
     if (d.model !== undefined && !OPS_MODELS.includes(String(d.model))) { out.errors.push(`operations.json: ${d.id} の model は ${OPS_MODELS.join('・')} のどれか`); continue; }
     if (d.new_session !== undefined && typeof d.new_session !== 'boolean') { out.errors.push(`operations.json: ${d.id} の new_session は true か false（true = 定期実行が回のたびに新しいセッションで動く）`); continue; }
     if (d.cron_by !== undefined && (typeof d.cron_by !== 'object' || Array.isArray(d.cron_by))) { out.errors.push(`operations.json: ${d.id} の cron_by は { "P0": "<cron>" }（プロジェクトごとに時刻を変えるとき）`); continue; }
-    out.duties.push({ id: String(d.id), project: String(d.project), thread: String(d.thread || ''), role: String(d.role || d.id), cron: String(d.cron), prompt: String(d.prompt || ''), what: String(d.what || ''), seen: d.seen ? String(d.seen) : '', max_gap_h: Number(d.max_gap_h) > 0 ? Number(d.max_gap_h) : 0, model: d.model ? String(d.model) : '', ...(d.new_session !== undefined ? { new_session: d.new_session } : {}), ...(d.cron_by ? { cron_by: d.cron_by } : {}) });
+    out.duties.push({ id: String(d.id), project: String(d.project), thread: String(d.thread || ''), role: String(d.role || d.id), cron: String(d.cron || ''), ...(d.resident ? { resident: true } : {}), prompt: String(d.prompt || ''), what: String(d.what || ''), seen: d.seen ? String(d.seen) : '', max_gap_h: Number(d.max_gap_h) > 0 ? Number(d.max_gap_h) : 0, model: d.model ? String(d.model) : '', ...(d.new_session !== undefined ? { new_session: d.new_session } : {}), ...(d.cron_by ? { cron_by: d.cron_by } : {}) });
   }
   return out;
 }
@@ -2435,6 +2798,7 @@ export function opsStatus(ops, o) {
 }
 // cron を読める形に（CRON_TZ=… M H * * D の決まった形だけ。ほかはそのまま）
 export function cronText(c) {
+  if (!String(c || '').trim()) return '常駐（時刻なし）';
   const m = /^(?:CRON_TZ=\S+\s+)?(\S+)\s+(\S+)\s+\*\s+\*\s+(\S+)$/.exec(String(c || '').trim()); if (!m) return String(c || '');
   const [, mi, hr, dw] = m; const W = '日月火水木金土';
   if (hr === '*' && /^\d+$/.test(mi)) return `毎時 ${mi} 分`;
@@ -2458,7 +2822,7 @@ export const TRIGGER_TAZUNA = /(^|[^\w])P\d+([^\w]|$)/; // 名前にプロジェ
 export function triggerCheck(ops, triggers, codes) {
   const norm = (c) => String(c || '').trim().replace(/\s+/g, ' ');
   const want = [];
-  for (const d of ops?.duties || []) for (const p of d.project === '*' ? codes : [d.project]) want.push({ name: `[Scheduled] ${p} ${d.role}`, project: p, cron: d.cron_by?.[p] || d.cron, model: d.model, id: d.id });
+  for (const d of (ops?.duties || []).filter((x) => !x.resident)) for (const p of d.project === '*' ? codes : [d.project]) want.push({ name: `[Scheduled] ${p} ${d.role}`, project: p, cron: d.cron_by?.[p] || d.cron, model: d.model, id: d.id });
   const rec = (triggers || []).filter((t) => t && t.cron_expression && !t.run_once_at); // 一回きり（予約の起床）は数えない
   const projOf = (n) => (/(?:^|[^\w])(P\d+)(?:[^\w]|$)/.exec(n) || [])[1] || '';
   const on = rec.filter((t) => t.enabled); const off = rec.filter((t) => !t.enabled);
@@ -2578,7 +2942,7 @@ function curlJson(args) { return JSON.parse(execFileSync('curl', ['-sS', '--max-
 export function dutyRun(prev, found, o) {
   const now = o.now; const cutoff = prev.last_run ? ms(prev.last_run) - 24 * HOUR : 0;
   const have = new Set((prev.records || []).map((r) => r.path));
-  const fresh = (found || []).filter((x) => { const at = recordAt(x.path); const id = recordCard(x.path); return at && !have.has(norm(x.path)) && ms(at) >= cutoff && !/^test-/.test(id) && !/\/replies\/(?:usage|token_mode)\//.test(norm(x.path)); }); // 使用量の手入力・構えのボタンはダッシュボードが直接読む（誰にも渡さない）
+  const fresh = (found || []).filter((x) => { const at = recordAt(x.path); const id = recordCard(x.path); return at && !have.has(norm(x.path)) && ms(at) >= cutoff && !/^test-/.test(id) && !/\/replies\/(?:usage|token_mode)\//.test(norm(x.path)); }); // 使用量の手入力・トークン設定のボタンはダッシュボードが直接読む（誰にも渡さない）
   const due = fresh.length > 0 || !prev.last_run || ms(now) - ms(prev.last_run) > 2 * HOUR;
   if (!due) return { patrol: prev, added: 0, handed: [], ran: false };
   let { patrol } = mergePatrol(prev, fresh, now); const handed = [];
@@ -2616,9 +2980,9 @@ function dutiesHtml(ds) {
 // 止まり（AI 側）: 人の番ではなく、AI の書き忘れ・渡し忘れ・CI の止まり。表示と知らせだけで、何も書き換えない
 //   o = { now, patrol, approvals, threads, registry（withCases 済み）, data, live }
 //   返すのは [{ kind, label, who, what, since, project, thread }]（project・thread は分かるときの code）
-export const LAPSE = { explainer: '常駐説明者が書いていない', patrol: '見回りが止まっている', unhanded: '記録が担当に渡っていない', ungot: '答えを担当が受け取っていない', unapplied: '押したのに反映されていない', status: 'ステータスの書き忘れ', report: '統括への報告・ステータス更新が遅れている', asleep: '止まらずに進む案件が起きていない', oldpath: '古い置き場所に書かれた', link: 'リンク切れの疑い', duty: '宣言した役が動いていない', ledger: '台帳の写しが止まっている', mail: '宛先が mail を読んでいない', mailslow: '頼まれた側の返事が遅れている', mailhand: '受け取り箱が読んだのに担当へ渡していない', mailhead: 'mail に status の行が無い', e2e: '連絡の仕組みを変えたのに E2E を回していない', e2efail: 'E2E でつながらない経路がある', inbox: '受け取り箱が止まっている', nocard: 'ボタンの無い人待ち', oldcard: '長く待っているカード', nochat: 'チャットに出ていないカード', live: 'スレッド一覧の写しが止まっている', idea: 'IDEA に担当が決まっていない' };
+export const LAPSE = { unconfirmed: '依頼元が結果を確かめていない', explainer: '常駐説明者が書いていない', patrol: '見回りが止まっている', unhanded: '記録が担当に渡っていない', ungot: '答えを担当が受け取っていない', unapplied: '押したのに反映されていない', status: 'ステータスの書き忘れ', report: '統括への報告・ステータス更新が遅れている', asleep: '止まらずに進む案件が起きていない', staleout: '成果物の欄に古い版が残っている', oldpath: '古い置き場所に書かれた', link: 'リンク切れの疑い', duty: '宣言した役が動いていない', ledger: '台帳の写しが止まっている', mail: '宛先が mail を読んでいない', mailslow: '頼まれた側の返事が遅れている', mailhand: '受け取り箱が読んだのに担当へ渡していない', mailhead: 'mail に status の行が無い', e2e: '連絡の仕組みを変えたのに E2E を回していない', e2efail: 'E2E でつながらない経路がある', inbox: '受け取り箱が止まっている', nocard: 'ボタンの無い人待ち', oldcard: '長く待っているカード', thincard: '説明の足りないカード', badcard: '読めないカード・登録', nochat: 'チャットに出ていないカード', live: 'スレッドの状態の写しが止まっている・読めないスレッドがある', idea: 'IDEA に担当が決まっていない' };
 export const IDEA_H = 6;
-const LAPSE_FIX = { ungot: '人の操作は要らない。そのプロジェクトの統括が担当スレッドを起こして答えを渡す（担当が answered を書けば消える）', explainer: '人の操作は要らない。統括が説明者のスレッドを起こし（無ければ立てて registry に登録し）、auto.mjs explained で書いた記録を残させる', patrol: '人の操作は要らない。統括が見回りを回せば消える', unhanded: '人の操作は要らない。統括が担当のスレッドへ渡せば消える', unapplied: '人の操作は要らない。統括が CI の止まった理由を確かめる（直せないときだけカードにする）', status: '人の操作は要らない。統括がそのスレッドにステータスを書き直させる', report: '人の操作は要らない。統括がそのスレッドに報告とステータスの書き直しをさせる', asleep: '人の操作は要らない。統括が見回りで担当のスレッドを起こし、次の起床を予約させる', oldpath: '人の操作は要らない。統括が中身を新しい置き場所へ移し、書いたスレッドに場所が変わったことを伝える', link: '人の操作は要らない。統括が registry.json の URL をカードの場所に直せば消える', duty: '人の操作は要らない。運用の点検が定期実行を作り直す（auto.mjs ops・bootstrap）。直せないときだけカードにする', ledger: '人の操作は要らない。統括が写しの役（hub 当番・写しの定期実行）を起こし、取り込み（fetch）と Drive への書き込みの失敗を直す', mail: '人の操作は要らない。運用の点検がそのプロジェクトの受け取り箱の定期実行と起動用 URL（fire.json・鍵）を確かめ、無ければ作る（ops-check.md）', mailslow: '人の操作は要らない。宛先の受け取り箱が担当スレッドへ催促する（できない・見送りは declined と返事 1 行）', mailhand: '人の操作は要らない。そのプロジェクトの統括が mail を読んで担当へ渡し、mail-hand で印を付ける（受け取り箱がもう一度起きれば一覧の「必ず渡す」で渡す）', e2e: '人の操作は要らない。仕組みを変えたスレッド（分からなければ統括）が auto.mjs e2e check → e2e start → マージ → e2e kick を回す（tazuna/hub/e2e/README.md）', e2efail: '人の操作は要らない。止まった所（✗ の行）の担当が直して、同じ試験を回し直す。試験で捕まえられなかった不具合なら e2e/escapes.json に足す', mailhead: '人の操作は要らない。宛先の受け取り箱が頭（status: done）を足す PR を出し、mail-close が通せばマージする。写す側は auto.mjs mail-add で置く', inbox: '人の操作は要らない。運用の点検がそのプロジェクトの受け取り箱を作り直し、ring で起こして確かめる（ops-check.md）', nocard: '人の操作は要らない。統括が担当にカード（ボタン付き）を出させる。答えが要らないなら waiting を空にさせる', oldcard: 'カードは Action Required に出たまま。統括が担当に、答え済みなら answered を書かせ、まだなら人に一言催促する', nochat: '人の操作は要らない。統括が担当に、同じ問いの判断カードをチャットにも出させ、カードの card にその id を書かせる', live: '人の操作は要らない。そのプロジェクトの統括が起きたときに list_threads → auto.mjs live-put で写し、ステータスだけの PR をマージする（新しい入力待ちがあれば配信も）', idea: '人の操作は要らない。宛先（無ければ P0）の統括が担当を決め、note.md の status: taken・taken_by を書く（見送りなら dropped）' };
+const LAPSE_FIX = { badcard: '人の操作は要らない。書いたスレッド（分からなければ統括）がファイルの形を直す', thincard: '人の操作は要らない。カードを出したスレッドが、現状・課題・対策と根拠・効果と影響・基準図（変わる箱に色）をそろえたカードを出し直す', unconfirmed: '人の操作は要らない。頼んだスレッドが成果（PR・本番の表示）を見て mail-confirm で閉じる。済んでいなければ頼み直す', staleout: '人の操作は要らない。その成果物の担当が、古い版のフォルダと配信の行を消すか、欄の最終版（links[].src）を正す', ungot: '人の操作は要らない。そのプロジェクトの統括が担当スレッドを起こして答えを渡す（担当が answered を書けば消える）', explainer: '人の操作は要らない。統括が説明者のスレッドを起こし（無ければ立てて registry に登録し）、auto.mjs explained で書いた記録を残させる', patrol: '人の操作は要らない。統括が見回りを回せば消える', unhanded: '人の操作は要らない。統括が担当のスレッドへ渡せば消える', unapplied: '人の操作は要らない。統括が CI の止まった理由を確かめる（直せないときだけカードにする）', status: '人の操作は要らない。統括がそのスレッドにステータスを書き直させる', report: '人の操作は要らない。統括がそのスレッドに報告とステータスの書き直しをさせる', asleep: '人の操作は要らない。統括が見回りで担当のスレッドを起こし、次の起床を予約させる', oldpath: '人の操作は要らない。統括が中身を新しい置き場所へ移し、書いたスレッドに場所が変わったことを伝える', link: '人の操作は要らない。統括が registry.json の URL をカードの場所に直せば消える', duty: '人の操作は要らない。運用の点検が定期実行を作り直す（auto.mjs ops・bootstrap）。直せないときだけカードにする', ledger: '人の操作は要らない。統括が写しの役（hub 当番・写しの定期実行）を起こし、取り込み（fetch）と Drive への書き込みの失敗を直す', mail: '人の操作は要らない。運用の点検がそのプロジェクトの受け取り箱の定期実行と起動用 URL（fire.json・鍵）を確かめ、無ければ作る（ops-check.md）', mailslow: '人の操作は要らない。宛先の受け取り箱が担当スレッドへ催促する（できない・見送りは declined と返事 1 行）', mailhand: '人の操作は要らない。そのプロジェクトの統括が mail を読んで担当へ渡し、mail-hand で印を付ける（受け取り箱がもう一度起きれば一覧の「必ず渡す」で渡す）', e2e: '人の操作は要らない。仕組みを変えたスレッド（分からなければ統括）が auto.mjs e2e check → e2e start → マージ → e2e kick を回す（tazuna/hub/e2e/README.md）', e2efail: '人の操作は要らない。止まった所（✗ の行）の担当が直して、同じ試験を回し直す。試験で捕まえられなかった不具合なら e2e/escapes.json に足す', mailhead: '人の操作は要らない。宛先の受け取り箱が頭（status: done）を足す PR を出し、mail-close が通せばマージする。写す側は auto.mjs mail-add で置く', inbox: '人の操作は要らない。運用の点検がそのプロジェクトの受け取り箱を作り直し、ring で起こして確かめる（ops-check.md）', nocard: '人の操作は要らない。統括が担当にカード（ボタン付き）を出させる。答えが要らないなら waiting を空にさせる', oldcard: 'カードは Action Required に出たまま。統括が担当に、答え済みなら answered を書かせ、まだなら人に一言催促する', nochat: '人の操作は要らない。統括が担当に、同じ問いの判断カードをチャットにも出させ、カードの card にその id を書かせる', live: '人の操作は要らない。hub 当番が毎時 get_session で読んで live-session で写す（止まっていれば hub 当番を起こす）。session の無いスレッドは自分のステータスに session を書く', idea: '人の操作は要らない。宛先（無ければ P0）の統括が担当を決め、note.md の status: taken・taken_by を書く（見送りなら dropped）' };
 // 次の起床（keep_going）: 今日（日本時間）の起床が per_day 未満なら、最後の起床から every_hours 後（過ぎていれば今）に予約する
 export function wakePlan(kg, wakes, now) {
   if (!kg) return { book: false, why: '条件ファイルに keep_going が無い（止まらずに進む案件ではない）' };
@@ -2643,14 +3007,16 @@ export function audit(o) {
   // 1. 見回り: 記録が無い（カードやステータスを使い始めているのに）・最後の見回りが PATROL_H 時間より前
   if (!pt.last_run) { if (inUse) add('patrol', '統括', '見回りの記録（patrol.json）が無い。まだ一度も見回っていない', '', leadPlace); }
   else if (ms(now) - ms(pt.last_run) > PATROL_H * HOUR) add('patrol', '統括', `最後の見回りから ${hoursAgo(now, ms(pt.last_run))} 時間たっている（${PATROL_H} 時間おきの約束）`, pt.last_run, leadPlace);
-  // 1b. スレッド一覧の写し（2026-12-07 human_turn）: 統括のステータス（<P>-00）があるのに、写した時刻 live_at が無い・LIVE_STALE_HOURS 時間より古い
-  //   写しが止まると、判断カードや許可（Allow / Deny）で止まったスレッドが Action Required に出ない
-  for (const pr of reg.projects || []) {
-    const id = `${String(pr.code || '').toLowerCase()}-00`; if (!pr.code || !(o.threads?.list || []).some((t) => t.id === id)) continue;
-    const at = o.live?.stamps?.[id];
-    if (!at) add('live', `${pr.code} 統括`, 'スレッド一覧の写し（live-put）をまだ道具で書いていない。入力待ち・許可待ちのスレッドが Action Required に出ない', '', { pcode: pr.code });
-    else if (ms(now) - Date.parse(at.length <= 16 ? `${at}:00Z` : at) > LIVE_STALE_HOURS * HOUR) add('live', `${pr.code} 統括`, `スレッド一覧の写しが ${hoursAgo(now, Date.parse(at.length <= 16 ? `${at}:00Z` : at))} 時間前のまま（${LIVE_STALE_HOURS} 時間おきより遅い）`, at, { pcode: pr.code });
+  // 1b. スレッドの状態の写し（2026-12-09 計画シート live_session_20261209-02）: hub 当番が全プロジェクトの分を threads/hub-live.json に写す。
+  //   写しが無い・LIVE_STALE_HOURS 時間より古いと、判断や許可で止まったスレッドが Action Required に出ない。統括ごとの写し（live-put）は見ない（統括はコマンドを動かせない）
+  //   写しの道具を使い始めた環境（hub-live.json があるか、session を書いたステータスがある）だけ見る
+  if ((reg.projects || []).length && (o.live?.stamps?.[LIVE_FILE] || (o.threads?.list || []).some((t) => t.session))) {
+    const at = o.live?.stamps?.[LIVE_FILE];
+    if (!at) add('live', 'hub 当番', 'スレッドの状態の写しがまだ無い。判断や許可で止まったスレッドが Action Required に出ない（hub 当番の手順 2d）', '', leadPlace);
+    else if (ms(now) - Date.parse(at.length <= 16 ? `${at}:00Z` : at) > LIVE_STALE_HOURS * HOUR) add('live', 'hub 当番', `スレッドの状態の写しが ${hoursAgo(now, Date.parse(at.length <= 16 ? `${at}:00Z` : at))} 時間前のまま（毎時の約束）`, at, leadPlace);
   }
+  // 1c. 状態を読めないスレッド（2026-12-09）: 最近書き直したステータスに session（セッションの id）が無いと、hub 当番が人待ちを拾えない。スレッドが自分の session を書く
+  if (o.live?.stamps?.[LIVE_FILE]) for (const id of liveTargets(o.threads, String(now).slice(0, 10), { registry: reg, ops: o.ops }).missing) { const t = (o.threads?.list || []).find((x) => x.id === id); add('live', t?.role || id, 'ステータスに session（自分のセッションの id）が無い。判断や許可で止まっても Action Required に出ない。get_session を引数なしで呼んで id を書く', t?.updated || '', placeOf({ url: t?.url, role: t?.role, id }, reg)); }
   const merged = new Set([...(o.merged || [])].map(Number));
   const cardOf = (id) => [...(ap.waiting || []), ...(ap.decided || [])].find((a) => a.id === id);
   const cardPlace = (a) => placeOf({ url: a.thread, role: a.from, from: a.from, case: a.case, id: a.id }, reg);
@@ -2674,13 +3040,13 @@ export function audit(o) {
     if (fixed) out[out.length - 1].resolved = fixed;
   }
   // 3b. ステータスの人待ちが古いまま（Action Required からは外した分）。答えたなら waiting を空に、まだ待つならカードを出させる
-  for (const w of threadWaits({ approvals: ap, threads: o.threads, registry: reg, live: o.live, merged: o.merged, today: String(now).slice(0, 10) }, true)) {
+  for (const w of threadWaits({ approvals: ap, threads: o.threads, registry: reg, live: o.live, merged: o.merged, openPrs: o.openPrs, today: String(now).slice(0, 10) }, true)) {
     add('status', `${w.code ? `${w.code} ` : ''}${w.role}`, `人待ち「${short(w.waiting, 50)}」が ${w.updated} から書き直されていない（${THREAD_WAIT_DAYS} 日を過ぎたので Action Required から外した。答え済みなら waiting を空に、まだ待つならカードを出す）`, w.updated, placeOf({ code: w.code, role: w.role, url: w.url }, reg));
   }
   // 3c. ボタンの無い人待ち（Action Required に出さない分）と、答えの印が無いまま長く待っているカード（2026-12-06 P4 の依頼）
   {
     const today = o.today || String(now).slice(0, 10);
-    const ht = humanTurns({ approvals: ap, threads: o.threads, registry: reg, live: o.live, merged: o.merged, data: o.data, answered: o.answered, today });
+    const ht = humanTurns({ approvals: ap, threads: o.threads, registry: reg, live: o.live, merged: o.merged, openPrs: o.openPrs, data: o.data, answered: o.answered, today });
     for (const x of ht.noButton) {
       if (x.kind === 'thread' && x.w.empty) add('nocard', `${x.w.code ? `${x.w.code} ` : ''}${x.w.label || x.w.role}`, 'スレッド一覧では入力待ちだが、判断カードも人待ちの記載も無い（返事を問いの文で終えただけの疑い）。人には出していない。統括がこのスレッドを起こし、待っていないなら問いで終わらない 1 行で閉じさせる。人に聞くならカードを出させる', x.w.updated, placeOf({ code: x.w.code, role: x.w.role, url: x.w.url }, reg));
       else if (x.kind === 'thread') add('nocard', `${x.w.code ? `${x.w.code} ` : ''}${x.w.role}`, `カードが無い人待ち「${short(x.w.waiting, 50)}」。ダッシュボードにボタンが出ないので人は答えられない。担当がカード（approvals/）を出し、card にカードの id を書く`, x.w.updated, placeOf({ code: x.w.code, role: x.w.role, url: x.w.url }, reg));
@@ -2688,7 +3054,12 @@ export function audit(o) {
     }
     for (const r of prsWithoutCard(o.openPrs, [...(ap.waiting || []), ...(ap.decided || [])])) if (r.updated && Date.parse(now) - Date.parse(r.updated) >= EXPLAIN_PR_H * 3600000) add('nocard', `PR #${r.number}`, `マージ待ちの PR「${short(r.title, 40)}」にカードが無いまま ${EXPLAIN_PR_H} 時間を過ぎた。人は何を決めればよいか分からず押せない。出したプロジェクトの担当が「現状・課題・対策」を書いたカード（pr・merge_on・sha 付き）を出す`, String(r.updated).slice(0, 10), prPlace(r, reg, o.pr_owners));
     const git = (o.answered && o.answered.git) || {};
-    for (const a of ht.active) if (!a.card && !a.notice_until && String(a.since || '') >= NOCHAT_SINCE) add('nochat', a.from || '?', `カード ${a.id}「${short(a.ask, 40)}」がチャットに出ていない（card が無い）。担当が同じ問いの判断カードをチャットにも出し、card にその id を書く`, a.since, cardPlace(a));
+    for (const a of ht.active) if (!a.card && !a.notice_until && a.chat !== 'none' && String(a.since || '') >= NOCHAT_SINCE) add('nochat', a.from || '?', `カード ${a.id}「${short(a.ask, 40)}」がチャットに出ていない（card が無い）。担当が同じ問いの判断カードをチャットにも出し、card にその id を書く`, a.since, cardPlace(a));
+    // 出し直したカード（<id>-02 など）があれば、古い方は数えない（2026-12-09: 出し直した後も「説明の足りないカード」が残った）
+    const reissued = (id) => [...(ap.waiting || []), ...(ap.decided || [])].some((x) => new RegExp(`^${String(id).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-\\d{2}$`).test(String(x.id || '')));
+    for (const t of (ap.thin || []).filter((x) => !reissued(x.id))) add('thincard', t.from || '?', `カード ${t.id}「${short(t.ask, 40)}」は説明の検査に通らないので、人の番（Action Required）に出していない: ${t.why.join('／')}。出したスレッドが同じ問いを、説明のそろった新しいカードで出し直す`, t.since, cardPlace(t));
+    for (const e of [...(ap.errors || []), ...(o.registry?.errors || [])]) add('badcard', '?', `読めない: ${short(e, 120)}。書いたスレッド（分からなければ統括）が形を直す`, '', null);
+    for (const a of ht.active) if (String(a.since || '') >= THINCARD_SINCE) { const m = cardThin(a, o.diagrams); if (m.length) add('thincard', a.from || '?', `カード ${a.id}「${short(a.ask, 40)}」は説明が足りず人が判断できない: ${m.join('／')}。出したスレッドが同じ問いを説明のそろったカードで出し直す（古い方は answered で畳む）`, a.since, cardPlace(a)); }
     for (const a of ht.active) if (a.age >= STALE_DAYS) add('oldcard', a.from || '?', `カード ${a.id}「${short(a.ask, 40)}」が ${a.age} 日待ち。答え済みなら担当のステータスの answered にカードの id を書く、まだ待つなら人に催促する${git[a.id] ? `（${git[a.id]} のコミットがカードの id を名指ししている）` : ''}`, a.since, cardPlace(a));
   }
   // 4. 動いているスレッド（working・review_ready）のステータスが古い。日付だけなので、その日の終わり（UTC）から数える
@@ -2732,6 +3103,7 @@ export function audit(o) {
     add('explainer', ths.map((t) => t.code || t.role).join('・') || d.theme, e.never ? `案件 ${d.theme} は常駐説明者（keep_going）の約束があるのに、起きた記録も書いた記録も無い（${d.started} 開始）` : e.quiet >= EXPLAIN_WAKES ? `案件 ${d.theme} は説明者が最後に書いてから ${e.quiet} 回起きたが、途中経過を書いていない` : `案件 ${d.theme} は ${e.lastMerge} にマージか AI の判断があったが、説明者がその後に書いていない`, e.never ? d.started : e.lastMerge, ths[0] ? placeOf({ code: ths[0].code, role: ths[0].role, case: d.theme }, reg) : null);
   }
   // 5c. 古い置き場所（引っ越し前の場所）にファイルがある: 場所が変わったのを知らないスレッドが書いた
+  for (const x of o.staleOutputs || []) add('staleout', '統括', x.why === 'missing' ? `「${x.section}」の最終版 ${x.path} が無い（欄のリンクを正す）` : `「${x.section}」に載っていない ${x.path} が残っている（古い版なら消す・最終版なら欄に載せる）`, '', null);
   for (const x of o.oldFiles || []) add('oldpath', '統括', `${x} が古い置き場所にある（新しい置き場所へ移す）`, '', null);
   // 6. リンク切れの疑い: カードの thread（スレッドが自分で書いた場所）と、登録の一覧の同じ役割の url が違う
   //    （登録の URL を推定で書いたときに起きた。ダッシュボードの「スレッドで答える」が開けない）
@@ -2761,8 +3133,9 @@ export function audit(o) {
     if (m.head === false) add('mailhead', m.project, `${m.file}（${m.from || '?'} から「${m.title}」）に front matter の status の行が無い。済みにできない。mail-reply で片づけるか、頭を足して done にする（mail-close が通す）。写す側は mail-add を使う`, m.since, { pcode: m.project, tcode: '' });
     if ((m.status || 'open') === 'open' && ms(now) - ms(m.since) > MAIL_H * HOUR) add('mail', m.project, `${m.file}（${m.from || '?'} から「${m.title}」）が ${agoText(now, ms(m.since))}読まれていない（起こされれば 1〜2 分で読まれる）。${m.project} の受け取り箱が無いか止まっている`, m.since, { pcode: m.project, tcode: '' });
     else if (answerUngot(m, o, now)) { const [hat, hto] = String(m.handed).split(/\s+/); const id = ANSWER_TITLE.exec(m.title)[1]; add('ungot', m.project, `カード ${id} の答えを ${agoText(now, ms(hat))}${hto === 'lead' ? '統括' : `担当 ${hto || ''}`} へ渡したが、担当がまだ answered を書いていない。統括が担当を起こす（message_thread）`, hat, { pcode: m.project, tcode: '' }); }
+    else if (needsConfirm(m) && (m.status === 'done' || ms(now) - ms(m.read_at || m.since) > CONFIRM_H * HOUR)) add('unconfirmed', m.project, `${m.file}（${m.from || '?'} から「${m.title}」）は、頼んだスレッドが結果を確かめた印が無い${m.status === 'done' ? '（確かめずに閉じた）' : `まま ${agoText(now, ms(m.read_at || m.since))}`}。頼んだスレッドが成果を実際に見て mail-confirm --checked（済んでいなければ --redo）`, m.read_at || m.since);
     else if (needsHand(m) && ms(now) - ms(m.read_at) > HAND_MIN * 60000) add('mailhand', m.project, `${m.file}（${m.from || '?'} から「${m.title}」）は ${agoText(now, ms(m.read_at))}受け取り箱が読んだが、担当へ渡した印（handed）が無い。統括かスレッドへ渡して mail-hand を付ける`, m.read_at, { pcode: m.project, tcode: '' });
-    else if (m.status === 'read' && m.kind !== 'notice' && ms(now) - ms(m.read_at || m.since) > MAIL_REPLY_D * 24 * HOUR) add('mailslow', m.project, `${m.file}（${m.from || '?'} から「${m.title}」）は読まれたが ${Math.floor((ms(now) - ms(m.read_at || m.since)) / (24 * HOUR))} 日返事が無い`, m.read_at || m.since, { pcode: m.project, tcode: '' });
+    else if (m.status === 'read' && m.kind !== 'notice' && !(m.kind === 'reply' && !m.thread) && ms(now) - ms(m.read_at || m.since) > MAIL_REPLY_D * 24 * HOUR) add('mailslow', m.project, `${m.file}（${m.from || '?'} から「${m.title}」）は読まれたが ${Math.floor((ms(now) - ms(m.read_at || m.since)) / (24 * HOUR))} 日返事が無い`, m.read_at || m.since, { pcode: m.project, tcode: '' });
   }
   // E2E（2026-12-06 計画シート e2e_routes_20261206）: 仕組みを変えたのに回していない・落ちた試験がある
   if (o.e2e?.due?.length) add('e2e', 'E2E', `連絡の仕組みの変更 ${o.e2e.due.length} 件の後に E2E を回していない（${o.e2e.due[0]}${o.e2e.due.length > 1 ? ' ほか' : ''}）`, now, {});
@@ -2990,7 +3363,7 @@ const ROOM_JS = String.raw`(function () {
       if (!window.lifeReply) { say(box, 'ここからは送れない。担当スレッドを開いて「答えた」と書く。'); return; }
       b.disabled = true; say(box, '送っている…');
       window.lifeReply.send(dbody, { kind: box.dataset.q, sheet: 'questions', done: '回答済を送った', fail: '送れなかった' })
-        .then(function () { b.textContent = '確認中'; say(box, '送った。担当スレッドが答えを確かめて反映する（数分〜1 時間）。それまでカードは「確認中」で残る。'); },
+        .then(function () { b.textContent = '確認中'; var th = /^thread-/.test(box.dataset.q || ''); var d1 = !th && box.closest('.row') && box.closest('.row').querySelector('.sig .dot'); if (d1) d1.classList.add('on'); if (th) { var rw = box.closest('.row.turn'); if (rw) rw.style.opacity = '.55'; } say(box, th ? '送った。次の配信（数分〜1 時間）でこの行は「確認中」に畳まれ、件数から外れる。' : '送った。担当スレッドが答えを確かめて反映する（数分〜1 時間）。それまでカードは「確認中」で残る。'); },
           function () { b.disabled = false; say(box, '送れなかった。担当スレッドを開いて「答えた」と書く。'); });
       return;
     }
@@ -3198,7 +3571,7 @@ export function explainerOf(d, now) {
   return { last, next: d.enabled !== false && w.book ? w.at : '', why: w.why, never, stale, quiet, lastMerge, count: ex.length };
 }
 
-// cfg（room.json）: title・board・file_base・pr_base・page_base・diagram_tool・reply_script・reports{案件: URL}・sections[{title, links[{label, href, note}]}]・explain_base（説明ページの URL の頭。explain.json の説明を Outputs に並べる）。全部省略できる
+// cfg（room.json）: title・board・file_base・pr_base・page_base・diagram_tool・reply_script・reports{案件: URL}・sections[{title, scan（最終版だけを載せる置き場所「フォルダ/*」）, links[{label, href, note, src（最終版のフォルダ）}]}]・explain_base（説明ページの URL の頭。explain.json の説明を Outputs に並べる）。全部省略できる
 function roomParts(cfg, opt) {
   const c = cfg || {}; const o = opt || {};
   const fileHref = (p) => safeHref(c.file_base ? String(c.file_base) + p : (o.rel ? o.rel(p) : p));
@@ -3231,7 +3604,9 @@ ${(w.options || []).length ? `<div class="ans opts">${w.options.map(pick).join('
   // 工程の丸（Action Required の待っているカードと、押した後の「進行中」の行で同じもの）
   const signalOf = (a) => cardSignal(a, o.answered, o._mergedSet || (o._mergedSet = new Set(mergedOf(o.data, o.merged).map(Number))));
   const sigOf = (a) => {
-    const sg = signalOf(a);
+    let sg = signalOf(a);
+    // 回答済を押した件は ① 答えた を塗る（2026-12-09 ユーザー「回答済ボタン押したら『答えた』は埋まるべき。スレッドで答えたってことだから」）。② 以降は担当が確かめてから
+    { const cf = ((o.questions || {})[a.id] || {}).confirm; if (!sg.by && !(sg.steps || []).length && cf && cf.at) sg = { ...sg, confirm: cf.at }; }
     const tip = (l, at, k) => `${l}${k === 'skip' ? '・要らない' : at ? (at === '済み' ? '' : String(at).length <= 10 ? ` ${at}` : ` ${noticeAt(at)}`) : '・まだ'}`;
     const chip = sg.by === 'chat' ? '<span class="chat ok" title="スレッド（チャットのカード）で承認">チャット</span>' : '';
     return `<span class="sig" data-sig="${esc(sg.by || 'none')}">${cardTrack(sg, a.why).map(([l, at, k], i) => `<span class="dot${k ? ` ${k}` : at ? ' on' : ''}" title="${esc(tip(l, at, k))}">${i + 1}</span>`).join('')}${chip}</span>`;
@@ -3249,9 +3624,9 @@ ${(w.options || []).length ? `<div class="ans opts">${w.options.map(pick).join('
     let g = null; try { g = o.diagramGraph ? o.diagramGraph(it) : null; } catch { g = null; }
     if (!g || !isList(g.nodes) || !o.svg || !g.nodes.every((n) => Number.isFinite(n.x))) return open; // 大きな地図（構造図・コード図）は絵にせずリンクだけ
     const f = new Set(isList(dg.focus) ? dg.focus : []);
-    const pic = { ...g, nodes: g.nodes.map((n) => { const st = { ...(n.style || {}) }; delete st.accent; if (f.has(n.id)) st.accent = true; return { ...n, style: st }; }) };
+    const pic = baseFig(g, [...f]);
     const names = g.nodes.filter((n) => f.has(n.id)).map((n) => n.label);
-    return `<div class="brief-fig">${o.svg(pic)}</div>${names.length ? `<div class="meta">変わる箱: ${esc(names.join('・'))}（色の枠）</div>` : ''}${open}`;
+    return `<div class="brief-fig">${o.svg(pic)}</div>${names.length ? `<div class="meta">変わる箱: ${esc(names.join('・'))}（橙の箱）</div>` : ''}${open}`;
   };
   const moreOf = (a) => {
     const b = a.brief ? [...BRIEF_KEYS, ['effect', '効果・影響']].map(([k, l]) => (isList(a.brief[k]) && a.brief[k].length ? `<div class="brief-h">${l}</div><ul>${a.brief[k].map((x) => `<li>${prText(x)}</li>`).join('')}</ul>` : '')).join('') : '';
@@ -3264,7 +3639,7 @@ ${(w.options || []).length ? `<div class="ans opts">${w.options.map(pick).join('
   const qbar = (q, owner, card = false) => {
     const x = (o.questions || {})[q.key] || { asks: [] };
     // 回答済（2026-12-08 ユーザー指示）: スレッドやチャットで答えたはずのカードを、選択肢を押さずに担当へ確かめさせる。どの選択肢にも数えない
-    const conf = card && x.confirm ? `<div class="qa-q qa-confirm"><b>確認中</b> スレッドで回答済と押した${x.confirm.at ? ` <span class="meta">${esc(noticeAt(x.confirm.at))}</span>` : ''}。担当が答えを確かめて反映するまで、このカードは残る</div>` : '';
+    const conf = card && x.confirm ? `<div class="qa-q qa-confirm"><b>確認中</b> スレッドで回答済と押した${x.confirm.at ? ` <span class="meta">${esc(noticeAt(x.confirm.at))}</span>` : ''}。${card === 'thread' ? '担当が受け取って人待ちを消すと、この行は消える' : '担当が答えを確かめて反映するまで、このカードは残る'}</div>` : '';
     const items = x.asks.map((a) => `<div class="qa-q"><b>質問</b> ${esc(a.q)}${a.at ? ` <span class="meta">${esc(noticeAt(a.at))}</span>` : ''}</div>`).join('')
       + (x.answer ? `<div class="qa-a"><b>答え</b> ${prText(x.answer)}${x.by ? ` <span class="meta">（${esc(x.by)}）</span>` : ''}</div>` : x.asks.length ? '<div class="meta qa-wait">担当スレッドが答えるのを待っている（答えはここに出る）</div>' : '');
     return `<div class="qa" data-q="${esc(q.key)}" data-q-ask="${esc(q.ask || '')}" data-q-owner="${esc(owner || '')}" data-q-thread="${esc(q.url || '')}">${conf}${items}<div class="qa-btns">${q.url ? `<a class="qa-open" href="${esc(safeHref(q.url))}">担当スレッド</a>` : ''}<button type="button" class="qa-ask">質問する</button>${card ? `<button type="button" class="qa-done"${x.confirm ? ' disabled' : ''} title="スレッドやチャットで答えたとき。担当が答えを確かめて反映する（どの選択肢にもならない）">${x.confirm ? '確認中' : '回答済'}</button>` : ''}</div></div>`;
@@ -3367,6 +3742,18 @@ export function arMissing(html, active) {
 //   cases   : カードの無い案件の人待ちのうち選択肢があるもの（選択肢の看板付き）。Action Required に出す
 //   noButton: ボタンが作れない人待ち（選択肢の無い案件の人待ち・案件の止まり・カードの無いスレッドの人待ち）。Action Required に出さず System Issues（nocard）へ
 //   stale   : 答えた印のあるカードなど（Action Required の外の Answered に畳む）
+// チャット・スレッドで人が答えたカードをステータスに書く（answer-put の中身）: answered・answers に足し、そのカードを名指しした waiting は空に
+export function answerApply(st, cardId, answer, today) {
+  const o = { ...st }; const id = String(cardId);
+  o.answered = [...new Set([...(isList(o.answered) ? o.answered : []), id])];
+  o.answers = { ...(o.answers && typeof o.answers === 'object' && !isList(o.answers) ? o.answers : {}), [id]: String(answer).replace(/[\r\n]+/g, ' ').trim().slice(0, 200) };
+  if (typeof o.waiting === 'string' && o.waiting.includes(id)) o.waiting = '';
+  if (today) o.updated = today;
+  return o;
+}
+// 「スレッドで待っている」行の鍵（質問・回答済の記録と同じ鍵）
+export const threadQKey = (w) => `thread-${w.code || (/thread=([\w-]+)/.exec(String(w.url || '')) || [])[1] || 'x'}`.slice(0, 80);
+export const CONFIRM_FOLD_H = 12;
 export function humanTurns(o) {
   const ap = o.approvals || { waiting: [], decided: [] };
   const { active, stale } = foldApprovals(ap.waiting, o.today, mergedOf(o.data, o.merged), o.answered);
@@ -3382,10 +3769,18 @@ export function humanTurns(o) {
   //   ・カードの無いマージ待ち PR（openPrs。hub 当番などが GitHub から読んだもの）
   const elsewhere = [];
   // empty（2026-12-08 人「対応待ちなのに開くと何もない」）: 一覧で入力待ちなのにカードも waiting も無いスレッドは、返事を問いの文で終えただけのことが多い。人には出さず System Issues（nocard）で統括に直させる
-  for (const w of threadWaits(o)) (w.blocked && w.url && !w.empty ? elsewhere : noButton).push({ kind: 'thread', w, text: w.waiting });
+  // confirming（2026-12-09 ユーザー「こういうのにも回答済ボタンをだしてほしい」）: 「スレッドで待っている」行で人が「回答済」を押したら、CONFIRM_FOLD_H 時間は数に入れず「確認中」に畳む。
+  //   担当が受け取って人待ちを消せば行ごと消える。時間が過ぎてもまだ待っていれば、押し間違いか届いていないので元の行に戻る
+  const confirming = []; const nowMs = Date.parse(o.now || '') || Date.now();
+  for (const w of threadWaits(o)) {
+    const x = { kind: 'thread', w, text: w.waiting };
+    if (!(w.blocked && w.url && !w.empty)) { noButton.push(x); continue; }
+    const at = Date.parse((((o.questions || {})[threadQKey(w)] || {}).confirm || {}).at || '');
+    (Number.isFinite(at) && at <= nowMs && nowMs - at < CONFIRM_FOLD_H * 36e5 ? confirming : elsewhere).push(x);
+  }
   // explain: カードの無いマージ待ち PR は「説明待ち」。担当が説明つきのカードを出すまで追跡として出すが、件数には入れない（判断待ちだけ数える。2026-12-08 ユーザー指示）
   const explain = prsWithoutCard(o.openPrs, all).map((r) => ({ kind: 'pr', r, text: `PR #${r.number} の説明待ち（カードが無い）: ${r.title}` }));
-  return { active, stale, cases, noButton, elsewhere, explain, n: active.length + cases.length + elsewhere.length };
+  return { active, stale, cases, noButton, elsewhere, confirming, explain, n: active.length + cases.length + elsewhere.length };
 }
 // スレッドのステータス: 役割の名前か、ファイル名（code の小文字）で引く
 const statusOf = (t, o) => (o.threads?.list || []).find((x) => statusOfThread(x, t));
@@ -3488,7 +3883,7 @@ export function pausedOf(dir) {
   for (const x of (j && Array.isArray(j.items) ? j.items : [])) if (x && x.name) out.push({ name: String(x.name), why: String(x.why || ''), since: String(x.since || ''), resume: String(x.resume || '') });
   let b = null; try { b = JSON.parse(readFileSync(join(dir, 'token_mode.json'), 'utf8')); } catch { /* ブレーキなし */ }
   const g = globalMode(dir); if (g === 'save') { const at = (readJsonFile(join(dir, 'token_modes.json')) || {}).modes?.all?.at; out.unshift({ name: '全体のトークン設定「つかうな」（hub 当番は 2 時間おき・全案件つかうな）', why: 'ダッシュボードの全体のボタン', since: String(at || ''), resume: 'ダッシュボードの全体のトークン設定で「ガンガン」か「だいじに」を押す' }); }
-  if (b && b.on !== false) out.unshift({ name: 'トークンの自動ブレーキ（全案件を「つかうな」）', why: b.reason || `週の見込み ${b.projected ?? '?'}%`, since: String(b.at || ''), resume: `週の見込みが ${b.threshold ?? 80}% を下回ると自動で解ける` });
+  if (b && b.on !== false && (b.mode || 'save') !== 'go') out.unshift({ name: `トークンのペース調整（全案件を「${STANCES[b.mode || 'save']?.name || 'つかうな'}」）`, why: b.reason || `週の見込み ${b.projected ?? '?'}%`, since: String(b.at || ''), resume: 'リセットの前後 1 時間で使い切る見込みに戻ると自動で解ける' });
   return out;
 }
 const mdOf = (iso) => { const m = /^\d{4}-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? `${Number(m[1])}/${Number(m[2])}` : ''; };
@@ -3590,7 +3985,7 @@ export function explainLine(log) {
 }
 // 最終更新の時刻（JST）。開いた端末の時計で STALE_BUILT_H 時間より古ければ赤くする（配信が止まっても人が気づける・2026-11-23 ユーザー指示）
 export const STALE_BUILT_H = 2; // ROOM_JS の中の「age > 2」と同じ値にしておく
-// extra: 最終更新の右に並べる小さな札（ダッシュボードの入口では今の全体のトークン設定。2026-12-08 ユーザー指示）
+// extra: 最終更新の右に並べる小さな印（ダッシュボードの入口では今の全体のトークン設定。2026-12-08 ユーザー指示）
 export function builtStamp(iso, extra = '') {
   const t = Date.parse(iso); if (!Number.isFinite(t)) return '';
   const stamp = `<div class="built" data-built="${esc(new Date(t).toISOString())}">最終更新 ${esc(noticeAt(new Date(t).toISOString()))}${extra ? '<span class="jst">（日本時間）</span>' : '（日本時間）'}</div>`;
@@ -3603,6 +3998,7 @@ function elsewhereRow(x, no, p) {
   if (x.kind === 'pr') { const ex = ((p.o.questions || {})[`pr-${x.r.number}`] || {}).explain;
     return `<div class="row turn track" data-elsewhere="pr-${esc(x.r.number)}"><div class="who"><span class="ord prog-tag" title="カードが出るまで追跡として出す。件数には入れない">説明待ち</span>${x.guess ? '<span class="guess" title="PR の説明に出したスレッドが無いので、変えたファイルから推定した">推定</span>' : ''}PR #${esc(x.r.number)}</div><div class="body"><div class="q">${esc(x.r.title)}</div><div class="meta">マージを待っている PR だが、何を決めればよいかのカードがまだ無い。${ex ? '担当に「何を・なぜ・押すとどうなる」を書いたカードを頼んだ。出たらこの行がカードに変わる' : '次の見回りで担当に説明つきのカードを頼む。出たらこの行がカードに変わる'}。急ぐなら下の「質問する」で聞ける。<a class="gh" href="${esc(safeHref(x.r.url))}">GitHub</a></div></div></div>`; }
   const w = x.w;
+  if (x.confirming) return `<div class="row turn track" data-elsewhere="thread-confirming"><div class="who"><span class="ord prog-tag" title="回答済を押した。担当が受け取るまで追跡として出す。件数には入れない">確認中</span>${esc(w.code ? `${w.code} ` : '')}${esc(w.label || w.role)}</div><div class="body"><div class="q">${esc(w.waiting)}</div></div></div>`;
   return `<div class="row turn" data-elsewhere="thread"><div class="who">${ord}${esc(w.code ? `${w.code} ` : '')}${esc(w.label || w.role)}</div><div class="body"><div class="q"><b>スレッドで待っている</b>: ${esc(w.waiting)}</div><div class="meta">判断カード・コマンドの実行・定期実行の変更などの許可（Allow / Deny）は、スレッドを開いて押す${w.updated ? `・${esc(String(w.updated).slice(0, 16).replace('T', ' '))} 時点` : ''}</div></div></div>`;
 }
 export function renderRoom(data, cfg, opt0) {
@@ -3616,9 +4012,8 @@ export function renderRoom(data, cfg, opt0) {
   const reg = o.registry;
   const turns = [
     ...active.map((a) => ({ a, q: { key: a.id, url: a.thread, ask: a.ask }, place: placeOf({ url: a.thread, role: a.from, from: a.from, case: a.case, id: a.id }, reg) })),
-    ...[...ap.errors, ...(o.registry?.errors || [])].map((e) => ({ html: `<div class="row turn"><b>承認待ちの一覧</b>　読めない: ${esc(e)}</div>`, place: null })),
     ...(ht.elsewhere || []).map((x) => { const place = x.kind === 'thread' ? placeOf({ code: x.w.code, role: x.w.role, url: x.w.url, project: x.w.project }, reg) : x.kind === 'pr' ? prPlace(x.r, reg, c.pr_owners) : null; const y = { ...x, guess: !!(place && place.guess) };
-      return { html: (no2) => elsewhereRow(y, no2, p), place, q: x.kind === 'pr' ? { key: `pr-${x.r.number}`, url: x.r.thread || '', ask: `PR #${x.r.number}: ${x.r.title}` } : { key: `thread-${x.w.code || (/thread=([\w-]+)/.exec(String(x.w.url || '')) || [])[1] || 'x'}`.slice(0, 80), url: x.w.url, ask: x.w.waiting } }; }),
+      return { html: (no2) => elsewhereRow(y, no2, p), place, q: x.kind === 'pr' ? { key: `pr-${x.r.number}`, url: x.r.thread || '', ask: `PR #${x.r.number}: ${x.r.title}` } : { key: threadQKey(x.w), url: x.w.url, ask: x.w.waiting }, done: x.kind === 'thread' ? 'thread' : false }; }),
     ...ht.cases.map((x) => ({ q: { key: `case-${x.d.theme}`.slice(0, 80), url: x.w.link || '', ask: x.w.ask }, html: p.turns({ ...x.d, enabled: true, waiting: [x.w], errors: [], stops: [] }, x.d.graph ? p.link('案件のページを開く', caseHref(x.d.theme)) : '').join('\n'), place: placeOf({ case: x.d.theme, project: x.d.brief?.project === undefined ? '' : String(x.d.brief.project) }, reg) })),
   ];
   // 押した後の進行中（数に入れない・組の最後に 1 行ずつ）
@@ -3628,13 +4023,15 @@ export function renderRoom(data, cfg, opt0) {
   // 説明待ちの PR（数に入れない・番号なし・終わるまで追跡として出す。2026-12-08 ユーザー指示）
   turns.push(...(ht.explain || []).map((x) => { const place = prPlace(x.r, reg, c.pr_owners); const y = { ...x, guess: !!(place && place.guess) };
     return { track: true, html: () => elsewhereRow(y, 0, p), place, q: { key: `pr-${x.r.number}`, url: x.r.thread || '', ask: `PR #${x.r.number}: ${x.r.title}` } }; }));
+  // 「回答済」を押した「スレッドで待っている」行（数に入れない・番号なし・確認中）
+  turns.push(...(ht.confirming || []).map((x) => ({ track: true, html: () => elsewhereRow({ ...x, confirming: true }, 0, p), place: placeOf({ code: x.w.code, role: x.w.role, url: x.w.url, project: x.w.project }, reg), q: { key: threadQKey(x.w), url: x.w.url, ask: x.w.waiting }, done: 'thread' })));
   let no = 0;
   // プロジェクトごとに畳む（Projects と同じ形）。見出しの右に件数
   // hot=true（Action Required）: 件数のある組を開いておく。並びは registry の順（P0→P4）のまま（2026-12-06 ユーザー指示）
   const grouped = (items, one, key, all = false, hot = false) => { const gs = groupByPlace(items, reg, all); return gs.map((g, gi) => `<details class="row proj prj" id="${key}-${esc(g.code || gi)}" data-fold="${key}-${esc(g.code || g.name || gi)}"${hot && (g.count || g.prog) ? ' open' : ''}><summary><h3>${g.code ? `<span class="code">${esc(g.code)}</span>` : ''}${esc(g.name)}${labelTag((reg?.projects || []).find((x) => (x.code || x.id) === g.code))}</h3><span class="meta"><b class="cnt${g.count ? ' hot' : ''}">${g.count}</b> 件</span></summary>\n${g.count ? '' : '<div class="meta">人の番はありません</div>\n'}${g.threads.map((t) => `${t.key ? `<div class="grp-t">${t.code ? `<span class="code">${esc(t.code)}</span>` : ''}${esc(t.role || t.code)}<span class="meta">${t.items.filter((x) => !x.prog && !x.track).length} 件</span></div>\n` : ''}${t.items.map(one).join('\n')}`).join('\n')}</details>`).join('\n'); };
   // どの行にも「担当スレッド」「質問する」と、届いた質問・答え（行の本文の最後へ差し込む）
-  const withQ = (html, x) => { if (!x.q || !QKEY.test(String(x.q.key || ''))) return html; const i = html.lastIndexOf('</div></div>'); return i < 0 ? html : `${html.slice(0, i)}${p.qbar(x.q, x.place ? x.place.tcode || x.place.pcode : '', !!x.a)}${html.slice(i)}`; };
-  const turnHtml = grouped(turns, (x) => withQ(x.prog ? p.progress(x.prog) : x.a ? p.approval(x.a, ++no) : typeof x.html === 'function' ? x.html(++no) : x.html, x), 'ar', true, true);
+  const withQ = (html, x) => { if (!x.q || !QKEY.test(String(x.q.key || ''))) return html; const i = html.lastIndexOf('</div></div>'); return i < 0 ? html : `${html.slice(0, i)}${p.qbar(x.q, x.place ? x.place.tcode || x.place.pcode : '', x.a ? true : x.done || false)}${html.slice(i)}`; };
+  const turnHtml = grouped(turns, (x) => withQ(x.prog ? p.progress(x.prog) : x.a ? p.approval(x.a, ++no) : typeof x.html === 'function' ? x.html(x.track ? 0 : ++no) : x.html, x), 'ar', true, true);
   // 止まり（AI 側）: 人の番ではないので数に入れない。あるときだけ節を出す
   //   いまも続いているものだけを数え、解決済み（中身は片付き、カードの印だけ遅れている等）は Action Required の済みのカードと同じく畳む
   const lapses = openLapses(o.lapses); const lapsesDone = (o.lapses || []).filter((x) => x.resolved);
@@ -3682,7 +4079,7 @@ export function renderRoom(data, cfg, opt0) {
   const rows0 = [...projects, ...(loose.length ? [`<details class="row proj prj" data-fold="p-unset"><summary><h3>プロジェクト未設定</h3><span class="meta">案件 ${loose.length}</span></summary><div class="pin"><div class="meta">条件ファイル（brief.yaml）に <code>project: &lt;プロジェクトの code&gt;</code> と <code>threads: [&lt;スレッドの code&gt;]</code> を足すと、そのプロジェクトの下に出る</div>${loose.map(caseRow).join('\n')}</div></details>`] : [])];
   // プロジェクト間の連絡（hub/mail）は「決まったこと」の下に畳んで置く（2026-11-30 ユーザー指示）
   const mb = o.mail || { open: [], done: [] }; const nMail = mb.open.length + mb.done.length;
-  const mailRow = nMail ? [`<div class="row"><details class="more" data-fold="mail"><summary>Project間連絡 ${nMail} 件${mb.open.length ? `（open ${mb.open.length}）` : ''}${mb.open.filter((r) => mailStalled(r, mb.now)).length ? `　<b class="age">止まり ${mb.open.filter((r) => mailStalled(r, mb.now)).length}</b>` : ''}</summary>${mailHtml(mb, c.file_base ? (f) => p.fileHref(`${c.hub_path || 'tazuna/hub'}/${f}`) : null)}</details></div>`] : [];
+  const mailRow = nMail ? [`<div class="row"><details class="more" data-fold="mail"><summary>Project間連絡 ${nMail} 件${mb.open.length ? `（やりとり中 ${mb.open.length}・未読 ${mb.open.filter((r) => !byLedger(r) && (r.status || 'open') === 'open').length}）` : ''}${mb.open.filter((r) => mailStalled(r, mb.now)).length ? `　<b class="age">止まり ${mb.open.filter((r) => mailStalled(r, mb.now)).length}</b>` : ''}</summary>${mailHtml(mb, c.file_base ? (f) => p.fileHref(`${c.hub_path || 'tazuna/hub'}/${f}`) : null)}</details></div>`] : [];
   const rows = [...rows0, ...(stray.length ? [`<div class="row"><details class="more"><summary>決まったこと ${stray.length} 件（案件の外）</summary>${p.decided(stray)}</details></div>`] : []), ...mailRow];
   // concept.md: 「## 見出し」「- 項目」「文」を書いた順に出す。「---」より上はいつも見せ、下は畳む
   const md = (text) => {
@@ -3705,7 +4102,11 @@ export function renderRoom(data, cfg, opt0) {
   // 成果物: 道具ごとに主なもの 3 つまで。残り（4 つ目以降と more）は畳む
   const lk = (l) => `<div class="lk">${p.link(l.label, l.href)}${l.note ? `　<span class="meta">${esc(l.note)}</span>` : ''}</div>`;
   // 説明者レポート: explain.json（tazuna-explain の build --log）に載った説明ページを自動で並べる（新しい順）。URL は pack.url か explain_base＋id
-  const exps = ((o.explain || {}).packs || []).filter((x) => x.url || c.explain_base).slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).map((x) => ({ label: x.title || x.id, href: x.url || `${c.explain_base}${x.id}/`, note: `${x.date || ''}${x.steps ? ` · ${x.steps} 段` : ''}` }));
+  // 新しい順は updated（日時）で、無い古い行は date。行に「更新 N 回 · MM/DD HH:MM · 何を直したか」、24 時間以内は「新」（2026-12-09 P4 の依頼）
+  const expAt = (x) => String(x.updated || x.date || '');
+  const jst = (iso) => { const d = new Date(Date.parse(iso) + 9 * 3600e3); return Number.isNaN(d.getTime()) ? '' : `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
+  const fresh = (x) => x.updated && (o.now ? Date.parse(o.now) : Date.now()) - Date.parse(x.updated) < 24 * 3600e3;
+  const exps = ((o.explain || {}).packs || []).filter((x) => x.url || c.explain_base).slice().sort((a, b) => expAt(b).localeCompare(expAt(a))).map((x) => ({ label: `${fresh(x) ? '新 ' : ''}${x.title || x.id}`, href: x.url || `${c.explain_base}${x.id}/`, note: x.updated ? [`更新 ${x.builds || 1} 回`, jst(x.updated), x.note || ''].filter(Boolean).join(' · ') : `${x.date || ''}${x.steps ? ` · ${x.steps} 段` : ''}` }));
   const sections = [...(c.sections || []), ...(exps.length ? [{ title: '説明者レポート', links: exps }] : [])].map((s) => { const all = s.links || []; const rest = [...all.slice(3), ...(s.more || [])]; return `<div class="row"><div class="sec-title">${esc(s.title)}</div>${all.slice(0, 3).map(lk).join('')}${rest.length ? `<details class="more"><summary>ほか ${rest.length} 件</summary>${rest.map(lk).join('')}</details>` : ''}</div>`; });
   // 3 役と承認条件の働きぶり: 記録から数えた物差しと、改善案のカードの数（待ち・決まった）
   const tot = (k, f) => data.reduce((a, d) => a + ((d.roles && d.roles[k] && d.roles[k][f]) || 0), 0);
@@ -3853,7 +4254,7 @@ export function renderCase(d, cfg, opt) {
     p.sec('sheets', '05', 'Sheets', sheetBlock(sheets, opt?.sheetStates, p.link) || '<div class="row none">この案件の計画シートは無い。</div>'),
     p.sec('process', '06', 'Process', d.proc ? `<div class="cols">${who.map(([id, label]) => { const x = d.proc.nodes.find((y) => y.id === id) || {}; return `<div${x.props && x.props.state === 'now' ? ' class="on"' : ''}><div class="k">${label}</div><div class="t">${esc(x.sublabel || '')}</div></div>`; }).join('')}</div><details class="more"><summary>図を開く（Observer・Fast loop・Slow loop）</summary><div class="figbox">${svg(d.proc)}</div><div class="links">${open('process')}</div></details>` : ''),
     p.sec('files', '07', 'Files', `<div class="cols files">${rep ? `<a href="${esc(safeHref(rep))}"><div class="t">レポート</div><div class="k">読む</div></a>` : '<div><div class="t none">レポート</div><div class="k">まだ無い</div></div>'}<a href="${esc(p.fileHref(d.files.brief))}"><div class="t">条件ファイル</div><div class="k">目的・予算・任せる範囲</div></a><a href="${esc(p.fileHref(d.files.plan))}"><div class="t">計画ファイル</div><div class="k">問いと分岐</div></a><a href="${esc(p.fileHref(d.files.status))}"><div class="t">状態ファイル</div><div class="k">合否・決定・マージ</div></a></div>`),
-    p.sec('token', '08', 'Token', stanceButtonsHtml(d.theme, opt?.usage?.token?.stances?.[d.theme] || { mode: 'careful', from: 'default' }) + (opt?.usage?.token?.effect?.[d.theme] ? `<div class="row"><div class="k">効き目</div><div class="t">${effectLines(opt.usage.token.effect[d.theme]).map((l) => esc(l.replace(/^効き目: /, ""))).join("<br>")}</div></div>` : '') + '<div class="meta">構えは、自動ブレーキ > 入口の全体のボタンとここのボタン（後で押した方）> brief.yaml の token_mode > 既定の順で効く。ボタンは次の hub 当番（1 時間以内）で反映される。</div>'),
+    p.sec('token', '08', 'Token', stanceButtonsHtml(d.theme, opt?.usage?.token?.stances?.[d.theme] || { mode: 'careful', from: 'default' }) + (opt?.usage?.token?.effect?.[d.theme] ? `<div class="row"><div class="k">効き目</div><div class="t">${effectLines(opt.usage.token.effect[d.theme]).map((l) => esc(l.replace(/^効き目: /, ""))).join("<br>")}</div></div>` : '') + '<div class="meta">トークン設定は、自動ブレーキ > 入口の全体のボタンとここのボタン（後で押した方）> brief.yaml の token_mode > 既定の順で効く。ボタンは次の hub 当番（1 時間以内）で反映される。</div>'),
   ].join('\n');
   const script = c.reply_script && /^[\w./-]+$/.test(String(c.reply_script)) ? `<script src="${esc(c.reply_script)}"></script>` : '';
   const toc = [['charter', 'Charter', 0], ['cond', 'Conditions', (d.grades && d.grades.proposals.length) || 0], ['turn', 'Action Required', turns.length], ['plan', 'Plan', 0], ['decided', 'Decisions', 0], ['sheets', 'Sheets', 0], ['process', 'Process', 0], ['files', 'Files', 0], ['token', 'Token', 0]];
@@ -4058,7 +4459,24 @@ export function auditInputs(dir, today) {
   const threads = loadThreads(dir);
   const registry = withCases(loadRegistry(dir), data, threads.list);
   const patrol = loadPatrol(dir); const ops = loadOps(dir);
-  return { ideas: loadIdeas(dir), oldFiles: oldFilesOf(dir), approvals, data, threads, registry, answered: answeredFor(dir, patrol, approvals, threads), today, live: loadLive(dir, threads), patrol, merged: mergedOf(data, [...loadMerged(dir), ...mergedFromGit(dir, (approvals.waiting || []).map((x) => x.pr))]), ops, duties: opsStatus(ops, { dir, patrol, threads, registry }), mail: openMailOf(dir, registry), seen: seenOf(dir, registry), e2e: e2eAuditOf(dir) };
+  return { ideas: loadIdeas(dir), oldFiles: oldFilesOf(dir), staleOutputs: staleOutputsOf(dir), approvals, data, threads, registry, answered: answeredFor(dir, patrol, approvals, threads), today, live: loadLive(dir, threads), patrol, merged: mergedOf(data, [...loadMerged(dir), ...mergedFromGit(dir, (approvals.waiting || []).map((x) => x.pr))]), ops, duties: opsStatus(ops, { dir, patrol, threads, registry }), mail: openMailOf(dir, registry), seen: seenOf(dir, registry), e2e: e2eAuditOf(dir) };
+}
+// 成果物の欄の最終版（room.json の sections[].scan と links[].src・2026-12-09 人「古いレポートはちゃんと整理する」）:
+// scan（リポジトリ直下からの「フォルダ/*」）の下にあるのに、どのリンクの src にもならないフォルダ＝古い版の残り。src が無いのは載せた先が消えた
+export function staleOutputsOf(dir) {
+  let secs = []; try { secs = JSON.parse(readFileSync(join(dir, 'room.json'), 'utf8')).sections || []; } catch { return []; }
+  if (!secs.some((s) => s.scan || (s.links || []).some((l) => l.src))) return [];
+  let root; try { root = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return []; }
+  const out = [];
+  for (const s of secs) {
+    const srcs = (s.links || []).map((l) => l.src).filter(Boolean).map((x) => String(x).replace(/\/+$/, ''));
+    for (const x of srcs) if (!existsSync(join(root, x))) out.push({ section: s.title, path: x, why: 'missing' });
+    for (const g of [].concat(s.scan || [])) {
+      const base = String(g).replace(/\/\*$/, '').replace(/\/+$/, ''); const d = join(root, base); if (!existsSync(d)) continue;
+      for (const e of readdirSync(d, { withFileTypes: true })) { if (!e.isDirectory()) continue; const x = `${base}/${e.name}`; if (!srcs.some((y) => y === x || y.startsWith(`${x}/`))) out.push({ section: s.title, path: x, why: 'old' }); }
+    }
+  }
+  return out.slice(0, 20);
 }
 // 引っ越し前の置き場所（room.json の old_dirs。置き場所からの相対パス）に残ったファイル
 export function oldFilesOf(dir) {
@@ -4094,10 +4512,10 @@ export function roomInputs(dir, today, mergedFile, now) {
   const opsDecl = loadOps(dir); const duties = opsStatus(opsDecl, { dir, patrol, threads: ths, registry, now: nowFor(now, today) });
   const openPrs = process.env.TAZUNA_NO_GH ? [] : openPrsFromGh(dir, nowFor(now, today)); // カードの無いマージ待ち PR（2026-12-07 human_turn）
   const prOwners = (readJsonFile(join(dir, 'room.json')) || {}).pr_owners;
-  const lapses = audit({ ideas: loadIdeas(dir), oldFiles: oldFilesOf(dir), now: nowFor(now, today), patrol, openPrs, pr_owners: prOwners, approvals, threads: ths, registry, data, live, merged, answered, today, duties, mail: openMailOf(dir, registry), seen: seenOf(dir, registry) }); // mail・seen も（2026-12-06: CLI の audit にだけあり、ダッシュボードと台帳に読まれない mail が出ていなかった）
+  const lapses = audit({ ops: opsDecl, ideas: loadIdeas(dir), oldFiles: oldFilesOf(dir), staleOutputs: staleOutputsOf(dir), now: nowFor(now, today), patrol, openPrs, pr_owners: prOwners, approvals, threads: ths, registry, data, live, merged, answered, today, duties, mail: openMailOf(dir, registry), seen: seenOf(dir, registry) }); // mail・seen も（2026-12-06: CLI の audit にだけあり、ダッシュボードと台帳に読まれない mail が出ていなかった）
   // 説明の記録（tazuna-explain の build --log / collect が書く）。無ければ空
   let explain = { packs: [], ratings: [] }; try { if (existsSync(join(dir, 'explain.json'))) explain = JSON.parse(readFileSync(join(dir, 'explain.json'), 'utf8')); } catch { /* 読めなければ空のまま */ }
-  return { today, now: nowFor(now, today), approvals, data, threads: ths, registry, merged, answered, live, lapses, sheetStates: sheetStatesMap, reverts, delegation, explain, duties, openPrs };
+  return { today, now: nowFor(now, today), questions: loadQuestions(dir, ths), approvals, data, threads: ths, registry, merged, answered, live, lapses, sheetStates: sheetStatesMap, reverts, delegation, explain, duties, openPrs };
 }
 // 使用量メーター（上の数字欄）: GitHub は usage ブランチ、Claude はコミットと定期実行の宣言と手入力から（usage.mjs）。読めなくても作るのは止めない
 function roomUsage(dir, cfg, now) {
@@ -4106,7 +4524,7 @@ function roomUsage(dir, cfg, now) {
   let github = null; let claude = null;
   try { github = loadGithub(dir, c); } catch { /* 無い */ }
   try { claude = loadClaude(dir, dir, { now: at, c, duties, places: sheetPlaces(dir) }); } catch { /* git なし */ }
-  // トークン: セッションごとの実測（usage ブランチの claude.json）の今週の内訳と、今の構え
+  // トークン: セッションごとの実測（usage ブランチの claude.json）の今週の内訳と、今のトークン設定
   let token = null;
   try {
     const rows = loadClaudeRows(dir, c, false);
@@ -4114,7 +4532,7 @@ function roomUsage(dir, cfg, now) {
     const tb = tokenBreakdown(rows, c, at, weekPct);
     const brake = readJsonFile(join(dir, 'token_mode.json'));
     const gl = tokenStanceOf(dir, 'all', c);
-    token = { ...tb, brake: !!(brake && brake.on !== false), stance: STANCES[gl.mode].name, global: gl, stances: {} };
+    token = { ...tb, brake: !!(brake && brake.on !== false), brakeMode: brake?.mode || 'save', brakeWhy: brake?.reason || '', stance: STANCES[gl.mode].name, global: gl, stances: {} };
     token.effect = {};
     const ss = tokenSessions(dir);
     for (const t of existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(join(dir, d.name, 'brief.yaml'))).map((d) => d.name) : []) {
@@ -4218,9 +4636,9 @@ export function mailCloseCheck(oldText, newText, path = '') {
   return '';
 }
 
-// ---- トークンの構え（2026-12-04 計画シート token_budget_20261204）----
+// ---- トークン設定（2026-12-04 計画シート token_budget_20261204）----
 // セッションの実測は毎日 1 回、Haiku の定期実行が list_events で読み、token-add で usage ブランチの claude.json に足す。
-// ここは「どのセッションが誰か」の一覧・案件ごとの構えの決め方・自動ブレーキ・ボタンの反映。
+// ここは「どのセッションが誰か」の一覧・案件ごとのトークン設定の決め方・自動ブレーキ・ボタンの反映。
 const readJsonFile = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 // 集めるセッション: registry のスレッドの session・スレッドのステータスの session。同じ session は 1 件
 // brief.yaml の threads: から「スレッドの code → 案件」（registry に cases が無いスレッドも案件に結び付ける）
@@ -4245,7 +4663,7 @@ export function tokenSessions(dir) {
   for (const st of th.list) add({ session: st.session || '', label: st.role, project: '', case: byCode[String(st.id || '').toUpperCase()] || '', thread: st.id, kind: isScheduled(null, st) ? 'duty' : 'thread' });
   return out;
 }
-// 案件（brief.yaml のある場所）か、registry のスレッドの code か。構えの材料を集める。code が all なら全体のトークン設定（全体のボタン > 既定）
+// 案件（brief.yaml のある場所）か、registry のスレッドの code か。トークン設定の材料を集める。code が all なら全体のトークン設定（全体のボタン > 既定）
 export function tokenStanceOf(dir, code, c, o = {}) {
   const name = String(code || ''); const brake = readJsonFile(join(dir, 'token_mode.json'));
   const tm = o.file || readJsonFile(join(dir, 'token_modes.json')) || {}; const modes = tm.modes || {}; const aiAll = tm.ai || {};
@@ -4258,7 +4676,7 @@ export function tokenStanceOf(dir, code, c, o = {}) {
   let ai = null; for (const k of keys) if (k && aiAll[k]?.mode) { ai = aiAll[k]; break; }
   return effectiveStance({ brake: br, all, button, buttonAt, ai, brief, rules: thread?.rules?.token_mode || null }, c);
 }
-// AI が案件の構えを決める（token-ai）: token_modes.json の ai.<案件> に { mode, at, why, under: その時の全体のトークン設定 }。全体のトークン設定が変わると古い判断は効かない（AI が token-plan で決め直す）
+// AI が案件のトークン設定を決める（token-ai）: token_modes.json の ai.<案件> に { mode, at, why, under: その時の全体のトークン設定 }。全体のトークン設定が変わると古い判断は効かない（AI が token-plan で決め直す）
 export function setAiStance(dir, target, mode, why, now = new Date().toISOString()) {
   const f = join(dir, 'token_modes.json'); const cur = readJsonFile(f) || {}; const g = cur.modes?.all?.mode || '';
   if (!aiAllowed(g || 'careful', mode)) throw new Error(`全体のトークン設定 ${g || '未設定（既定 careful）'} のとき AI が付けてよいのは ${AI_RANGE[g || 'careful'].join('・')}`);
@@ -4267,7 +4685,7 @@ export function setAiStance(dir, target, mode, why, now = new Date().toISOString
   writeFileSync(f, `${JSON.stringify({ note: cur.note || TOKEN_MODES_NOTE, modes: cur.modes || {}, ai }, null, 2)}\n`);
   return ai[target];
 }
-// AI が決める材料（token-plan）: 全体のトークン設定・AI が付けてよい構え・案件ごとの今の構えと決め手・人が選んだか・優先・締切・人待ち・今週の費用
+// AI が決める材料（token-plan）: 全体のトークン設定・AI が付けてよいトークン設定・案件ごとの今のトークン設定と決め手・人が選んだか・優先・締切・人待ち・今週の費用
 export function tokenPlan(dir, c, now = new Date().toISOString()) {
   const gl = tokenStanceOf(dir, 'all', c); const tm = readJsonFile(join(dir, 'token_modes.json')) || {}; const g = tm.modes?.all?.mode || '';
   const cases = existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(join(dir, d.name, 'brief.yaml'))).map((d) => d.name) : [];
@@ -4284,11 +4702,70 @@ export function tokenPlan(dir, c, now = new Date().toISOString()) {
 export function globalMode(dir) { const m = (readJsonFile(join(dir, 'token_modes.json')) || {}).modes?.all?.mode; return STANCES[m] ? m : null; }
 // 自動ブレーキ 1 回: 見込みが上限以上ならオン。オンになった・解けたときだけファイルを書き、知らせる 1 行を返す（変わらなければ null）
 export function tokenBrakeStep(dir, estimate, c, now) {
-  const f = join(dir, 'token_mode.json'); const was = existsSync(f); const b = tokenBrake(estimate, globalMode(dir) === 'go' ? { ...c, brake_pct: null } : c);
-  if (b.on && !was) { writeFileSync(f, `${JSON.stringify({ mode: 'save', on: true, at: now, projected: b.projected, threshold: b.threshold, reason: `週の見込み ${b.projected}% が ${b.threshold}% 以上` }, null, 2)}\n`); return { ...b, line: `トークンの自動ブレーキをかけた: 週の見込み ${b.projected}%（上限 ${b.threshold}%）。全案件を「つかうな」にした。解除は見込みが下がったとき自動` }; }
-  if (!b.on && was) { rmSync(f); return { ...b, line: `トークンの自動ブレーキを解いた: 週の見込み ${b.projected ?? '不明'}%（${b.threshold === null ? '全体のトークン設定がガンガン' : `上限 ${b.threshold}%`}）。案件ごとの構えに戻った` }; }
+  const f = join(dir, 'token_mode.json'); const prev = readJsonFile(f); const was = prev && prev.on !== false ? prev.mode : null;
+  const b = tokenBrake(estimate, estimate?.method !== 'slope' && globalMode(dir) === 'go' ? { ...c, brake_pct: null } : c); // 送った % の見込み（ペース調整）は全体のボタンがガンガンでも動く（2026-12-09 人の目標「リセットの前後 1 時間で使い切る」が上）。前の方法の見込みはガンガンなら切る
+  if (b.on && b.mode !== was) { writeFileSync(f, `${JSON.stringify({ mode: b.mode, on: true, at: now, projected: b.projected, gap_h: b.gap_h ?? null, threshold: b.threshold, reason: b.reason }, null, 2)}\n`); return { ...b, line: `トークンのペース調整: ${b.reason}。全案件を「${STANCES[b.mode].name}」にした（知らせるだけ・ボタンより強い）` }; }
+  if (!b.on && was) { rmSync(f); return { ...b, line: `トークンのペース調整を解いた: ${b.reason || `見込み ${b.projected ?? '不明'}%`}。案件ごとのトークン設定に戻った` }; }
   return { ...b, line: null };
 }
+// 余裕のときの案件の候補（2026-12-09 計画シート usage_suggest_20261209・人「週の前半は不要。週の後半から、使う側に入ったら提案」）:
+//   週の後半で、ペース調整が「ガンガン」（リセットまでに使い切れない見込み）のときだけ、残りに収まる候補を 3 件まで選び、カード 1 枚（候補＋見送る）にする。1 日 1 枚まで
+//   材料: System Issues・止めた案件・IDEA（まだ誰も拾っていないもの）・週のまとめの深掘り候補・トークン効率の見直し。目安の使用量（週の %）は SUGGEST_COST（room.json usage.suggest_cost で上書き）
+export const SUGGEST_COST = { issues: 5, paused: 15, idea: 10, weekly: 8, tokens: 5 };
+const SUGGEST_KIND = { issues: 'System Issues', paused: '止めた案件', idea: 'IDEA', weekly: '週のまとめ', tokens: '仕組みの改善' };
+const shortTitle = (x, n = 24) => { const t = String(x || '').replace(/[`*#]/g, '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n)}…` : t; };
+export function suggestSources(dir, o = {}) {
+  const out = []; const cost = { ...SUGGEST_COST, ...(o.cost || {}) };
+  if (o.issues > 0) out.push({ kind: 'issues', title: `System Issues の ${o.issues} 件を片付ける`, cost: cost.issues });
+  for (const d of existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter((x) => x.isDirectory()) : []) {
+    const f = join(dir, d.name, 'brief.yaml'); if (!existsSync(f)) continue; const raw = readFileSync(f, 'utf8');
+    const en = /^enabled:\s*false(.*)$/m.exec(raw); if (!en || /終え|完了/.test(en[1])) continue; // 止めた案件だけ（終えたものは出さない）
+    let b = {}; try { b = parseBrief(raw) || {}; } catch { continue; }
+    out.push({ kind: 'paused', title: `再開: ${shortTitle(b.goal, 22)}`, project: b.project || '', cost: cost.paused, ref: d.name });
+  }
+  const ideas = join(dir, 'ideas');
+  for (const d of existsSync(ideas) ? readdirSync(ideas).sort().reverse() : []) {
+    const f = join(ideas, d, 'note.md'); if (!existsSync(f)) continue; const t = readFileSync(f, 'utf8');
+    if (!/^status:\s*new\s*$/m.test(t)) continue; const h = (/^#\s+(.+)$/m.exec(t) || [])[1]; if (!h) continue;
+    out.push({ kind: 'idea', title: shortTitle(h.replace(/^P\d+\s+/, '')), project: (/^to:\s*(P\d+)/m.exec(t) || [])[1] || '', cost: cost.idea, ref: d });
+  }
+  const wk = o.weekly || join(dir, '..', '..', 'outputs', 'research', 'weekly');
+  const last = existsSync(wk) ? readdirSync(wk).filter((x) => /^\d{4}-W\d{2}\.md$/.test(x)).sort().pop() : null;
+  if (last) { const t = readFileSync(join(wk, last), 'utf8'); const sec = (/^##\s*深掘り候補\s*$([\s\S]*?)(?=^##\s|$(?![\s\S]))/m.exec(t) || [])[1] || '';
+    sec.split('\n').map((l) => (/^\s*[-*]\s+(.+)$/.exec(l) || [])[1]).filter(Boolean).forEach((x) => out.push({ kind: 'weekly', title: `調べる: ${shortTitle(x, 22)}`, cost: cost.weekly, ref: last })); }
+  out.push({ kind: 'tokens', title: 'トークン効率を見直す（重い作業を軽くする）', cost: cost.tokens });
+  return out.filter((x) => !CARD_JARGON.test(x.title));
+}
+// 出すか・何を出すか。出さないときは { skip: 理由 }
+export function suggestCard(estimate, brake, sources, o = {}) {
+  const now = o.now || new Date().toISOString(); const t = Date.parse(now);
+  if (!estimate || estimate.method !== 'slope' || !estimate.reset_at || !estimate.graph) return { skip: '送った % の見込みが無い' };
+  const ws = Number(estimate.graph.ws); const end = Date.parse(estimate.reset_at);
+  if (!(end > ws) || (t - ws) / (end - ws) < 0.5) return { skip: '週の前半（候補は週の後半から）' };
+  if (!brake || brake.mode !== 'go') return { skip: '使い切る見込み（ペース調整がガンガンでない）' };
+  const left = Math.max(0, 100 - Math.round(Number(estimate.projected)));
+  const fit = sources.filter((x) => x.cost <= left); if (!fit.length) return { skip: `残り ${left}% に収まる候補が無い` };
+  const pick = []; const order = ['issues', 'paused', 'idea', 'weekly', 'tokens'];
+  for (const k of order) { const x = fit.find((y) => y.kind === k); if (x && pick.length < 3) pick.push(x); }
+  for (const x of fit) if (pick.length < 3 && !pick.includes(x)) pick.push(x);
+  const day = new Date(t + 9 * HOUR_MS).toISOString().slice(0, 10); const id = `p0-token-suggest-${day.replace(/-/g, '')}`;
+  if (o.exists && o.exists(id)) return { skip: '今日はもう出した' };
+  const use = pick.reduce((a, x) => Math.max(a, x.cost), 0);
+  return { card: {
+    id, from: 'P0 hub-duty', ask: `余りそうな使用量（目安 ${left}%）で始める案件を選ぶ`,
+    options: [...pick.map((x) => x.title), '見送る'],
+    then: [...pick.map((x) => `始める（目安 ${x.cost}%）。担当の統括が進め方を決めて立ち上げる`), '今日は何も足さない。明日また残りを見て出す'],
+    recommended: 0, reason: '残りに収まり、効き目が大きい順に並べた',
+    purpose: 'リセットまでに使い切れない分を、役に立つ案件に回すため',
+    detail: pick.map((x, i) => `- 候補 ${i + 1}: ${SUGGEST_KIND[x.kind]}${x.project ? `（${x.project}）` : ''}・目安 ${x.cost}%`).join('\n'),
+    brief: { now: [`リセットまでに ${Math.round(Number(estimate.projected))}% まで使う見込み`, `使い残しの目安は ${left}%`],
+      issue: ['使い残した分は次の週に持ち越せない'],
+      plan: ['残りに収まる候補を 3 件まで出す', '選んだものだけ始める（このカードが承認）'],
+      effect: [`効果: 使い残し ${left}% のうち最大 ${use}% を使える`, '影響: カードは 1 日 1 枚まで'] },
+    diagram: { base: 'screen-dashboard', focus: ['turn', 'idea'] }, chat: 'none', // 定期実行が出すのでチャットの判断カードは無い（答えは受け取り箱から P0 の統括へ届く）
+    since: day, state: 'waiting' }, picks: pick, left };
+}
+const HOUR_MS = 3600000;
 // 定期実行の間引き（全体のトークン設定で決める。定期実行そのものは書き換えない＝人の許可が要らない）。skip なら理由の 1 行、回すなら null
 //   hub-duty: つかうな のときは偶数時（UTC）の回だけ回す（= 2 時間おき）
 export function tokenGate(dir, role, c, now) {
@@ -4296,11 +4773,11 @@ export function tokenGate(dir, role, c, now) {
   if (role === 'hub-duty' && st.mode === 'save' && h % 2 === 1) return `間引き: 全体のトークン設定が「つかうな」（${STANCE_FROM[st.from]}）なので hub 当番は 2 時間おき。この回（UTC ${h} 時）は休む`;
   return null;
 }
-// 秘書の伝言の「構え: …」（mail/<P>/*.md）。時刻は頭の at（無ければファイル名の日付）。秘書の写しの PR は自動でマージされるので、人の承認は要らない
+// 秘書の伝言の「トークン設定: …」（mail/<P>/*.md）。時刻は頭の at（無ければファイル名の日付）。秘書の写しの PR は自動でマージされるので、人の承認は要らない
 export function stanceMailOf(dir) {
   const out = []; const mail = join(dir, 'mail'); if (!existsSync(mail)) return out;
   for (const P of readdirSync(mail)) { let fs = []; try { fs = readdirSync(join(mail, P)).filter((x) => x.endsWith('.md')); } catch { continue; }
-    for (const f of fs) { const text = readFileSync(join(mail, P, f), 'utf8'); if (!/^\s*(?:[-*]\s*)?構え[:：]/m.test(text) || !parseTokenMode(text)) continue;
+    for (const f of fs) { const text = readFileSync(join(mail, P, f), 'utf8'); if (!/^\s*(?:[-*]\s*)?(?:トークン設定|構え)[:：]/m.test(text) || !parseTokenMode(text)) continue;
       const at = (/^at:\s*["']?([0-9T:\-+.Z ]{10,})/m.exec(text) || [])[1] || `${f.slice(0, 10)}T00:00:00Z`; if (Number.isNaN(Date.parse(at))) continue;
       out.push({ path: `mail/${P}/${f}`, at: new Date(Date.parse(at)).toISOString().replace(/\.\d{3}Z$/, 'Z'), text }); } }
   return out;
@@ -4318,7 +4795,7 @@ export function applyTokenModes(dir, records, known, o = {}) {
   if (done.length && !o.dry) writeFileSync(f, `${JSON.stringify({ note: cur.note || TOKEN_MODES_NOTE, modes, ...(cur.ai ? { ai: cur.ai } : {}) }, null, 2)}\n`);
   return { done, skipped, file: { ...cur, modes } };
 }
-// 構えの記録（受け口の枝 token_mode/*.md と秘書の mail の「構え:」）を読む。rdir があればそのフォルダ（試し用）
+// トークン設定の記録（受け口のブランチ token_mode/*.md と秘書の mail の「トークン設定:」）を読む。rdir があればそのフォルダ（試し用）
 export function tokenRecords(dir, ref = 'origin/review-replies', rdir = null) {
   const sub = `${sheetPlaces(dir).replies}token_mode/`; let recs = [];
   if (rdir) recs = (existsSync(join(rdir, 'token_mode')) ? readdirSync(join(rdir, 'token_mode')) : []).map((n) => ({ path: n, at: recordAt(n), text: readFileSync(join(rdir, 'token_mode', n), 'utf8') }));
@@ -4329,7 +4806,7 @@ export function tokenRecords(dir, ref = 'origin/review-replies', rdir = null) {
   return [...recs, ...stanceMailOf(dir)];
 }
 export function tokenKnown(dir) { const reg = loadRegistry(dir); const codes = new Set(reg.projects.flatMap((p) => p.threads.map((t) => String(t.code || '').toLowerCase()).filter(Boolean))); return (t) => t === 'all' || codes.has(String(t).toLowerCase()) || (/^[\w.-]+$/.test(t) && existsSync(join(dir, t, 'brief.yaml'))); }
-export const TOKEN_MODES_NOTE = 'ダッシュボードのボタンで選んだ構え（auto.mjs token-mode-apply が書く）。対象は案件の名前かスレッドの code。all は入口の「全体のトークン設定」。ai は AI が全体のトークン設定の範囲で付けた案件の構え（token-ai。under はその時の全体のトークン設定）';
+export const TOKEN_MODES_NOTE = 'ダッシュボードのボタンで選んだトークン設定（auto.mjs token-mode-apply が書く）。対象は案件の名前かスレッドの code。all は入口の「全体のトークン設定」。ai は AI が全体のトークン設定の範囲で付けた案件のトークン設定（token-ai。under はその時の全体のトークン設定）';
 // 案件のトークンの効き目（案件ページ・turn）: セッションの費用を起床・マージ・済んだ問いで割り、lean_since（型を入れた日）の前後に分ける
 export function caseEffect(dir, theme, rows, sessions, c) {
   const st = readJsonFile(join(dir, theme, 'status.json')) || {}; const pl = readJsonFile(join(dir, theme, 'plan.json')) || {};
@@ -4425,7 +4902,7 @@ export function addProjectSheet(dir, P, name, label) {
 }
 export function main(argv) {
   const opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
-  const flags = new Set(['--dir', '--run', '--targets', '--triggers', '--today', '--out', '--config', '--request', '--merged', '--now', '--context', '--root', '--records', '--path', '--to', '--prev', '--snap', '--answer', '--reset', '--host', '--port', '--replies-dir', '--ref', '--prefix', '--fallback', '--verify-url', '--reply', '--name', '--label', '--paths', '--trigger', '--purpose', '--url']);
+  const flags = new Set(['-m', '--message', '--project', '--every', '--dir', '--run', '--targets', '--triggers', '--today', '--out', '--config', '--request', '--merged', '--now', '--context', '--root', '--records', '--path', '--to', '--prev', '--snap', '--answer', '--reset', '--host', '--port', '--replies-dir', '--ref', '--prefix', '--fallback', '--verify-url', '--reply', '--name', '--label', '--paths', '--trigger', '--purpose', '--url']);
   const rest = argv.filter((a, i) => !flags.has(a) && !flags.has(argv[i - 1]));
   const [cmd, theme, ...files] = rest;
   const dir = opt('--dir') || DEFAULT_DIR;
@@ -4459,7 +4936,7 @@ export function main(argv) {
     if (st.rest) L.push(`休む（AI の判断: ${st.why || '理由なし'}）。この回は進めず、ステータスに「休み中」と書いて終わる`);
     let bm = null; try { bm = parseBrief(readFileSync(join(dir, theme, 'brief.yaml'), 'utf8')).models; } catch { /* 無い */ }
     const m = autoModels(st.mode, bm);
-    L.push(`モデル（構え ${STANCES[st.mode].name}）: ${Object.entries(m).map(([k, v]) => `${AUTO_ROLES[k]} ${v}`).join('・')}。研究・Evaluator・説明者（作る）は Agent ツールのサブエージェントに model を付けて出し、要約 5 行だけ受け取る`);
+    L.push(`モデル（トークン設定 ${STANCES[st.mode].name}）: ${Object.entries(m).map(([k, v]) => `${AUTO_ROLES[k]} ${v}`).join('・')}。研究・Evaluator・説明者（作る）は Agent ツールのサブエージェントに model を付けて出し、要約 5 行だけ受け取る`);
     let rows = []; try { rows = loadClaudeRows(dir, c, false); } catch { /* 無い */ }
     const ss = tokenSessions(dir); const ctxArg = Number(opt('--context'));
     const mine = [...ss.filter((x) => x.case === theme).map((x) => x.session), ...rows.filter((r) => r.case === theme || String(r.label || '').split(/\s+/).includes(theme)).map((r) => r.session)];
@@ -4523,6 +5000,13 @@ export function main(argv) {
       open.forEach((x) => console.log(`■ ${x.path}${recordCard(x.path) ? `（カード ${recordCard(x.path)}）` : ''}`));
       return r.errors.length ? 1 : 0;
     } catch (e) { console.error(`誤り: ${e.message}`); return 1; }
+  }
+  if (cmd === 'ledger-put') { // 秘書の台帳をその場で書き直す: ledger-put --text <説明文のファイル> --commit "<%cI> <%h>" [--repo <owner/repo>]。鍵・台帳が無ければ何もしない（0 で終わる）。書けなかった時だけ 1
+    const tf = opt('--text'); if (!tf || !existsSync(tf)) { console.error('使い方: node auto.mjs ledger-put --text <説明文のファイル> --commit "<%cI> <%h>" [--repo <owner/repo>]'); return 2; }
+    const r = ledgerPut(readFileSync(tf, 'utf8'), { commit: opt('--commit') || '', repo: opt('--repo') || '' });
+    if (r.ok) { console.log(`✓ 秘書の台帳を書き直した（${r.at || '今'}）`); return 0; }
+    if (r.skip) { console.log(`- 台帳はその場で書かない: ${r.skip}`); return 0; }
+    console.log(`✗ ${r.error}（定期の写しが次の回に写す）`); return 1;
   }
   if (cmd === 'ledger') { // 写しを確かめた印（台帳を書く役が毎回。変わらなかった回も残す）
     const now = opt('--now') || new Date().toISOString();
@@ -4633,6 +5117,35 @@ export function main(argv) {
     else if (changed && !argv.includes('--preview')) { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, 'setup.json'), `${JSON.stringify({ answers: cur.answers, server: cur.server, places: cur.places }, null, 2)}\n`); }
     return 0;
   }
+  if (cmd === 'link-repo') { // 別のリポジトリのセッションへ台帳の道具をつなぐ: link-repo <そのリポジトリ> [--project P2]
+    const repo = resolve(theme || ''); if (!existsSync(join(repo, '.git'))) { console.log(`✗ ${repo} は git のリポジトリでない`); return 1; }
+    const r = linkRepo(repo, resolve(dir), fileURLToPath(import.meta.url), String(opt('--project') || '').toUpperCase());
+    if (r.changed) writeFileSync(r.file, r.text); console.log(`${r.changed ? '✓' : '・'} ${r.file} の印（tazuna:link）の間${r.changed ? 'を書いた' : 'は今のまま'}。そのリポジトリのセッションはこれで台帳の道具を絶対パスで呼べる`); return 0;
+  }
+  if (cmd === 'land') { // 1 台完結の PC で変更を入れる: land -m "<文>" <ファイル…>（自動の種類は検査して main へ・それ以外は別ブランチ＋カード）
+    const top = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8' }).trim(); const msg = opt('-m') || opt('--message');
+    const fs0 = argv.slice(argv.indexOf('land') + 1).filter((x, i, a) => !x.startsWith('-') && !['-m', '--message', '--dir'].includes(a[i - 1])).map((f) => resolve(f));
+    if (!msg || !fs0.length) { console.log('使い方: land --dir <hub> -m "<文>" <ファイル…>'); return 2; }
+    const plan = landPlan(top, dir, fs0); if (!plan.items.length) { console.log('・変わったファイルが無い'); return 0; }
+    if (plan.auto) { const bad = landChecks(top, dir, plan); if (bad.length) { console.log(`✗ 自動の種類だが検査が落ちた（直してからもう一度）:\n  ${bad.join('\n  ')}`); return 1; }
+      const r = commitRetry(top, msg, plan.items.map((x) => join(top, x.file))); console.log(r.ok ? `✓ 自動でマージしてよい種類（${[...new Set(plan.items.map((x) => x.kind))].join('・')}）。検査を通して main にコミットした` : `✗ ${r.error}`); return r.ok ? 0 : 1; }
+    const r = landBranch(top, plan.items.map((x) => x.file), msg); if (!r.ok) { console.log(`✗ ${r.error}`); return 1; }
+    console.log(`・人に聞く変更（${plan.other.slice(0, 3).join('・')}${plan.other.length > 3 ? ' ほか' : ''}）。ブランチ ${r.branch} にコミットし、作業ツリーからは外した`);
+    console.log(`次: カードを出す（approvals/<id>.json に "branch": "${r.branch}", "sha": "${r.sha}", "merge_on": "<入れる選択肢>"）。人がボタンで押すと手元のサーバーが main へ入れてブランチを消す`); return 0;
+  }
+  if (cmd === 'commit') { // コミット（ほかのセッションの書き込み中は待って入れ直す）: commit -m "<文>" [ファイル…]
+    const top = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8' }).trim(); const msg = opt('-m') || opt('--message');
+    if (!msg) { console.log('使い方: commit --dir <hub> -m "<文>" [ファイル…]'); return 2; }
+    const fs0 = argv.slice(argv.indexOf('commit') + 1).filter((x, i, a) => !x.startsWith('-') && !['-m', '--message', '--dir'].includes(a[i - 1])).map((f) => resolve(f));
+    const r = commitRetry(top, msg, fs0); console.log(r.ok ? `✓ コミットした${r.tries > 1 ? `（${r.tries} 回目）` : ''}` : `✗ ${r.error}`); return r.ok ? 0 : 1;
+  }
+  if (cmd === 'serve-autostart') { // ダッシュボードのサーバーをログオン時に起こすスクリプトを <hub>/.local/ に書き、登録の 1 行を出す（登録は人。OS の設定のため）
+    let root = '.'; try { root = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { /* git なし */ }
+    const su = loadSetup(dir); const r = serveAutostart(dir, { root, host: opt('--host') || (su.answers.dashboard === 'workstation' ? '0.0.0.0' : ''), port: opt('--port') || '', replies: argv.includes('--replies') });
+    mkdirSync(dirname(r.file), { recursive: true }); writeFileSync(r.file, r.text); if (!/\.cmd$/.test(r.file)) { try { execFileSync('chmod', ['+x', r.file]); } catch { /* 無くてもよい */ } }
+    console.log(`✓ ${r.file} を書いた（ダッシュボードのサーバー${argv.includes('--replies') ? 'と受け口の見張り' : ''}を、セッションと関係なく動かす）`);
+    console.log(`次（人が 1 回）: ログオン時に起こすよう登録する\n  ${r.register}\n確かめる: ${r.check}　（今すぐ立てるなら ${r.file} を 1 回開く）`); return 0;
+  }
   if (cmd === 'serve') { // 手元のサーバー: /room/（ダッシュボード・1 分ごとに作り直す）・/sheets/（server.sheets）・POST /api/reply（.local/replies/ へ）
     const cur = loadSetup(dir); const host = opt('--host') || cur.server.host; const port = Number(opt('--port') || cur.server.port);
     const srv = serve({ dir, host, port, server: { host, port }, build: (o) => buildRoom(dir, o, opt('--config'), new Date().toISOString().slice(0, 10)), onApproval: (text, path) => { markDelivered(dir, path); return deliverLocal(dir, applyApproval(dir, `---\nlocal: 1\n---\n\n${text}\n`, path, '', new Date().toISOString(), true)); } }); // 押した答えはその場でカードを決め、担当のプロジェクトの箱へ答えを置き、担当のアプリのセッションへ名前で送る
@@ -4666,14 +5179,14 @@ export function main(argv) {
     if (!Array.isArray(rows)) { console.error('使い方: node auto.mjs token-add <rows.json>（[{ at, session, label, project, case, thread, kind, cost, by_model, context }]）'); return 2; }
     const now = opt('--now') || new Date().toISOString();
     const git = (args, input) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
-    try { git(['fetch', '-q', 'origin', `+refs/heads/${c.branch}:refs/remotes/origin/${c.branch}`]); } catch { /* 枝がまだ無い */ }
+    try { git(['fetch', '-q', 'origin', `+refs/heads/${c.branch}:refs/remotes/origin/${c.branch}`]); } catch { /* ブランチがまだ無い */ }
     const merged = mergeRows(loadClaudeRows(dir, c, false), rows, c, now);
     const body = `${JSON.stringify({ updated_at: now, rows: merged })}\n`;
     if (argv.includes('--dry-run')) { console.log(`rows ${merged.length}（書かない）`); return 0; }
     try {
       const blob = git(['hash-object', '-w', '--stdin'], body).trim();
       let parent = ''; try { parent = git(['rev-parse', '-q', '--verify', `refs/remotes/origin/${c.branch}`]).trim(); } catch { /* 初回 */ }
-      // github.json も同じ枝にあるので残す（ツリーに足す）
+      // github.json も同じブランチにあるので残す（ツリーに足す）
       let other = ''; try { other = git(['ls-tree', `origin/${c.branch}`]); } catch { /* 無い */ }
       const entries = other.split('\n').filter((l) => l && !l.endsWith(`\t${c.claude_file}`)).map((l) => `${l}\n`).join('') + `100644 blob ${blob}\t${c.claude_file}\n`;
       const tree2 = git(['mktree'], entries).trim();
@@ -4682,19 +5195,19 @@ export function main(argv) {
     } catch (e) { console.error(`置けなかった: ${String(e.stderr || e.message).slice(0, 200)}`); return 1; }
     console.log(`✓ ${c.branch}:${c.claude_file} に ${rows.length} 行を足した（全部で ${merged.length} 行）`); return 0;
   }
-  if (cmd === 'token-mode') { // token-mode <案件の名前かスレッドの code>: 今の構えとその決まりを出す（スレッドは起動のときに読んで従う）
+  if (cmd === 'token-mode') { // token-mode <案件の名前かスレッドの code>: 今のトークン設定とその決まりを出す（スレッドは起動のときに読んで従う）
     if (!theme) { console.error('使い方: node auto.mjs token-mode <案件の名前かスレッドの code> [--dir tazuna/hub] [--no-fetch]'); return 2; }
     const c = usageConfig(readJsonFile(join(dir, 'room.json')) || {});
-    // すぐ効く（2026-12-06 計画シート secretary_ideas4_20261206 ④）: main に入るのを待たず、受け口の新しいボタンの記録と秘書の「構え:」も読む（読めなければ main のまま）
-    let file = null; if (!argv.includes('--no-fetch')) { try { try { execFileSync('git', ['fetch', '-q', 'origin', 'review-replies'], { cwd: dir, stdio: 'ignore', timeout: 30000 }); } catch { /* 古いまま読む */ } const r = applyTokenModes(dir, tokenRecords(dir, opt('--ref') || 'origin/review-replies', opt('--replies-dir')), tokenKnown(dir), { dry: true }); if (r.done.length) { file = r.file; console.log(`（main にまだ入っていないボタン・秘書の構えを先に効かせた: ${r.done.join('・')}）`); } } catch { /* 受け口が無い */ } }
+    // すぐ効く（2026-12-06 計画シート secretary_ideas4_20261206 ④）: main に入るのを待たず、受け口の新しいボタンの記録と秘書の「トークン設定:」も読む（読めなければ main のまま）
+    let file = null; if (!argv.includes('--no-fetch')) { try { try { execFileSync('git', ['fetch', '-q', 'origin', 'review-replies'], { cwd: dir, stdio: 'ignore', timeout: 30000 }); } catch { /* 古いまま読む */ } const r = applyTokenModes(dir, tokenRecords(dir, opt('--ref') || 'origin/review-replies', opt('--replies-dir')), tokenKnown(dir), { dry: true }); if (r.done.length) { file = r.file; console.log(`（main にまだ入っていないボタン・秘書のトークン設定を先に効かせた: ${r.done.join('・')}）`); } } catch { /* 受け口が無い */ } }
     const st = tokenStanceOf(dir, theme, c, { file }); console.log(`${theme}\n${stanceText(st).trimEnd()}`);
     if (st.mode === 'save') console.log(`- 文脈が ${Math.round(c.fat_tokens / 10000)} 万トークンを超えたら、要点をステータスに書いて新しいスレッドへ移る（統括に頼む）`);
     return 0;
   }
-  if (cmd === 'token-plan') { // AI が案件の構えを決める材料: 全体のトークン設定・付けてよい構え・案件ごとの今・人が選んだか・優先・締切・人待ち・費用。決めたら token-ai で書く
+  if (cmd === 'token-plan') { // AI が案件のトークン設定を決める材料: 全体のトークン設定・付けてよいトークン設定・案件ごとの今・人が選んだか・優先・締切・人待ち・費用。決めたら token-ai で書く
     const c = usageConfig(readJsonFile(join(dir, 'room.json')) || {}); const pl = tokenPlan(dir, c, opt('--now') || new Date().toISOString());
     if (argv.includes('--json')) { console.log(JSON.stringify(pl, null, 1)); return 0; }
-    console.log(`全体のトークン設定: ${STANCES[pl.global].name}（${STANCE_FROM[pl.global_from]}）${pl.brake ? '・自動ブレーキ中（AI の判断は効かない）' : ''}\nAI が付けてよい構え: ${pl.range.join('・')}（rest = 休む。件数は決めない。本当に要るものだけ進める）\n人が案件のボタンで選んだ案件（★）は変えない。決めたら: node auto.mjs token-ai <案件> <構え> --why "<理由 1 行>"（token_modes.json だけの PR は自動でマージしてよい）`);
+    console.log(`全体のトークン設定: ${STANCES[pl.global].name}（${STANCE_FROM[pl.global_from]}）${pl.brake ? '・自動ブレーキ中（AI の判断は効かない）' : ''}\nAI が付けてよいトークン設定: ${pl.range.join('・')}（rest = 休む。件数は決めない。本当に要るものだけ進める）\n人が案件のボタンで選んだ案件（★）は変えない。決めたら: node auto.mjs token-ai <案件> <トークン設定> --why "<理由 1 行>"（token_modes.json だけの PR は自動でマージしてよい）`);
     for (const x of pl.cases) console.log(`${x.human ? '★' : '-'} ${x.case}: 今 ${x.mode}（${STANCE_FROM[x.from]}${x.why ? `: ${x.why}` : ''}）${x.enabled ? '' : '・止めてある'}${x.priority !== null ? `・優先 ${x.priority}` : ''}${x.deadline ? `・締切 ${x.deadline}` : ''}・残りの問い ${x.open}（人待ち ${x.waiting_human}）${x.updated ? `・最後 ${String(x.updated).slice(0, 10)}` : ''}${x.cost !== null ? `・費用 $${x.cost}` : ''}`);
     return 0;
   }
@@ -4710,20 +5223,30 @@ export function main(argv) {
     if (opt('--projected') !== null) est = { projected: Number(opt('--projected')) };
     else { try { let duties = []; try { duties = JSON.parse(readFileSync(join(dir, 'operations.json'), 'utf8')).duties || []; } catch { /* 宣言なし */ } est = loadClaude(dir, dir, { now, c, duties, places: sheetPlaces(dir) }); } catch { /* git なし */ } }
     const r = tokenBrakeStep(dir, est, c, now);
-    if (r.line) console.log(r.line); else console.error(`変わらない（見込み ${r.projected ?? '不明'}%・上限 ${r.threshold}%・ブレーキ ${r.on ? 'オン' : 'オフ'}）`);
+    if (r.line) console.log(r.line); else console.error(`変わらない（${r.reason || `見込み ${r.projected ?? '不明'}%`}・ペース調整 ${r.on ? STANCES[r.mode]?.name : 'なし'}）`);
     return 0;
+  }
+  if (cmd === 'token-suggest') { // 余裕のときの案件の候補: 出すときだけカードを --out（既定は一時フォルダ）に書き、そのパスを 1 行出す。出さないときは理由を標準エラーへ（--now で試せる）
+    const c = usageConfig(readJsonFile(join(dir, 'room.json')) || {}); const now = opt('--now') || new Date().toISOString();
+    let est = null; try { let duties = []; try { duties = JSON.parse(readFileSync(join(dir, 'operations.json'), 'utf8')).duties || []; } catch { /* 宣言なし */ } est = loadClaude(dir, dir, { now, c, duties, places: sheetPlaces(dir) }); } catch { /* git なし */ }
+    let issues = 0; try { issues = audit({ ...auditInputs(dir, now.slice(0, 10)), now }).length; } catch { /* 読めない */ }
+    const room = readJsonFile(join(dir, 'room.json')) || {};
+    const r = suggestCard(est, tokenBrake(est, c), suggestSources(dir, { issues, cost: room.usage?.suggest_cost }), { now, exists: (id) => existsSync(join(dir, 'approvals', `${id}.json`)) });
+    if (r.skip) { console.error(`出さない: ${r.skip}`); return 0; }
+    const out = opt('--out') || join(mkdtempSync(join(tmpdir(), 'suggest-')), `${r.card.id}.json`);
+    writeFileSync(out, `${JSON.stringify(r.card, null, 1)}\n`); console.log(out); return 0;
   }
   if (cmd === 'token-gate') { // token-gate <役>: 全体のトークン設定で、この回を休むか。休むなら 1 行を出す（何も出なければ回す）。--now で試せる
     const c = usageConfig(readJsonFile(join(dir, 'room.json')) || {}); const line = tokenGate(dir, theme, c, opt('--now') || new Date().toISOString());
     if (line) console.log(line); else console.error('回す');
     return 0;
   }
-  if (cmd === 'token-mode-apply') { // ボタンの記録（受け口の枝 token_mode/*.md の target・mode）を token_modes.json へ反映。変わったら 1 行ずつ出す
+  if (cmd === 'token-mode-apply') { // ボタンの記録（受け口のブランチ token_mode/*.md の target・mode）を token_modes.json へ反映。変わったら 1 行ずつ出す
     let recs = []; try { recs = tokenRecords(dir, opt('--ref') || 'origin/review-replies', opt('--replies-dir')); } catch (e) { console.error(`受け口を読めなかった: ${String(e.message).split('\n')[0]}`); return 1; }
     const r = applyTokenModes(dir, recs, tokenKnown(dir));
     r.skipped.forEach((x) => console.error(`・読み飛ばし ${x}`));
-    r.done.forEach((x) => console.log(`構えを変えた: ${x}`));
-    if (!r.done.length) console.error('変わった構えは無い');
+    r.done.forEach((x) => console.log(`トークン設定を変えた: ${x}`));
+    if (!r.done.length) console.error('変わったトークン設定は無い');
     return 0;
   }
   if (cmd === 'inbox') { // 統括の宿題: inbox <P1 など>。何も書き換えない。宿題があれば 1・無ければ 0
@@ -4731,19 +5254,50 @@ export function main(argv) {
     const inp = auditInputs(dir, today); const P = String(theme).toUpperCase().split('-')[0];
     let settled = null; // 運用のプロジェクト（P0）の受け取り箱: ボタンの記録をその場で決めて配信する（指示文の WAKE replies に頼らない）
     if (argv.includes('--mark') && P === 'P0' && !argv.includes('--no-settle')) { const host = e2eOrigin(dir); const t = opt('--now') || new Date().toISOString(); settled = settleReplies(dir, { now: t, verifyUrl: host ? `${host}/api/verify` : '', prs: process.env.TAZUNA_NO_GH ? [] : openPrsFromGh(dir, t) }); }
-    const marked = argv.includes('--mark') ? markMailRead(dir, P, opt('--now') || new Date().toISOString()) : null; // 受け取り箱: 読んだ印と起きた記録
-    const b = inboxOf(P, { ...inp, today, now: nowFor(opt('--now'), today), mail: loadMail(dir, P), ideas: loadIdeas(dir) });
-    if (marked) b.marked = marked;
+    const marked = argv.includes('--mark') ? markMailRead(dir, P, opt('--now') || new Date().toISOString(), { noHand: argv.includes('--no-hand') }) : null; // 受け取り箱: 読んだ印と起きた記録
+    // 受け取りの確定（2026-12-09・やめるときは --no-claim）: 読んだ印の PR を道具がその場でマージして「この回が受け取った」を確かにする。ほぼ同時に起きた別の回は同じファイルでぶつかってマージできず、
+    //   その回は渡さずに終える（先にマージできた 1 つの回だけが渡す）。GitHub が無い所（ローカル型）では何もしない
+    let claim = null; let mine = marked;
+    if (marked && !argv.includes('--no-claim') && !process.env.TAZUNA_NO_GH) {
+      const sh = (c, a, cwd = dir) => String(execFileSync(c, a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 }));
+      let top = ''; let slug = ''; try { top = sh('git', ['rev-parse', '--show-toplevel']).trim(); slug = (/github\.com[:/]([^/]+\/[^/.\s]+?)(?:\.git)?\s*$/.exec(sh('git', ['remote', 'get-url', 'origin'])) || [])[1] || ''; } catch { /* git・リモートが無い */ }
+      const rel = top ? relative(top, join(resolve(dir), 'mail')).split('\\').join('/') : '';
+      // 作業中の変更がある作業ツリーでは何もしない（受け取り箱の作業ツリーは mail の印だけが変わる）
+      const clean = () => { try { return sh('git', ['status', '--porcelain'], top).split('\n').filter((l) => l.trim()).every((l) => l.slice(3).replace(/^"|"$/g, '').startsWith(rel)); } catch { return false; } };
+      if (slug && clean()) {
+        for (let k = 0; k < 2 && !(claim && claim.ok); k++) {
+          try {
+            if (k) { sh('git', ['fetch', '-q', 'origin', 'main'], top); sh('git', ['checkout', '-q', '--detach', 'origin/main'], top); mine = markMailRead(dir, P, new Date().toISOString(), { noHand: argv.includes('--no-hand') }); if (!mine.length) { sh('git', ['checkout', '-q', '--', rel], top); claim = { ok: false, pr: claim ? claim.pr : 0 }; break; } }
+            if (!sh('git', ['status', '--porcelain', '--', rel], top).trim()) { claim = { ok: true, pr: 0 }; break; }
+            const br = `claude/inbox-${P.toLowerCase()}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+            sh('git', ['checkout', '-q', '-b', br], top); sh('git', ['add', '-A', '--', rel], top); sh('git', ['commit', '-q', '-m', `${P} 受け取り箱: 読んだ印と起きた記録`], top); sh('git', ['push', '-q', 'origin', `HEAD:refs/heads/${br}`], top);
+            const n = JSON.parse(sh('gh', ['api', '-X', 'POST', `repos/${slug}/pulls`, '-f', `title=${P} 受け取り箱: 読んだ印と起きた記録`, '-f', `head=${br}`, '-f', 'base=main', '-f', 'body=受け取り箱の道具（inbox --mark --claim）が付けた、mail の読んだ印・E2E の返事・起きた記録だけ。'])).number;
+            let ok = false; for (let j = 0; j < 3 && !ok; j++) { try { ok = JSON.parse(sh('gh', ['api', '-X', 'PUT', `repos/${slug}/pulls/${n}/merge`, '-f', 'merge_method=squash'])).merged === true; } catch (e) { if (/conflict/i.test(String(e.stderr || e.stdout || e.message))) break; execFileSync('sleep', ['3']); } }
+            claim = { ok, pr: n };
+            if (!ok) { try { sh('gh', ['api', '-X', 'PATCH', `repos/${slug}/pulls/${n}`, '-f', 'state=closed']); } catch { /* 閉じられなくても中身の無い PR は数えない */ } }
+          } catch (e) { claim = { ok: false, pr: 0, why: String(e.stderr || e.message).trim().split('\n').pop().slice(0, 120) }; }
+        }
+        try { sh('git', ['fetch', '-q', 'origin', 'main'], top); sh('git', ['checkout', '-q', '--detach', 'origin/main'], top); } catch { /* 手元の版で続ける */ }
+        if (claim && !claim.ok) mine = [];
+      }
+    }
+    const b = inboxOf(P, { ...inp, today, now: nowFor(opt('--now'), today), mail: loadMail(dir, P), ideas: loadIdeas(dir) }); b.now = nowFor(opt('--now'), today);
+    if (marked) b.marked = mine;
+    if (argv.includes('--mark')) markOthers(b.mail, mine || [], b.now);
+    if (claim) console.log(claim.ok ? `■ 受け取った（読んだ印${claim.pr ? `の PR #${claim.pr} を道具がマージ済み` : 'は増えていない'}）。手順 3 の印の PR は、この後に付ける渡した印・返事の分だけでよい` : `■ ほかの回が先に受け取った（読んだ印の PR がぶつかった${claim.why ? `・${claim.why}` : ''}）。この回は渡さない・知らせない。下の一覧に「→ 必ず渡す」が無ければ、何も書かずに終える`);
     b.sent = sentAsks(dir, P);
     if (settled && (settled.decided.length || settled.skipped.length || settled.error || settled.asked.length)) process.stdout.write(`■ ボタンの決定（道具が済ませた）: 決めた ${settled.decided.length} 件${settled.asked.length ? `・質問と説明の依頼 ${settled.asked.length} 件を担当の箱へ` : ''}${settled.pr ? `・PR #${settled.pr} をマージ` : ''}${settled.merged.length ? `・カードの PR ${settled.merged.map((m) => `#${m.pr}${m.ok ? ' マージ' : `（${m.why}）`}`).join('・')}` : ''}${settled.deployed ? `・配信 ${settled.deployed}` : ''}${settled.skipped.length ? `・見送り ${settled.skipped.length} 件` : ''}${settled.error ? `・✗ ${settled.error}` : ''}。${settled.error && (settled.files || []).length ? `道具の PR が途中で止まった${settled.pr ? `（#${settled.pr} が開いていればそれをマージ）` : ''}。main に無ければ、次のファイルを全部、この回の PR に入れてマージする（1 つも落とさない。答えの mail を落とすと担当へ届かない）:\n${settled.files.map((f) => `    ${f}`).join('\n')}` : 'この件で AI がすることは無い'}\n`);
     { const su = loadSetup(dir); if (su.answers.receiver === 'server' && ['local', 'workstation'].includes(su.answers.dashboard)) b.local = `${dir}/${LOCAL}/replies/`; }
     if (argv.includes('--json')) console.log(JSON.stringify(b, null, 1)); else process.stdout.write(inboxText(b));
+    if (argv.includes('--no-hand')) { const left = b.mail.filter((m) => (m.status || 'open') === 'open' && handKind(m)).length; console.log(`■ 渡す道具の無い回（--no-hand）: 渡す相手のいる mail ${left} 件は読んだ印を付けずに残した。次の回（渡す道具のある回）が拾う。この回は印の PR だけ出して終える`); }
     return b.answers.length + b.mail.length + b.ideas.length ? 1 : 0;
   }
   if (cmd === 'audit') { // 止まり（AI 側）を出す。何も書き換えない。終わりのコードはいつも 0
     try {
-      const inp = auditInputs(dir, today);
-      const items = audit({ ...inp, now: nowFor(opt('--now'), today) });
+      const inp = auditInputs(dir, today); const tNow = nowFor(opt('--now'), today);
+      // 開いている PR も見る（ダッシュボードと同じ数え方にする。2026-12-09: 画面と CLI で件数が食い違った）
+      const openPrs = process.env.TAZUNA_NO_GH ? [] : openPrsFromGh(dir, tNow);
+      const items = audit({ ...inp, now: tNow, openPrs, pr_owners: (readJsonFile(join(dir, 'room.json')) || {}).pr_owners });
       if (argv.includes('--json')) console.log(JSON.stringify(items, null, 1));
       else process.stdout.write(auditText(items));
     } catch (e) { console.error(`誤り: ${e.message}`); }
@@ -4823,6 +5377,22 @@ export function main(argv) {
     if (opt('--out')) writeFileSync(opt('--out'), r.text); else process.stdout.write(r.text);
     return 0;
   }
+  if (cmd === 'base-fig') { // 基準図の変わる箱に色を付けた図（graph JSON）を書く: base-fig <基準図の id> --focus a,b [--label id=1行目\\n2行目]… [--edge from,to,文]… --out <json>
+    //   計画シート・説明の図は新しく描かず、基準図にこれで色を付ける（今と案の 2 枚）。続けて diagram_shot.mjs で絵にする
+    let root = opt('--root'); if (!root) { try { root = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { root = ''; } }
+    const it = loadDiagrams(dir, root).items.find((x) => x.id === argv[1]);
+    if (!it || !it.src || !existsSync(it.src)) { console.log(`✗ 基準図「${argv[1] || ''}」が無い（auto.mjs diagrams で一覧）`); return 1; }
+    const g = JSON.parse(readFileSync(it.src, 'utf8')); const ids = new Set((g.nodes || []).map((n) => n.id));
+    const all = (k) => argv.flatMap((x, i) => (x === k && argv[i + 1] ? [argv[i + 1]] : []));
+    const focus = String(opt('--focus') || '').split(',').filter(Boolean);
+    const labels = Object.fromEntries(all('--label').map((x) => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1).replace(/\\n/g, '\n')]; }));
+    const edges = all('--edge').map((x) => { const [from, to, ...l] = x.split(','); return { from, to, label: l.join(',') }; });
+    const bad = [...focus, ...Object.keys(labels), ...edges.flatMap((e) => [e.from, e.to])].filter((x) => !ids.has(x));
+    if (bad.length) { console.log(`✗ 基準図「${it.title}」に無い箱: ${[...new Set(bad)].join('・')}（箱: ${[...ids].join('・')}）`); return 1; }
+    if (!opt('--out')) { console.log('✗ --out <json> が要る'); return 1; }
+    writeFileSync(opt('--out'), JSON.stringify(baseFig(g, focus, { labels, edges }), null, 1));
+    console.log(`✓ ${opt('--out')}（基準図「${it.title}」・変わる箱 ${focus.length}）。次: diagram_shot.mjs で絵にする`); return 0;
+  }
   if (cmd === 'diagrams') { // 基準図の台帳を検査し、一覧を出す: diagrams [--root <リポジトリの頭>]（重複・図の実在）
     let root = opt('--root'); if (!root) { try { root = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { root = ''; } }
     const dg = loadDiagrams(dir, root);
@@ -4857,6 +5427,16 @@ export function main(argv) {
     r.copied.forEach((f) => console.log(`✓ ${f}`)); (r.ideas || []).forEach((f) => console.log(`✓ ideas/${f}/note.md（IDEA）`)); r.skipped.forEach((f) => console.log(`✗ ${f}`)); console.log(r.copied.length ? `次: この ${r.copied.length} 件だけの PR を作り、mail-close が 0 ならマージ → ring open` : (r.ideas || []).length ? '' : '写すものなし');
     if ((r.ideas || []).length) console.log(`次: IDEA ${r.ideas.length} 件は mail と別の PR（ideas/ だけ・merge-ideas）でマージし、統括へ「新しい IDEA: <題>。担当を決めて taken・taken_by を書く」と渡す（to があればその P が候補）`); return r.skipped.length ? 1 : 0;
   }
+  if (cmd === 'sync') { // 取り込み: sync [ブランチ…]（既定 main review-replies）。止まらない取り方（syncRefs）。取れなくても手元の版で続ける
+    const refs = [theme, ...files].filter((a) => a && !a.startsWith('--')); const res = syncRefs(dir, refs.length ? refs : ['main', 'review-replies']);
+    for (const r of res) console.log(r.ok ? `✓ ${r.ref} を取り込んだ（${r.how === 'light' ? '中身抜き' : '通常'}・${r.sec} 秒）` : `✗ ${r.ref} を取り込めなかった（${r.sec} 秒で打ち切り・2 回）。手元の版で続ける。止めずに次の手順へ進み、最後の 1 行に「取り込めなかった: ${r.ref}」と書く`);
+    return res.every((r) => r.ok) ? 0 : 1;
+  }
+  if (cmd === 'mail-confirm') { // 依頼元が結果を確かめて返事を閉じる: mail-confirm <mail/P/返事.md> --checked "<何を見たか>" | --redo "<何が済んでいないか>"
+    try { const r = mailConfirm(dir, theme || '', { checked: opt('--checked') || '', redo: opt('--redo') || '', from: opt('--from') || '', now: opt('--now') || new Date().toISOString() });
+      console.log(r.already ? `・ もう確かめてある ${r.file}` : r.asked ? `✓ 頼み直した ${r.asked}（元の返事は閉じた）。マージ後に ring open` : `✓ 確かめて閉じた ${r.file}`); return 0;
+    } catch (e) { console.error(`✗ ${e.message}\n使い方: node auto.mjs mail-confirm mail/<P>/<返事>.md --checked "<何を見て確かめたか>"（済んでいなければ --redo "<何が済んでいないか>"）[--dir tazuna/hub]`); return 1; }
+  }
   if (cmd === 'mail-add') { // 新しい mail を正しい頭つきで置く: mail-add <P> --from <secretary|P1…> --title "<題>" (--body "<本文>" | --body-file <f>) [--kind ask|notice] [--now ISO]。秘書の写しはこれで置く（2026-12-06 手で書いた写しに頭が無かった）
     const P = String(theme || '').toUpperCase(); const from = opt('--from') || ''; const title = opt('--title') || '';
     const bf = opt('--body-file'); const body = bf ? readFileSync(bf, 'utf8') : (opt('--body') || '');
@@ -4878,6 +5458,35 @@ export function main(argv) {
     const from = opt('--from') || ''; const title = opt('--title') || ''; const bf = opt('--body-file'); const body = bf ? readFileSync(bf, 'utf8') : (opt('--body') || ''); const to = String(opt('--to') || '').toUpperCase();
     if (!from || !title.trim() || (to && !/^P\d+$/.test(to))) { console.error('使い方: node auto.mjs idea-add --from <送り主> --title "<題>" (--body "<本文>" | --body-file <ファイル>) [--to P<番号>] [--dir tazuna/hub]'); return 2; }
     console.log(`✓ ideas/${addIdea(dir, { from, to, title, body, now: opt('--now') || new Date().toISOString() })}/note.md`); return 0;
+  }
+  if (cmd === 'live-mark') { // 許可待ちの印（受け取り箱が、統括から届いた 1 行で）: live-mark <P> <スレッドの id（cmsg_…）かセッションの id> --title "<題名>" [--need "<何の許可か>"] [--now ISO]
+    const P = String(theme || ''); const key = files[0];
+    if (!/^P\d+$/i.test(P) || !/^[\w-]{6,}$/.test(String(key || ''))) { console.error('使い方: auto.mjs live-mark <P> <スレッドの id（cmsg_…）かセッションの id> --title "<題名>" [--need "<何の許可か>"]'); return 2; }
+    const now = opt('--now') || new Date().toISOString(); const f = join(dir, 'threads', `${P.toLowerCase()}-wait.json`);
+    const st = liveMark(existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {}, P, key, { title: opt('--title') || '', need: opt('--need') || '', url: /^session_/.test(key) ? `https://claude.ai/code/${key}` : '' }, now);
+    const errs = lintThread(st, `threads/${P.toLowerCase()}-wait.json`); if (errs.length) { errs.forEach((x) => console.error(`✗ ${x}`)); return 1; }
+    writeFileSync(f, `${JSON.stringify(st, null, 2)}\n`);
+    console.log(`✓ ${f} に印を付けた（${key}）。→ ステータスだけの PR をマージし、その場で配信する（できなければ hub 当番の毎時の回で載る）`);
+    return 0;
+  }
+  if (cmd === 'live-targets') { // hub 当番が get_session で読むセッションの一覧: live-targets [--today YYYY-MM-DD]
+    const r = liveTargets(loadThreads(dir), opt('--today') || new Date().toISOString().slice(0, 10), { registry: loadRegistry(dir), ops: loadOps(dir) });
+    console.log(JSON.stringify(r.sessions));
+    if (r.missing.length) console.error(`（ステータスに session が無く読めないスレッド ${r.missing.length} 件: ${r.missing.join('・')}。System Issues に出る）`);
+    return 0;
+  }
+  if (cmd === 'live-session') { // 全プロジェクトのスレッドの状態を写す（hub 当番）: live-session <list_sessions の結果の JSON（ページの配列可・- で標準入力）> [--now ISO]
+    const src = theme; if (!src) { console.error('使い方: auto.mjs live-session <list_sessions の結果を保存した JSON ファイル（- で標準入力）> [--now ISO]'); return 2; }
+    let pages; try { pages = JSON.parse(src === '-' ? readFileSync(0, 'utf8') : readFileSync(src, 'utf8')); } catch (e) { console.error(`✗ 一覧が読めない: ${e.message}`); return 1; }
+    const now = opt('--now') || new Date().toISOString(); const f = join(dir, 'threads', `${LIVE_FILE}.json`);
+    const before = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {}; const was = new Set(Object.entries(before.live || {}).filter(([, v]) => v === 'blocked').map(([k]) => k));
+    const st = liveSession(pages, sessionKeys(loadThreads(dir), loadRegistry(dir)), now);
+    const errs = lintThread(st, `threads/${LIVE_FILE}.json`); if (errs.length) { errs.forEach((x) => console.error(`✗ ${x}`)); return 1; }
+    writeFileSync(f, `${JSON.stringify(st, null, 2)}\n`);
+    const added = Object.entries(st.live).filter(([k, v]) => v === 'blocked' && !was.has(k));
+    console.log(`✓ ${f}: ${st.now}・新しく人を待つ ${added.length} 件`);
+    console.log(added.length ? '→ ステータスだけの PR をマージし、その場で配信する（手順 5）' : '→ ステータスだけの PR をマージする（変わっていなければ PR は要らない）');
+    return 0;
   }
   if (cmd === 'live-put') { // スレッドの一覧を統括のステータスへ写す: live-put <P> <list_threads の結果の JSON ファイル | -> [--now ISO]（2026-12-07 human_turn）
     const P = String(theme || ''); const src = files[0];
@@ -4974,9 +5583,9 @@ export function main(argv) {
       return list.length ? 1 : 0;
     }
     if (sub === 'lint') { // E2E の試しだけの PR か（自動マージの前の検査）
-      const ref = opt('--ref') || 'origin/main'; const top = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8' }).trim(); const hub = relative(top, resolve(dir)).split('\\').join('/');
-      const lines = execFileSync('git', ['-c', 'core.quotePath=false', '-C', top, 'diff', '--name-status', `${ref}...HEAD`], { encoding: 'utf8' }).split('\n').filter(Boolean); const bad = [];
-      if (!lines.length) bad.push(`${ref} からの差分が無い`);
+      const top = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8' }).trim(); const hub = relative(top, resolve(dir)).split('\\').join('/');
+      const gb = gitBase(top, opt('--ref') || ''); const lines = gb.lines(); const bad = [];
+      if (!lines.length) bad.push(`${gb.label} からの差分が無い`);
       for (const l of lines) {
         const [k, f] = l.split('\t'); const rel = f.startsWith(`${hub}/`) ? f.slice(hub.length + 1) : ''; const x = (() => { try { return readFileSync(join(top, f), 'utf8'); } catch { return ''; } })();
         if (/^e2e\/runs\/e2e-[\w-]+\.json$/.test(rel) && 'AM'.includes(k)) { console.log(`✓ ${f}（記録）`); continue; }
@@ -4993,11 +5602,11 @@ export function main(argv) {
     const rel = (f) => relative(top, resolve(dir, f)).split('\\').join('/');
     const where = { registry: 'registry.json', room: 'room.json', fire: 'fire.json', primer: 'secretary_primer.md' };
     if (argv.includes('--check')) {
-      const ref = opt('--ref') || 'origin/main'; const git = (a) => execFileSync('git', ['-C', top, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
-      const lines = git(['diff', '--name-status', `${ref}...HEAD`]).split('\n').filter(Boolean); const files = []; const base = {}; const head = {};
+      const gb = gitBase(top, opt('--ref') || ''); const ref = gb.label;
+      const lines = gb.lines(); const files = []; const base = {}; const head = {};
       for (const l of lines) { const [k, f] = l.split('\t'); const key = Object.keys(where).find((x) => rel(where[x]) === f) || (k === 'A' && new RegExp(`^${rel('mail')}/P\\d+/\\.keep$`).test(f) ? 'keep' : 'other'); files.push([key, f]);
-        if (where[key]) { try { base[key] = git(['show', `${ref}:${f}`]); } catch { base[key] = ''; } head[key] = readFileSync(join(top, f), 'utf8'); } }
-      if (!base.registry) { try { base.registry = git(['show', `${ref}:${rel('registry.json')}`]); } catch { base.registry = '{"projects":[]}'; } }
+        if (where[key]) { base[key] = gb.show(f) ?? ''; head[key] = readFileSync(join(top, f), 'utf8'); } }
+      if (!base.registry) base.registry = gb.show(rel('registry.json')) ?? '{"projects":[]}';
       const bad = lines.length ? addProjectCheck(base, head, files) : [`${ref} からの差分が無い`];
       files.forEach(([k, f]) => console.log(`${k === 'other' ? '✗' : '✓'} ${f}`)); bad.forEach((e) => console.log(`✗ ${e}`));
       console.log(bad.length ? '新しいプロジェクトを足すだけの PR ではない（人の承認を待つ）' : '新しいプロジェクトを足すだけ（AI がマージしてよい）'); return bad.length ? 1 : 0;
@@ -5015,20 +5624,19 @@ export function main(argv) {
     console.log(`\n次: この変更だけの PR を出し、add-project --check が 0 ならマージ。続きは ${rel('ops/new-project.md')}\n`); process.stdout.write(addProjectSheet(dir, P, opt('--name'), opt('--label'))); return 0;
   }
   if (cmd === 'mail-close') { // mail を済みにするだけの PR か（自動マージの前の検査・権限移譲 merge-mail-close）: --ref（既定 origin/main）からの差分が <dir>/mail/*/*.md の変更だけで、どれも mailCloseCheck を通ること
-    const ref = opt('--ref') || 'origin/main';
     const git = (args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
     const top = git(['rev-parse', '--show-toplevel']).trim();
     const mailDir = relative(top, resolve(dir, 'mail')).split('\\').join('/');
-    const lines = git(['-C', top, 'diff', '--name-status', `${ref}...HEAD`]).split('\n').filter(Boolean);
+    const gb = gitBase(top, opt('--ref') || ''); const lines = gb.lines();
     const bad = [];
-    if (!lines.length) bad.push(`${ref} からの差分が無い`);
+    if (!lines.length) bad.push(`${gb.label} からの差分が無い`);
     for (const l of lines) {
       const [k, f] = l.split('\t');
       const esc = mailDir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       if (new RegExp(`^${esc}/[^/]+/_seen\\.json$`).test(f) && 'AM'.includes(k)) { try { if (Number.isFinite(ms(JSON.parse(readFileSync(join(top, f), 'utf8')).seen))) { console.log(`✓ ${f}（起きた記録）`); continue; } } catch { /* 下で誤り */ } bad.push(`${f}: 起きた記録の形でない`); continue; }
       if (k === 'A' && new RegExp(`^${esc}/[^/]+/[^/]+\\.md$`).test(f)) { const x = readFileSync(join(top, f), 'utf8'); if (/^kind:[ \t]*reply[ \t]*$/m.test(x) && /^reply_to:[ \t]*\S+/m.test(x) && /^status:[ \t]*open[ \t]*$/m.test(x)) { console.log(`✓ ${f}（返事）`); continue; } const box = f.split('/').slice(-2)[0]; if (/^kind:[ \t]*(ask|notice)[ \t]*$/m.test(x) && new RegExp(`^to:[ \\t]*${box}[ \\t]*$`, 'm').test(x) && /^from:[ \t]*(P\d+|secretary)[ \t]*$/m.test(x) && /^status:[ \t]*open[ \t]*$/m.test(x) && /^at:[ \t]*\S+/m.test(x) && /^#\s+\S/m.test(x)) { console.log(`✓ ${f}（プロジェクト間の依頼・知らせ）`); continue; } bad.push(`${f}: 足してよいのは返事（kind: reply・reply_to・status: open）か、P どうしの依頼・知らせ（kind: ask|notice・to が箱と同じ・from: P<番号>・status: open・at・見出し）だけ`); continue; }
       if (k !== 'M' || !new RegExp(`^${mailDir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/[^/]+/[^/]+\\.md$`).test(f)) { bad.push(`${f}: mail の変更（M）ではない（${k}）`); continue; }
-      const e = mailCloseCheck(git(['-C', top, 'show', `${ref}:${f}`]), readFileSync(join(top, f), 'utf8'), f);
+      const e = mailCloseCheck(gb.show(f) ?? '', readFileSync(join(top, f), 'utf8'), f);
       if (e) bad.push(`${f}: ${e}`); else console.log(`✓ ${f}`);
     }
     bad.forEach((e) => console.log(`✗ ${e}`));
@@ -5036,7 +5644,7 @@ export function main(argv) {
     return bad.length ? 1 : 0;
   }
   if (cmd === 'threads') { // スレッドのステータスを検査して、統括が読む一覧を出す（古い順ではなく登録の順）
-    const th = loadThreads(dir); const reg = loadRegistry(dir);
+    const th = loadThreads(dir, { strict: true }); const reg = loadRegistry(dir);
     const known = new Set(reg.projects.flatMap((x) => x.threads.flatMap((t) => [...namesOf(t), ...(t.code ? [`#${t.code.toLowerCase()}`] : [])])));
     const bad = [...th.errors, ...(known.size ? th.list.filter((t) => !known.has(t.role) && !known.has(`#${t.id}`) && ![...known].some((k) => t.role.startsWith(`${k}（`))).map((t) => `threads: role「${t.role}」は登録の一覧に無い`) : [])];
     bad.forEach((e) => console.log(`✗ ${e}`));
@@ -5057,7 +5665,8 @@ export function main(argv) {
     let card; try { card = JSON.parse(readFileSync(src, 'utf8')); } catch { console.log('✗ カードが JSON として読めない'); return 1; }
     const id = String(card.id || ''); if (!APPROVAL_ID.test(id) || card.state !== 'waiting') { console.log('✗ id が無い・形が違う、または state が waiting でない'); return 1; }
     const tmp = mkdtempSync(join(tmpdir(), 'card-put-')); mkdirSync(join(tmp, 'approvals')); writeFileSync(join(tmp, 'approvals', `${id}.json`), `${JSON.stringify(card, null, 1)}\n`);
-    const chk = loadApprovals(tmp); const bad = [...chk.errors, ...chk.waiting.filter((x) => !cardRouteHint(x)).map((x) => `${x.id}: どのプロジェクトのカードか分からない`)];
+    const chk = loadApprovals(tmp); chk.errors.push(...(chk.thin || []).flatMap((t) => t.why.map((w) => `${t.id}: ${w}`))); let dgs = null; try { dgs = loadDiagrams(dir, top || undefined); } catch { dgs = null; }
+    const thin = cardThin(card, dgs); const bad = [...chk.errors, ...(thin.length ? [`${id}: 説明が足りない: ${thin.join('／')}。人が判断できる形にしてから出す（基準図の一覧は auto.mjs diagrams）`] : []), ...chk.waiting.filter((x) => !cardRouteHint(x)).map((x) => `${x.id}: どのプロジェクトのカードか分からない`)];
     if (bad.length) { bad.forEach((e) => console.log(`✗ ${e}`)); return 1; }
     if (existsSync(join(dir, 'approvals', `${id}.json`))) { console.log(`✗ ${id} は既にある（変更は人の承認が要る）`); return 1; }
     if (!slug) { mkdirSync(join(dir, 'approvals'), { recursive: true }); cpSync(join(tmp, 'approvals', `${id}.json`), join(dir, 'approvals', `${id}.json`)); console.log(`✓ approvals/${id}.json を置いた（GitHub が無いので PR は作らない）`); return 0; }
@@ -5068,15 +5677,44 @@ export function main(argv) {
       sh('git', ['add', '-A'], wt); sh('git', ['commit', '-q', '-m', `カード: ${id}`], wt); sh('git', ['push', '-q', 'origin', `HEAD:refs/heads/${br}`], wt);
       const head = String(opt('--body-file') && existsSync(opt('--body-file')) ? readFileSync(opt('--body-file'), 'utf8') : '').trim();
       const n = JSON.parse(sh('gh', ['api', '-X', 'POST', `repos/${slug}/pulls`, '-f', `title=カード: ${id}`, '-f', `head=${br}`, '-f', 'base=main', '-f', `body=${head ? `${head}\n\n` : ''}承認待ちのカードを 1 件足すだけ（${id}）。`])).number;
-      let merged = false; for (let k = 0; k < 3 && !merged; k++) { try { merged = JSON.parse(sh('gh', ['api', '-X', 'PUT', `repos/${slug}/pulls/${n}/merge`, '-f', 'merge_method=squash'])).merged === true; } catch { execFileSync('sleep', ['3']); } }
+      let merged = false; for (let k = 0; k < 5 && !merged; k++) { try { merged = JSON.parse(sh('gh', ['api', '-X', 'PUT', `repos/${slug}/pulls/${n}/merge`, '-f', 'merge_method=squash'])).merged === true; } catch { execFileSync('sleep', [String(3 * (k + 1))]); } }
       console.log(merged ? `✓ カード ${id} を出した（PR #${n} マージ済み）。次: 配信する（人に見せるカードはその場で）` : `✗ PR #${n} を作ったがマージできなかった。開いて確かめる`);
       return merged ? 0 : 1;
     } catch (e) { console.log(`✗ カードを出せなかった（${String(e.stderr || e.message).trim().split('\n').pop().slice(0, 160)}）`); return 1; } finally { try { sh('git', ['worktree', 'remove', '--force', wt], top); } catch { /* 無ければよい */ } rmSync(tmp, { recursive: true, force: true }); }
   }
+  if (cmd === 'answer-put') { // 人がチャット・スレッドで答えたカードを、ステータスに書いてマージし、その場で配信する（1 回で）: answer-put <ステータスの id> <カードの id> "<人の答え>" [--no-deploy]
+    // 2026-12-09 ユーザー「チャットで答えたのに、ダッシュボードのカードが残り ① も塗られない」: ステータスの書き直し・マージ・配信を手で 3 つに分けていて、配信までの数分〜2 時間ずれた。
+    //   作業中のブランチには触らない（別の作業ツリーで origin/main から）。GitHub が無い所（ローカル型）はファイルを書き直すだけ
+    const [sid, cid, ansText] = [rest[1], rest[2], rest[3]];
+    if (!sid || !cid || !ansText || !APPROVAL_ID.test(String(cid))) { console.error('使い方: node auto.mjs answer-put <ステータスの id（threads/<id>.json）> <カードの id> "<人の答え>" [--no-deploy] [--dir tazuna/hub]'); return 2; }
+    const sh = (c, a, cwd = dir) => String(execFileSync(c, a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 }));
+    let top = ''; let slug = ''; try { top = sh('git', ['rev-parse', '--show-toplevel']).trim(); slug = (/github\.com[:/]([^/]+\/[^/.\s]+?)(?:\.git)?\s*$/.exec(sh('git', ['remote', 'get-url', 'origin'])) || [])[1] || ''; } catch { /* git・リモートが無い */ }
+    const write = (file) => { if (!existsSync(file)) return `threads/${sid}.json が無い`; let st; try { st = JSON.parse(readFileSync(file, 'utf8')); } catch { return 'ステータスが JSON として読めない'; }
+      writeFileSync(file, `${JSON.stringify(answerApply(st, cid, ansText, today), null, 1)}\n`); const t = mkdtempSync(join(tmpdir(), 'answer-chk-')); mkdirSync(join(t, 'threads')); cpSync(file, join(t, 'threads', `${sid}.json`)); const er = loadThreads(t, { strict: true }).errors || []; rmSync(t, { recursive: true, force: true }); return er.join('／'); };
+    if (!slug) { const er = write(join(dir, 'threads', `${sid}.json`)); console.log(er ? `✗ ${er}` : `✓ threads/${sid}.json に答えを書いた（GitHub が無いので PR は作らない）`); return er ? 1 : 0; }
+    const hub = relative(top, resolve(dir)).split('\\').join('/'); const tmp = mkdtempSync(join(tmpdir(), 'answer-put-')); const wt = join(tmp, 'wt'); const br = `claude/answer-${cid}-${Date.now().toString(36)}`.slice(0, 90);
+    try {
+      sh('git', ['fetch', '-q', 'origin', 'main'], top); sh('git', ['worktree', 'add', '-q', '--detach', wt, 'origin/main'], top);
+      const er = write(join(wt, hub, 'threads', `${sid}.json`)); if (er) { console.log(`✗ ${er}`); return 1; }
+      if (!sh('git', ['status', '--porcelain'], wt).trim()) console.log('・ステータスには書いてあった（配信だけする）');
+      else {
+        sh('git', ['add', '-A'], wt); sh('git', ['commit', '-q', '-m', `hub: thread status ${sid}（カード ${cid} に答えた）`], wt); sh('git', ['push', '-q', 'origin', `HEAD:refs/heads/${br}`], wt);
+        const n = JSON.parse(sh('gh', ['api', '-X', 'POST', `repos/${slug}/pulls`, '-f', `title=hub: thread status ${sid}（カード ${cid} に答えた）`, '-f', `head=${br}`, '-f', 'base=main', '-f', `body=スレッドのステータスだけ（人がチャットで答えたカード ${cid} を answered・answers に書く）。`])).number;
+        let merged = false; for (let k = 0; k < 5 && !merged; k++) { try { merged = JSON.parse(sh('gh', ['api', '-X', 'PUT', `repos/${slug}/pulls/${n}/merge`, '-f', 'merge_method=squash'])).merged === true; } catch { execFileSync('sleep', [String(3 * (k + 1))]); } }
+        if (!merged) { console.log(`✗ PR #${n} を作ったがマージできなかった。開いて確かめる`); return 1; }
+        console.log(`✓ カード ${cid} の答えをステータス ${sid} に書いた（PR #${n} マージ済み）`);
+      }
+      if (argv.includes('--no-deploy')) return 0;
+      const dep = join(wt, '.github', 'scripts', 'deploy_private_viewer.sh'); if (!existsSync(dep)) { console.log('・配信の道具が無い（次の配信で畳まれる）'); return 0; }
+      try { sh('git', ['fetch', '-q', 'origin', 'main'], top); sh('git', ['checkout', '-q', '--detach', 'origin/main'], wt); sh('bash', [dep], wt); console.log('✓ 配信した（ダッシュボードのカードは「チャットで答えた」に畳まれる）'); }
+      catch (e) { console.log(`・配信できなかった（${String(e.stderr || e.message).trim().split('\n').pop().slice(0, 120)}）。hub 当番を 1 回起こす（次の配信で畳まれる）`); }
+      return 0;
+    } catch (e) { console.log(`✗ 答えを書けなかった（${String(e.stderr || e.message).trim().split('\n').pop().slice(0, 160)}）`); return 1; } finally { try { sh('git', ['worktree', 'remove', '--force', wt], top); } catch { /* 無ければよい */ } rmSync(tmp, { recursive: true, force: true }); }
+  }
   if (cmd === 'approvals') { // 承認待ちの一覧を検査する。--only-waiting を付けると、決まった件が混ざっていても誤りにする（自動マージの前の検査）
     const ap = loadApprovals(dir);
     // 新しく足すカード（--only-waiting）は振り分けの手がかりが要る: id の頭のプロジェクトの番号（p3-…）・from の番号（P3・P3-10）・案件（case）・thread のどれか。無いとダッシュボードで「その他」に落ちる
-    const bad = [...ap.errors, ...(argv.includes('--only-waiting') ? [...ap.decided.filter((a) => rest.slice(1).includes(`${a.id}.json`)).map((a) => `${a.id}: 決まった件は AI が足せない`), ...ap.waiting.filter((a) => !cardRouteHint(a)).map((a) => `${a.id}: どのプロジェクトのカードか分からない（「その他」に出てしまう）。id を「p<番号>-…」で始めるか、from にプロジェクトの番号（例「P3 tazuna-build」）を書く`)] : [])];
+    const bad = [...ap.errors, ...(ap.thin || []).flatMap((t) => t.why.map((w) => `${t.id}: ${w}`)), ...(argv.includes('--only-waiting') ? [...ap.decided.filter((a) => rest.slice(1).includes(`${a.id}.json`)).map((a) => `${a.id}: 決まった件は AI が足せない`), ...ap.waiting.filter((a) => !cardRouteHint(a)).map((a) => `${a.id}: どのプロジェクトのカードか分からない（「その他」に出てしまう）。id を「p<番号>-…」で始めるか、from にプロジェクトの番号（例「P3 tazuna-build」）を書く`)] : [])];
     bad.forEach((e) => console.log(`✗ ${e}`));
     ap.waiting.forEach((a) => console.log(`■ ${a.id}　${a.case || a.from}　${a.ask}`));
     console.log(`承認待ち ${ap.waiting.length} 件・決まった ${ap.decided.length} 件`);
@@ -5097,6 +5735,9 @@ export function main(argv) {
       let bt = readFileSync(join(TEMPLATES, 'brief.yaml'), 'utf8').replace('THEME', theme);
       if (ex === 'light') bt = bt.replace(/^keep_going: .*$/m, 'keep_going: { every_hours: 2, per_day: 4, notice_hours: 2, explainer: own }  # 2 時間おきは割引が切れるので、毎回まっさらなセッションで起こす');
       if (ex === 'off') bt = bt.replace(/^keep_going: .*\n/m, '');
+      // 説明者の置き場は、聞かずにマージしてよい場所として最初から brief に書く（2026-12-09 P4 の依頼・人「他の PC でも説明者レポートが聞かずにマージされるように」）。
+      // brief に全部載るので人から見え、止めるときは brief から消す。既存の案件の brief は変えない
+      if (/^keep_going: .*explainer:/m.test(bt)) { const ep = explainPaths(dir, theme); bt = bt.replace(/^merge_without_asking: \[(.*)\]/m, (m0, cur) => `merge_without_asking: [${[...cur.split(',').map((x) => x.trim()).filter(Boolean), ...ep].join(', ')}]  # 説明者の置き場（setup.json の explain_paths。要らなければ消す）`); }
       writeFileSync(join(base, 'brief.yaml'), bt);
       const st = JSON.parse(readFileSync(join(TEMPLATES, 'status.json'), 'utf8'));
       st.started = today;

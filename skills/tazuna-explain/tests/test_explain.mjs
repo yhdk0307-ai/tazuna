@@ -63,6 +63,14 @@ log.ratings.push({ ...rep, date: '2026-11-23' });
 const st = stats(log);
 assert.equal(st.card, true, '同じ段に 2 回でカード'); assert.equal(st.byStage.concrete, 2); assert.equal(st.passed, 1);
 log.last_card = '2026-11-23'; assert.equal(stats(log).card, false, 'カードを出した日より前は数えない');
+// 上書きでも「いつ・何回・何を」を残す。--thread・--url を省いた回は前の値を引き継ぐ（2026-12-09 P4）
+{
+  let lg = logPack({ packs: [{ id: 'p', date: '2026-11-29', thread: 'T', url: 'U' }] }, { id: 'p', thread: '', url: '', note: 'Q1 を足した' }, new Date('2026-12-09T01:00:00Z'));
+  let r = lg.packs[0]; assert.deepEqual([r.thread, r.url, r.builds, r.note, r.updated], ['T', 'U', 2, 'Q1 を足した', '2026-12-09T01:00:00.000Z']);
+  lg = logPack(lg, { id: 'p', thread: 'T2', url: '' }, new Date('2026-12-09T02:00:00Z')); r = lg.packs[0];
+  assert.deepEqual([r.thread, r.url, r.builds, r.note], ['T2', 'U', 3, 'Q1 を足した']);
+  assert.equal(logPack({ packs: [] }, { id: 'n' }).packs[0].builds, 1, '初めては 1 回');
+}
 
 // ---- 静的なカード型レポート（① 概要 → ② 前提 → ③-1 研究内容 → ③-2 成果物）----
 const rpt = () => ({

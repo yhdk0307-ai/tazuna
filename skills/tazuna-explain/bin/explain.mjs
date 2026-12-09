@@ -273,9 +273,15 @@ ${reportHtml ? `<details class="report"><summary>詳しく（レポート）</su
 // ---- 記録（説明ごとの検査と、人の評価）----
 const loadLog = (f) => (existsSync(f) ? readJson(f) : { packs: [], ratings: [] });
 const saveLog = (f, log) => writeFileSync(f, JSON.stringify(log, null, 2) + '\n');
-export function logPack(log, entry) {
+// 同じ id の行は置き換える（ページは 1 枚を上書きで育てる）。ただし「いつ・何回・何を直したか」は残す（2026-12-09 P4 の依頼: 上書きだと更新が見えない）:
+//   updated（ISO の日時）・builds（組んだ回数）・note（何を直したか 1 行。build --note）。--thread・--url を省いた回は前の値を残す
+export function logPack(log, entry, now = new Date()) {
+  const prev = (log.packs || []).find((p) => p.id === entry.id) || {};
   const packs = (log.packs || []).filter((p) => p.id !== entry.id);
-  return { ...log, packs: [...packs, entry], ratings: log.ratings || [] };
+  const keep = Object.fromEntries(['thread', 'url', 'note'].filter((k) => !entry[k] && prev[k]).map((k) => [k, prev[k]]));
+  const row = { ...entry, ...keep, updated: now.toISOString(), builds: (Number(prev.builds) || (prev.id ? 1 : 0)) + 1 };
+  if (!row.note) delete row.note;
+  return { ...log, packs: [...packs, row], ratings: log.ratings || [] };
 }
 export function parseReply(text) {
   const g = (k) => (new RegExp('^' + k + ':\\s*(.+)$', 'm').exec(text) || [])[1]?.trim();
@@ -327,7 +333,7 @@ if (isMain) {
     const out = opt('--out'); if (!out) { console.error('--out が要る'); process.exit(2); }
     const r = isReport ? await buildReport(script, { base, root, out: resolve(out), tool: opt('--tool'), engineDir: opt('--engine') ? resolve(opt('--engine')) : undefined, mdLite, planDiagram }) : build(script, { base, root, out: resolve(out), tool: opt('--tool') }); report(r);
     const logf = opt('--log');
-    if (logf) { saveLog(logf, logPack(loadLog(logf), { id: String(script.id), title: String(script.title), thread: opt('--thread', ''), url: opt('--url', ''), date: new Date().toISOString().slice(0, 10), steps: n, kind: isReport ? 'report' : 'tour', check: { errors: r.errors.length, warnings: r.warnings.length } })); }
+    if (logf) { saveLog(logf, logPack(loadLog(logf), { id: String(script.id), title: String(script.title), thread: opt('--thread', ''), url: opt('--url', ''), date: new Date().toISOString().slice(0, 10), steps: n, kind: isReport ? 'report' : 'tour', note: opt('--note', ''), check: { errors: r.errors.length, warnings: r.warnings.length } })); }
     console.log(r.built ? `✓ ${relative(process.cwd(), join(resolve(out), 'index.html'))}` : `不合格 ${r.errors.length} 件（組み立てなかった）`);
     process.exit(r.built ? 0 : 1);
   } else if (cmd === 'apply-edits') {
