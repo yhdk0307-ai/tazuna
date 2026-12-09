@@ -88,7 +88,7 @@ user-invocable: true
 ```bash
 node <このスキル>/bin/explain.mjs check  <台本.json> --root <リポジトリ>
 node <このスキル>/bin/explain.mjs build  <台本.json> --root <リポジトリ> --out <公開する置き場>/<id> \
-     [--engine <図エンジンのフォルダ>] [--tool <図ツールの index.html の URL（ページから見て）>] [--log <記録.json> --thread <スレッド名> --url <ページの URL>]
+     [--engine <図エンジンのフォルダ>] [--tool <図ツールの index.html の URL（ページから見て）>] [--log <記録.json> --thread <スレッド名> --url <ページの URL> --note <何を直したか 1 行>]
 ```
 
 検査（不合格なら組み立てない）: ① 概要に背景・目的・実施内容がそろう／1 行 60 字・4 行まで／重要語のハイライトが 1 つ以上／② 前提に図が 1 枚以上／③-1 に抽象の図と、その後に実物の `path`／③-2 にカード／光らせる箱が地図に在る／`path` がリポジトリに在る。
@@ -136,7 +136,7 @@ python <tazuna-docs>/build.py <deck>/deck.json --sync-views --pptx -o <公開す
        → 担当のプロジェクトの呼び鈴 → 受け取り箱（auto.mjs inbox <P>）→ 担当スレッドが collect して台本を直す
   ```
   担当スレッドは受けたら `collect` で記録へ取り込み、台本を直して作り直し、記録の該当に `done` を書く。
-- 記録は 1 つのファイル（説明ごとの検査・人の評価・レポートへの赤ペン）。`build --log` が説明を足し、`collect` が届いた評価（`kind: explain`）とレポートへの赤ペン（`kind: explain-edit`＝並び・質問・メモ）を足す:
+- 記録は 1 つのファイル（説明ごとの検査・人の評価・レポートへの赤ペン）。同じ説明を組み直すと行は置き換わるが、`updated`（日時）・`builds`（回数）・`note`（`--note`）は残り、`--thread`・`--url` を省いた回は前の値を引き継ぐ。`build --log` が説明を足し、`collect` が届いた評価（`kind: explain`）とレポートへの赤ペン（`kind: explain-edit`＝並び・質問・メモ）を足す:
   `node explain.mjs collect --log <記録.json> --git-ref <返事のブランチ> --prefix <返事のフォルダ>`
   `collect` は未対応の赤ペンを「▶ 赤ペン …」と並べる。**受けたら台本（explain.json）を直す**: 並びはカードの順を入れ替える・質問はその段のカードを分かるように直すか新しいカードを足す・メモは取り込む・新しいカードは `after` の後に台本のカードとして足す（中身を整え、要るなら図や実物の path を付ける）。**人が直した文（返事の「## 直し」）は `node explain.mjs apply-edits <台本.json> <返事.md>` で台本へ入れる**（元の文が台本と違うものは入れずに衝突として出す。入れた文は台本の `human`〔場所→ハッシュ〕に印が付き、ページに ✎ が出る）。**`human` の文は書き換えない**（`check` が書き換わりを警告する）。新しい事実が出たら直しの案を別に出す（メモか新しいカード）。「## AI に直させる」はその節（カード）だけ、指示どおりに直す（`human` の文は触らない）。直したら記録の該当の赤ペンに `done`（日付）を書いて、同じ赤ペンを二度対応しない。
 - `node explain.mjs stats --log <記録.json>` が数える: 分かった率・分かりにくかった段・赤ペンの数・検査の合格。ダッシュボードの ROLES の説明者の行にも出る。

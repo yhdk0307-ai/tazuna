@@ -5,10 +5,10 @@
 **AI への決まり: 部品・ファイル・手順を選んで飛ばさない。** 何を入れるかは `install.mjs --upgrade` が決めます（入っている部品を記録から見つけて全部入れ、新しい部品も入れる。`--parts` で減らせない）。止まったら、止まった行をそのまま人に見せます。
 
 ```bash
-mv ~/tazuna-pkg ~/tazuna-pkg.old 2>/dev/null                       # 古い入れ物をよける（ZIP で入れた人も同じ。2026-12-04 に配布元の履歴を作り直したので git pull は通らない）
-git clone https://github.com/<owner>/tazuna.git ~/tazuna-pkg
+PKG=~/tazuna-pkg-$(date +%Y%m%d%H%M)                               # 入れ物は毎回新しいフォルダへ取る（古いのを動かさない。Windows では使用中のフォルダを動かせない）
+git clone https://github.com/<owner>/tazuna.git "$PKG"
 cd <使うリポジトリ>
-node ~/tazuna-pkg/install.mjs --upgrade                            # これだけで全部（下の「中でしていること」）。0 で終われば上がっている
+node "$PKG/install.mjs" --upgrade                                 # これだけで全部（下の「中でしていること」）。0 で終われば上がっている
 git add tools/tazuna .claude/skills tazuna/hub CLAUDE.md && git commit -m "tazuna $(cat tools/tazuna/VERSION) に上げる"
 ```
 
@@ -22,9 +22,11 @@ git add tools/tazuna .claude/skills tazuna/hub CLAUDE.md && git commit -m "tazun
 | 4 | 上げた後の点検 `upgrade-check`（無くなったコマンドの呼び出し・同じ節の重なり・セッションの名前の重なり・運用の型）とダッシュボードの組み立て | ✗ の行が出たら人に見せる |
 | 5 | 版が上がったかを確かめる | なし |
 
+- **入れ物（`~/tazuna-pkg-…`）は取り出し専用**です。定期実行・セッション・ダッシュボードのサーバーの作業フォルダにしません（作業フォルダは使うリポジトリ。入れ物を作業フォルダにすると使用中で入れ替えられない）。`upgrade-check --triggers` が、入れ物を作業フォルダにしている定期実行を ✗ で出します
+- PowerShell では 1 行目を `$PKG = "$HOME\tazuna-pkg-$(Get-Date -Format yyyyMMddHHmm)"` にします（ほかは同じ）
 - 消える設定はありません（`tazuna/hub/` の台帳・`tazuna.config.json`・人が書いた `registry.json`・`delegation.json`・`room.json` は触りません）
 - 定期実行の指示文（クラウドは `list_triggers`、アプリの定期実行は `[{"name":…,"prompt":…}]`）も照らすなら、上げた後に `node .claude/skills/tazuna-auto/bin/auto.mjs upgrade-check --dir tazuna/hub --triggers <JSON>`
-- 上げた後、うまく動いたら `~/tazuna-pkg.old` と `tools/tazuna/.upgrade-backup/` は消してかまいません。戻すときは、上げたコミットを `git revert` します
+- 上げた後、うまく動いたら古い入れ物（`~/tazuna-pkg`・`~/tazuna-pkg-<前の日時>`）と `tools/tazuna/.upgrade-backup/` は消してかまいません。戻すときは、上げたコミットを `git revert` します
 - 版ごとの中身は [CHANGELOG.md](CHANGELOG.md)
 
 ---
@@ -69,7 +71,7 @@ git add tools/tazuna .claude/skills tazuna/hub CLAUDE.md && git commit -m "tazun
 
 # v1.2.x から v1.2.7 へ上げる
 
-消えるもの・変わる決まりはありません。上げた後に立ち上げを 1 回書き直すと、CLAUDE.md の印 `tazuna:auto` の間に「スレッドのステータスと札」の決まりが入ります（印の外は触りません）。
+消えるもの・変わる決まりはありません。上げた後に立ち上げを 1 回書き直すと、CLAUDE.md の印 `tazuna:auto` の間に「スレッドのステータスとカード」の決まりが入ります（印の外は触りません）。
 
 ```bash
 git -C ~/tazuna-pkg fetch --tags && git -C ~/tazuna-pkg checkout v1.2.7   # ZIP なら v1.2.7 を落として入れ替える

@@ -2,12 +2,15 @@
 
 `<P>` は自分のプロジェクトの番号。やりとりの決まりの正本は `tazuna/hub/mail/README.md`（形・流れ・起こし方・物差し）。
 
-1. `git fetch origin main review-replies && git checkout --detach origin/main`
+1. `node .claude/skills/tazuna-auto/bin/auto.mjs sync main review-replies; git checkout --detach origin/main`（**`git fetch origin main review-replies` と手で打たない**。新しいコンテナでは 2GB 超を取りに行き 10 分以上止まる・2026-12-08。`sync` は 90 秒で打ち切ってやり直し、まだ無いブランチは中身抜きで取る。✗ が出ても止めずに手元の版で 2. へ進む。道具が古くて `sync` が無いときだけ `timeout 120 git fetch -q --filter=blob:none origin main review-replies`）
 2. `node .claude/skills/tazuna-auto/bin/auto.mjs inbox <P> --dir tazuna/hub --mark` を回す。自分宛て（人の答え・`mail/<P>/` の依頼と返事・拾った IDEA）が出る。`--mark` が新しい依頼に読んだ印（`status: read`・`read_at`）を付け、起きた記録 `mail/<P>/_seen.json` を書く（宛先が 0 件でも毎回）。 `kind: e2e`（E2E の試し）の mail には道具がその場で返事をして済みにする（担当へ渡さない・読まなくてよい）。
+   - **読んだ印の PR は道具がその場でマージする（2026-12-09・受け取りの確定）**: 「■ 受け取った」と出たら、3. の PR は後から付ける渡した印・返事の分だけ。「■ ほかの回が先に受け取った」と出たら、ほぼ同時に起きた別の回が受け取っている。一覧に「→ ほかの回が受け取って渡している最中」とある mail は**渡さない・知らせない・印も付けない**（同じ知らせが統括へ 4 回届いた）。「→ 必ず渡す」が 1 つも無ければ何も書かずに終える。
 3. 変わったファイル（`mail/<P>/` の印と `_seen.json`）だけの PR を出してマージする（`auto.mjs mail-close --dir tazuna/hub` が 0 なら AI がマージしてよい）。
    - **mail を置く・返事をマージしたら、同じ回に `node .claude/skills/tazuna-auto/bin/auto.mjs ring open --dir tazuna/hub` を回す**（open の mail がある宛先の受け取り箱を起動用 URL で起こす。数十秒で起きる。鍵の無い宛先は「鍵なし」と出て、その P の定期の回が拾う）。
 4. **返事に `thread:` がある（一覧に「→ 頼んだスレッド … へ今すぐ」と出る）ときは、その場で `message_thread` でそのスレッドへ渡す**（頼んだ側は返事を待っている。2026-12-06 P2 の返事に P3 が 1 時間気づかなかった）。
    **読んだ依頼は必ず誰かへ渡す。渡したら `node .claude/skills/tazuna-auto/bin/auto.mjs mail-hand mail/<P>/<ファイル>.md --to <lead かスレッドの id> --dir tazuna/hub` で渡した印（`handed`）を付け、3. の PR に入れる**（一覧に「→ 必ず渡す」と出る。2026-12-06 秘書の伝言を受け取り箱が既読にして誰にも渡さずに終え、人に聞かれるまで 30 分気づかなかった。印が無いまま 10 分たつと System Issues に出る）。担当が分からないときは統括（`--to lead`）。
+   **統括へ渡したまま 24 時間、返事も済みも無い依頼は、受け取り箱が自分で片づける**（一覧に「■ 渡したまま 24 時間たった依頼」と出る。済んでいれば事実を返事・要らなければ見送り・道具への要望は IDEA へ移す・担当の仕事は渡し直す）。統括は人が話しかけた時しか起きないので、渡しただけでは進まない（2026-12-09 P0 の箱で 6 件が 5〜8 日そのままだった）。頼んだスレッドの無い返事（`kind: reply`）は、読めば終わりで返事は要らない。
+   **渡す道具（`message_thread`・`message_coordinator`・`post_message`）が 1 つも無い回は、2. を `--mark --no-hand` で回す**（渡す相手のいる mail に読んだ印を付けずに残し、次の回が拾う。2026-12-09 道具の無い回が読んだ印だけ付け、返事 11 件が誰にも渡らなかった）。頼んだスレッドつきの返事も、読んだまま 10 分渡した印が無いと System Issues に出る。
    **起動用 URL で起こされた回には `message_coordinator`・`message_thread` が無い**（新しいセッションのため。`send_message` も届かない）。そのときは、一覧の「★」の 1 行（「統括へ（人の作業なし）: …」）をそのまま `post_message` で書き、`mail-hand … --to lead` を付ける。統括がそれを拾って担当へ渡す（一覧の「◆ 渡す先」に担当の名前が出る）。受け取り箱から担当への直送（1 回だけの定期実行を作る方法）は使わない（2026-12-08 人の判断「統括経由のまま」。合図で起きた回はその道具を持たない）。**実際に渡していない mail に `mail-hand` を付けない**（付けると見張りが取りこぼしを見逃す。2026-12-06 起こされた回が渡せないまま 49 件に印を付けかけた）。
    統括宛ての件（依頼・返事）は `message_coordinator` で統括のチャットに知らせる（統括のチャットは起こされないので、受け取り箱が知らせないと気づかない）。担当スレッドがある件は要点をまとめて渡す。簡単なものは自分で片づける。
    - 片づけは**道具で**: `node .claude/skills/tazuna-auto/bin/auto.mjs mail-reply mail/<P>/<ファイル>.md --body "<返事>" --dir tazuna/hub`（見送りは `--declined`）。元を done にして返事を送り主の箱（秘書は `mail/S/`）へ置く。手で sed しない（2026-12-06 E2E: `status: read` を探す sed が open のまま返事だけ出した）。PR は `mail-close` が 0 なら**人に聞かずにマージする**（聞くと止まる）。

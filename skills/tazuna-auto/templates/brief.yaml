@@ -20,5 +20,5 @@ ai_decides:
 wait_for_human: []
 # 止まらずに進む（任意）: 55 分おき（読み直しの割引が切れない間隔）・1 日 8 回まで起き、予告は 2 時間待つ。説明者は own（案件ごとに常駐）／shared／researcher
 keep_going: { every_minutes: 55, per_day: 8, notice_hours: 2, explainer: own }
-# models: { research: sonnet }  # 自律研究の役ごとのモデルを変えるとき（lead・research・eval・think・make・read）。書かなければ構え（token_mode）で決まる（SKILL.md §12）
+# models: { research: sonnet }  # 自律研究の役ごとのモデルを変えるとき（lead・research・eval・think・make・read）。書かなければトークン設定（token_mode）で決まる（SKILL.md §12）
 enabled: true
