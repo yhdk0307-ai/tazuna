@@ -1,1889 +1,3661 @@
 {
- "project": {
-  "id": "DECK-sample-tech-paper",
-  "title": "小型ボートの抵抗を少ない試験点で推定する",
-  "entry": "logic_tree",
-  "description": "tazuna docs の見本（架空の技術報告・14 章の技術報告型）。build.py --docx で技術報告の形の Word になる",
-  "tazuna": {
-   "format": "deck",
-   "version": 1,
-   "doc_type": "research",
-   "chapter_type": "tech_paper",
-   "stage": 5
-  }
- },
- "graph": {
-  "nodes": [
-   {
-    "id": "deck",
-    "name": "小型ボートの抵抗を少ない試験点で推定する",
-    "props": {
-     "kind": "deck",
-     "audience": "設計チーム（架空）",
-     "minutes": 17,
-     "change": "2 項式で抵抗を推定する方法を設計の標準にしてもらう",
-     "presenter": "解析グループ（架空）",
-     "date": "2026-12-01",
-     "report_type": "技術報告"
+  "project": {
+    "id": "DECK-sample-tech-paper",
+    "title": "直達日射を推定する式の係数を決め直す",
+    "entry": "logic_tree",
+    "description": "tazuna docs の見本（技術報告型・14 章）。公開の実測データ（BSRN パイエルヌ局 2016 年 6 月の 1 分値・pvlib に同梱）で、日射の分離モデルを比べた例題。build.py --docx で技術報告の形の Word になる",
+    "tazuna": {
+      "format": "deck",
+      "version": 1,
+      "doc_type": "research",
+      "chapter_type": "tech_paper",
+      "stage": 5
     }
-   },
-   {
-    "id": "question",
-    "name": "少ない試験点で抵抗を十分な精度で推定できるか",
-    "props": {
-     "kind": "question"
-    }
-   },
-   {
-    "id": "claim",
-    "name": "摩擦と造波の 2 項式なら、12 点の試験で誤差 5% 以内に推定できる",
-    "props": {
-     "kind": "claim"
-    }
-   },
-   {
-    "id": "p1",
-    "name": "2 項に分けると係数が安定する",
-    "props": {
-     "kind": "pillar"
-    }
-   },
-   {
-    "id": "e1",
-    "name": "12 点で係数のばらつきが 3% 以内",
-    "props": {
-     "kind": "evidence"
-    }
-   },
-   {
-    "id": "p2",
-    "name": "速度の全域で誤差が小さい",
-    "props": {
-     "kind": "pillar"
-    }
-   },
-   {
-    "id": "e2",
-    "name": "全 12 点で誤差が 5% 以内",
-    "props": {
-     "kind": "evidence"
-    }
-   },
-   {
-    "id": "ch01",
-    "name": "表紙",
-    "props": {
-     "kind": "chapter",
-     "section": "表紙"
-    }
-   },
-   {
-    "id": "s011",
-    "name": "小型ボートの抵抗を少ない試験点で推定する",
-    "props": {
-     "kind": "slide",
-     "layout": "cover",
-     "minutes": 0.5
-    }
-   },
-   {
-    "id": "t0111",
-    "name": "2 項式による推定の検証（架空の例）",
-    "props": {
-     "kind": "text",
-     "role": "内容"
-    }
-   },
-   {
-    "id": "ch02",
-    "name": "要旨",
-    "props": {
-     "kind": "chapter",
-     "section": "要旨"
-    }
-   },
-   {
-    "id": "s021",
-    "name": "要旨",
-    "props": {
-     "kind": "slide",
-     "layout": "message",
-     "minutes": 1,
-     "lead": "2 項式なら 12 点の試験で誤差 5% 以内に推定できる",
-     "notes": "目的は、水槽試験の点数を減らしても設計に使える精度で抵抗を推定することである。抵抗を摩擦の項と造波の項に分けた式を使い、12 点の試験から係数を決めた。速度の全域で誤差は 5% 以内に収まり、試験点を半分にしても係数のばらつきは 3% 以内だった。"
-    }
-   },
-   {
-    "id": "t0211",
-    "name": "試験の点数を半分にしても設計に使える精度が出る",
-    "props": {
-     "kind": "text",
-     "role": "結論"
-    }
-   },
-   {
-    "id": "ch03",
-    "name": "はじめに・背景",
-    "props": {
-     "kind": "chapter",
-     "section": "はじめに・背景"
-    }
-   },
-   {
-    "id": "s031",
-    "name": "試験の点数が設計の日程を決めている",
-    "props": {
-     "kind": "slide",
-     "layout": "summary",
-     "minutes": 1,
-     "lead": "抵抗の試験に設計期間の 3 割を使っている",
-     "notes": "1 隻の設計で水槽試験を 24 点行い、予約待ちを含めると抵抗の見積もりが最も長い工程になる。"
-    }
-   },
-   {
-    "id": "t0311",
-    "name": "1 隻あたり 24 点の試験を行っている",
-    "props": {
-     "kind": "text",
-     "role": "内容",
-     "mark": 1
-    }
-   },
-   {
-    "id": "t0312",
-    "name": "予約待ちで 1 か月かかる",
-    "props": {
-     "kind": "text",
-     "role": "内容",
-     "mark": 2
-    }
-   },
-   {
-    "id": "s032",
-    "name": "全体の手順",
-    "props": {
-     "kind": "slide",
-     "layout": "figure_text",
-     "minutes": 1,
-     "lead": "式の形を先に決め、少ない点で係数だけを決める",
-     "notes": "物理で決まる形は式に入れ、試験で決めるのは係数 2 つだけにする。これがモデル化の大原則である。"
-    }
-   },
-   {
-    "id": "f0321",
-    "name": "全体の手順",
-    "props": {
-     "kind": "figure",
-     "part": "chevron_steps",
-     "figure_type": "ダイアグラム",
-     "data": {
-      "steps": [
-       {
-        "label": "試験データ"
-       },
-       {
-        "label": "式の形を決める"
-       },
-       {
-        "label": "係数を決める"
-       },
-       {
-        "label": "全データと比べる"
-       }
-      ]
-     },
-     "source": "drawn"
-    }
-   },
-   {
-    "id": "ch04",
-    "name": "データ",
-    "props": {
-     "kind": "chapter",
-     "section": "データ"
-    }
-   },
-   {
-    "id": "s041",
-    "name": "使うデータ",
-    "props": {
-     "kind": "slide",
-     "layout": "summary",
-     "minutes": 1,
-     "lead": "3 艇・24 点の水槽試験を使い、係数は 12 点で決める",
-     "notes": "評価する点は 2 から 8 ノットの 4 速度とした。波の立った 2 点は計測の乱れが大きいので除いた。比べる相手は今使っている 4 次の多項式である。"
-    }
-   },
-   {
-    "id": "t0411",
-    "name": "対象は 3 艇・期間は 2026 年 4〜9 月・24 点",
-    "props": {
-     "kind": "text",
-     "role": "内容"
-    }
-   },
-   {
-    "id": "t0412",
-    "name": "波の立った 2 点は除く",
-    "props": {
-     "kind": "text",
-     "role": "内容"
-    }
-   },
-   {
-    "id": "ch05",
-    "name": "モデルの全体像",
-    "props": {
-     "kind": "chapter",
-     "section": "モデルの全体像"
-    }
-   },
-   {
-    "id": "s051",
-    "name": "入力と出力",
-    "props": {
-     "kind": "slide",
-     "layout": "summary",
-     "minutes": 1,
-     "lead": "速度と船型を入れ、抵抗を出す",
-     "notes": "入力は速度・浸水面積・長さで、出力は抵抗である。内部の状態は持たない。"
-    }
-   },
-   {
-    "id": "t0511",
-    "name": "入力: 速度 V・浸水面積 S・長さ L",
-    "props": {
-     "kind": "text",
-     "role": "内容"
-    }
-   },
-   {
-    "id": "t0512",
-    "name": "出力: 抵抗 R",
-    "props": {
-     "kind": "text",
-     "role": "内容"
-    }
-   },
-   {
-    "id": "ch06",
-    "name": "モデルの中身",
-    "props": {
-     "kind": "chapter",
-     "section": "モデルの中身"
-    }
-   },
-   {
-    "id": "s061",
-    "name": "摩擦の項",
-    "props": {
-     "kind": "slide",
-     "layout": "message",
-     "minutes": 1,
-     "lead": "摩擦の係数は板の式で決まる",
-     "notes": "式: 摩擦の係数は長さのレイノルズ数で決まる。確度: 平板の実験で 2% 以内。"
-    }
-   },
-   {
-    "id": "t0611",
-    "name": "抵抗は摩擦と造波の和とする",
-    "props": {
-     "kind": "text",
-     "role": "内容",
-     "math": "R = 1/2 ρ S V^2 (C_F + C_W(F_n))"
-    }
-   },
-   {
-    "id": "s062",
-    "name": "造波の項",
-    "props": {
-     "kind": "slide",
-     "layout": "figure_text",
-     "minutes": 1,
-     "lead": "造波の係数はフルード数の 2 次式で表す",
-     "notes": "切り分ける条件: 低速の 2 点では造波の項がほぼ 0 なので、摩擦の項だけで合う。"
-    }
-   },
-   {
-    "id": "f0621",
-    "name": "係数の設定",
-    "props": {
-     "kind": "figure",
-     "part": "axis_table",
-     "figure_type": "表",
-     "data": {
-      "cols": [
-       "値",
-       "決め方"
-      ],
-      "rows": [
-       {
-        "label": "a",
-        "cells": [
-         "0.012",
-         "試験 12 点"
-        ]
-       },
-       {
-        "label": "b",
-        "cells": [
-         "1.8",
-         "文献 [1]"
-        ]
-       }
-      ]
-     },
-     "source": "drawn"
-    }
-   },
-   {
-    "id": "ch07",
-    "name": "係数の決め方",
-    "props": {
-     "kind": "chapter",
-     "section": "係数の決め方"
-    }
-   },
-   {
-    "id": "s071",
-    "name": "最小二乗で決める",
-    "props": {
-     "kind": "slide",
-     "layout": "figure_text",
-     "minutes": 1,
-     "lead": "12 点で決め、残り 12 点で確かめる",
-     "notes": "差の 2 乗和が最小になるように係数を決めた。上下限に着いた係数は無かった。"
-    }
-   },
-   {
-    "id": "t0711",
-    "name": "差の 2 乗和を最小にする",
-    "props": {
-     "kind": "text",
-     "role": "内容",
-     "math": "min Σ (R_i - R(V_i))^2"
-    }
-   },
-   {
-    "id": "f0712",
-    "name": "決め方の比較",
-    "props": {
-     "kind": "figure",
-     "part": "comparison_table",
-     "figure_type": "表",
-     "data": {
-      "label_head": "観点",
-      "cols": [
-       "2 項式",
-       "多項式"
-      ],
-      "note_head": "含意",
-      "rows": [
-       {
-        "label": "必要な点数",
-        "cells": [
-         "12 点",
-         "24 点"
-        ],
-        "win": 0,
-        "note": "試験を半分にできる"
-       },
-       {
-        "label": "外挿",
-        "cells": [
-         "安定",
-         "不安定"
-        ],
-        "win": 0,
-        "note": "範囲外も使える"
-       }
-      ]
-     },
-     "source": "drawn"
-    }
-   },
-   {
-    "id": "ch08",
-    "name": "計算の実装",
-    "props": {
-     "kind": "chapter",
-     "section": "計算の実装"
-    }
-   },
-   {
-    "id": "s081",
-    "name": "表計算で動く",
-    "props": {
-     "kind": "slide",
-     "layout": "message",
-     "minutes": 1,
-     "lead": "計算は 1 秒かからない",
-     "notes": "係数 2 つと式 1 本なので、設計の表計算にそのまま組み込める。"
-    }
-   },
-   {
-    "id": "t0811",
-    "name": "設計の表計算に式 1 本で組み込む",
-    "props": {
-     "kind": "text",
-     "role": "内容"
-    }
-   },
-   {
-    "id": "ch09",
-    "name": "評価の物差し",
-    "props": {
-     "kind": "chapter",
-     "section": "評価の物差し"
-    }
-   },
-   {
-    "id": "s091",
-    "name": "誤差の物差し",
-    "props": {
-     "kind": "slide",
-     "layout": "message",
-     "minutes": 1,
-     "lead": "速度ごとの相対誤差の最大で良し悪しを決める",
-     "notes": "平均では高速の外れが隠れるので、最大を使う。許容は設計の余裕から 5% とした。"
-    }
-   },
-   {
-    "id": "t0911",
-    "name": "相対誤差の最大が 5% 以内なら合格",
-    "props": {
-     "kind": "text",
-     "role": "内容"
-    }
-   },
-   {
-    "id": "ch10",
-    "name": "結果",
-    "props": {
-     "kind": "chapter",
-     "section": "結果"
-    }
-   },
-   {
-    "id": "s101",
-    "name": "全域で誤差が 5% 以内",
-    "props": {
-     "kind": "slide",
-     "layout": "figure_text",
-     "minutes": 1,
-     "lead": "速度の全域で推定の誤差は 5% 以内に収まった",
-     "notes": "低速では摩擦の項が支配的で誤差は 2% 以内、高速域でも 5% を超えなかった。"
-    }
-   },
-   {
-    "id": "t1011",
-    "name": "低速域の誤差は 2% 以内",
-    "props": {
-     "kind": "text",
-     "role": "内容",
-     "mark": 1
-    }
-   },
-   {
-    "id": "t1012",
-    "name": "高速域でも 5% 以内",
-    "props": {
-     "kind": "text",
-     "role": "内容",
-     "mark": 2
-    }
-   },
-   {
-    "id": "f1013",
-    "name": "速度ごとの誤差（%）",
-    "props": {
-     "kind": "figure",
-     "part": "scenario_lines_cagr",
-     "figure_type": "グラフ",
-     "data": {
-      "periods": [
-       "2 kn",
-       "4 kn",
-       "6 kn",
-       "8 kn"
-      ],
-      "unit": "%",
-      "series": [
-       {
-        "label": "2 項式",
-        "values": [
-         1.5,
-         2.0,
-         3.8,
-         4.6
-        ],
-        "focus": true
-       },
-       {
-        "label": "多項式",
-        "values": [
-         2.0,
-         3.5,
-         6.0,
-         9.0
-        ]
-       }
-      ],
-      "ref": {
-       "value": 5,
-       "label": "許容"
-      }
-     },
-     "source": "drawn"
-    }
-   },
-   {
-    "id": "ch11",
-    "name": "弱み",
-    "props": {
-     "kind": "chapter",
-     "section": "弱み"
-    }
-   },
-   {
-    "id": "s111",
-    "name": "限界",
-    "props": {
-     "kind": "slide",
-     "layout": "message",
-     "minutes": 1,
-     "lead": "3 艇の同じ船型でしか確かめていない",
-     "notes": "データは 3 艇だけで、船型の違いが小さい。検証には決めるときと同じ水槽を使った。"
-    }
-   },
-   {
-    "id": "t1111",
-    "name": "船型が大きく違うときは確かめていない",
-    "props": {
-     "kind": "text",
-     "role": "内容"
-    }
-   },
-   {
-    "id": "ch12",
-    "name": "考察",
-    "props": {
-     "kind": "chapter",
-     "section": "考察"
-    }
-   },
-   {
-    "id": "s121",
-    "name": "言えること",
-    "props": {
-     "kind": "slide",
-     "layout": "summary",
-     "minutes": 1,
-     "lead": "12 点で足りるので、設計期間を 2 週短くできる",
-     "notes": "確定: 同じ船型なら 12 点で足りる。おそらく: 長さが 2 割違っても使える。不明: 双胴船で使えるか。"
-    }
-   },
-   {
-    "id": "t1211",
-    "name": "試験の点数を 24 点から 12 点に減らせる",
-    "props": {
-     "kind": "text",
-     "role": "結論"
-    }
-   },
-   {
-    "id": "t1212",
-    "name": "別の船型での確認は次の課題",
-    "props": {
-     "kind": "text",
-     "role": "考察"
-    }
-   },
-   {
-    "id": "ch13",
-    "name": "前回との違い",
-    "props": {
-     "kind": "chapter",
-     "section": "前回との違い"
-    }
-   },
-   {
-    "id": "s131",
-    "name": "前回の方法から変えた点",
-    "props": {
-     "kind": "slide",
-     "layout": "message",
-     "minutes": 1,
-     "lead": "4 次の多項式をやめ、物理で形の決まる 2 項式にした",
-     "notes": "多項式は点を減らすと外挿で暴れたため、形を物理で決める式に変えた。"
-    }
-   },
-   {
-    "id": "t1311",
-    "name": "多項式（係数 5 つ）から 2 項式（係数 2 つ）へ",
-    "props": {
-     "kind": "text",
-     "role": "内容"
-    }
-   },
-   {
-    "id": "ch14",
-    "name": "参考文献",
-    "props": {
-     "kind": "chapter",
-     "section": "参考文献"
-    }
-   },
-   {
-    "id": "s141",
-    "name": "参考文献",
-    "props": {
-     "kind": "slide",
-     "layout": "summary",
-     "minutes": 1
-    }
-   },
-   {
-    "id": "t1411",
-    "name": "[1] 山田 太郎, 小型船の造波抵抗, 船舶工学誌 12 (3) (2020) 45–52.",
-    "props": {
-     "kind": "text",
-     "role": "内容"
-    }
-   },
-   {
-    "id": "t1412",
-    "name": "[2] 佐藤 花子, 平板の摩擦抵抗の式, 流体工学 8 (1) (2018) 10–18.",
-    "props": {
-     "kind": "text",
-     "role": "内容"
-    }
-   },
-   {
-    "id": "ch15",
-    "name": "付録",
-    "props": {
-     "kind": "chapter",
-     "section": "付録"
-    }
-   },
-   {
-    "id": "s151",
-    "name": "試験の条件",
-    "props": {
-     "kind": "slide",
-     "layout": "summary",
-     "minutes": 1,
-     "notes": "水温 15 度・模型の長さ 2 m で行った（架空）。"
-    }
-   },
-   {
-    "id": "t1511",
-    "name": "模型の長さは 2 m",
-    "props": {
-     "kind": "text",
-     "role": "内容"
-    }
-   }
-  ],
-  "edges": [
-   {
-    "id": "c_question_claim",
-    "rel": "contains",
-    "from": "question",
-    "to": "claim"
-   },
-   {
-    "id": "c_claim_p1",
-    "rel": "contains",
-    "from": "claim",
-    "to": "p1"
-   },
-   {
-    "id": "c_p1_e1",
-    "rel": "contains",
-    "from": "p1",
-    "to": "e1"
-   },
-   {
-    "id": "c_claim_p2",
-    "rel": "contains",
-    "from": "claim",
-    "to": "p2"
-   },
-   {
-    "id": "c_p2_e2",
-    "rel": "contains",
-    "from": "p2",
-    "to": "e2"
-   },
-   {
-    "id": "c_deck_ch01",
-    "rel": "contains",
-    "from": "deck",
-    "to": "ch01"
-   },
-   {
-    "id": "c_ch01_s011",
-    "rel": "contains",
-    "from": "ch01",
-    "to": "s011"
-   },
-   {
-    "id": "c_s011_t0111",
-    "rel": "contains",
-    "from": "s011",
-    "to": "t0111"
-   },
-   {
-    "id": "c_deck_ch02",
-    "rel": "contains",
-    "from": "deck",
-    "to": "ch02"
-   },
-   {
-    "id": "c_ch02_s021",
-    "rel": "contains",
-    "from": "ch02",
-    "to": "s021"
-   },
-   {
-    "id": "c_s021_t0211",
-    "rel": "contains",
-    "from": "s021",
-    "to": "t0211"
-   },
-   {
-    "id": "c_deck_ch03",
-    "rel": "contains",
-    "from": "deck",
-    "to": "ch03"
-   },
-   {
-    "id": "c_ch03_s031",
-    "rel": "contains",
-    "from": "ch03",
-    "to": "s031"
-   },
-   {
-    "id": "f_e1_s031",
-    "rel": "traces",
-    "from": "e1",
-    "to": "s031"
-   },
-   {
-    "id": "c_s031_t0311",
-    "rel": "contains",
-    "from": "s031",
-    "to": "t0311"
-   },
-   {
-    "id": "c_s031_t0312",
-    "rel": "contains",
-    "from": "s031",
-    "to": "t0312"
-   },
-   {
-    "id": "c_ch03_s032",
-    "rel": "contains",
-    "from": "ch03",
-    "to": "s032"
-   },
-   {
-    "id": "f_e1_s032",
-    "rel": "traces",
-    "from": "e1",
-    "to": "s032"
-   },
-   {
-    "id": "c_s032_f0321",
-    "rel": "contains",
-    "from": "s032",
-    "to": "f0321"
-   },
-   {
-    "id": "c_deck_ch04",
-    "rel": "contains",
-    "from": "deck",
-    "to": "ch04"
-   },
-   {
-    "id": "c_ch04_s041",
-    "rel": "contains",
-    "from": "ch04",
-    "to": "s041"
-   },
-   {
-    "id": "f_e1_s041",
-    "rel": "traces",
-    "from": "e1",
-    "to": "s041"
-   },
-   {
-    "id": "c_s041_t0411",
-    "rel": "contains",
-    "from": "s041",
-    "to": "t0411"
-   },
-   {
-    "id": "c_s041_t0412",
-    "rel": "contains",
-    "from": "s041",
-    "to": "t0412"
-   },
-   {
-    "id": "c_deck_ch05",
-    "rel": "contains",
-    "from": "deck",
-    "to": "ch05"
-   },
-   {
-    "id": "c_ch05_s051",
-    "rel": "contains",
-    "from": "ch05",
-    "to": "s051"
-   },
-   {
-    "id": "f_e1_s051",
-    "rel": "traces",
-    "from": "e1",
-    "to": "s051"
-   },
-   {
-    "id": "c_s051_t0511",
-    "rel": "contains",
-    "from": "s051",
-    "to": "t0511"
-   },
-   {
-    "id": "c_s051_t0512",
-    "rel": "contains",
-    "from": "s051",
-    "to": "t0512"
-   },
-   {
-    "id": "c_deck_ch06",
-    "rel": "contains",
-    "from": "deck",
-    "to": "ch06"
-   },
-   {
-    "id": "c_ch06_s061",
-    "rel": "contains",
-    "from": "ch06",
-    "to": "s061"
-   },
-   {
-    "id": "f_e1_s061",
-    "rel": "traces",
-    "from": "e1",
-    "to": "s061"
-   },
-   {
-    "id": "c_s061_t0611",
-    "rel": "contains",
-    "from": "s061",
-    "to": "t0611"
-   },
-   {
-    "id": "c_ch06_s062",
-    "rel": "contains",
-    "from": "ch06",
-    "to": "s062"
-   },
-   {
-    "id": "f_e1_s062",
-    "rel": "traces",
-    "from": "e1",
-    "to": "s062"
-   },
-   {
-    "id": "c_s062_f0621",
-    "rel": "contains",
-    "from": "s062",
-    "to": "f0621"
-   },
-   {
-    "id": "c_deck_ch07",
-    "rel": "contains",
-    "from": "deck",
-    "to": "ch07"
-   },
-   {
-    "id": "c_ch07_s071",
-    "rel": "contains",
-    "from": "ch07",
-    "to": "s071"
-   },
-   {
-    "id": "f_e1_s071",
-    "rel": "traces",
-    "from": "e1",
-    "to": "s071"
-   },
-   {
-    "id": "c_s071_t0711",
-    "rel": "contains",
-    "from": "s071",
-    "to": "t0711"
-   },
-   {
-    "id": "c_s071_f0712",
-    "rel": "contains",
-    "from": "s071",
-    "to": "f0712"
-   },
-   {
-    "id": "c_deck_ch08",
-    "rel": "contains",
-    "from": "deck",
-    "to": "ch08"
-   },
-   {
-    "id": "c_ch08_s081",
-    "rel": "contains",
-    "from": "ch08",
-    "to": "s081"
-   },
-   {
-    "id": "f_e1_s081",
-    "rel": "traces",
-    "from": "e1",
-    "to": "s081"
-   },
-   {
-    "id": "c_s081_t0811",
-    "rel": "contains",
-    "from": "s081",
-    "to": "t0811"
-   },
-   {
-    "id": "c_deck_ch09",
-    "rel": "contains",
-    "from": "deck",
-    "to": "ch09"
-   },
-   {
-    "id": "c_ch09_s091",
-    "rel": "contains",
-    "from": "ch09",
-    "to": "s091"
-   },
-   {
-    "id": "f_e2_s091",
-    "rel": "traces",
-    "from": "e2",
-    "to": "s091"
-   },
-   {
-    "id": "c_s091_t0911",
-    "rel": "contains",
-    "from": "s091",
-    "to": "t0911"
-   },
-   {
-    "id": "c_deck_ch10",
-    "rel": "contains",
-    "from": "deck",
-    "to": "ch10"
-   },
-   {
-    "id": "c_ch10_s101",
-    "rel": "contains",
-    "from": "ch10",
-    "to": "s101"
-   },
-   {
-    "id": "f_e2_s101",
-    "rel": "traces",
-    "from": "e2",
-    "to": "s101"
-   },
-   {
-    "id": "c_s101_t1011",
-    "rel": "contains",
-    "from": "s101",
-    "to": "t1011"
-   },
-   {
-    "id": "c_s101_t1012",
-    "rel": "contains",
-    "from": "s101",
-    "to": "t1012"
-   },
-   {
-    "id": "c_s101_f1013",
-    "rel": "contains",
-    "from": "s101",
-    "to": "f1013"
-   },
-   {
-    "id": "c_deck_ch11",
-    "rel": "contains",
-    "from": "deck",
-    "to": "ch11"
-   },
-   {
-    "id": "c_ch11_s111",
-    "rel": "contains",
-    "from": "ch11",
-    "to": "s111"
-   },
-   {
-    "id": "f_e2_s111",
-    "rel": "traces",
-    "from": "e2",
-    "to": "s111"
-   },
-   {
-    "id": "c_s111_t1111",
-    "rel": "contains",
-    "from": "s111",
-    "to": "t1111"
-   },
-   {
-    "id": "c_deck_ch12",
-    "rel": "contains",
-    "from": "deck",
-    "to": "ch12"
-   },
-   {
-    "id": "c_ch12_s121",
-    "rel": "contains",
-    "from": "ch12",
-    "to": "s121"
-   },
-   {
-    "id": "f_e2_s121",
-    "rel": "traces",
-    "from": "e2",
-    "to": "s121"
-   },
-   {
-    "id": "c_s121_t1211",
-    "rel": "contains",
-    "from": "s121",
-    "to": "t1211"
-   },
-   {
-    "id": "c_s121_t1212",
-    "rel": "contains",
-    "from": "s121",
-    "to": "t1212"
-   },
-   {
-    "id": "c_deck_ch13",
-    "rel": "contains",
-    "from": "deck",
-    "to": "ch13"
-   },
-   {
-    "id": "c_ch13_s131",
-    "rel": "contains",
-    "from": "ch13",
-    "to": "s131"
-   },
-   {
-    "id": "f_e2_s131",
-    "rel": "traces",
-    "from": "e2",
-    "to": "s131"
-   },
-   {
-    "id": "c_s131_t1311",
-    "rel": "contains",
-    "from": "s131",
-    "to": "t1311"
-   },
-   {
-    "id": "c_deck_ch14",
-    "rel": "contains",
-    "from": "deck",
-    "to": "ch14"
-   },
-   {
-    "id": "c_ch14_s141",
-    "rel": "contains",
-    "from": "ch14",
-    "to": "s141"
-   },
-   {
-    "id": "c_s141_t1411",
-    "rel": "contains",
-    "from": "s141",
-    "to": "t1411"
-   },
-   {
-    "id": "c_s141_t1412",
-    "rel": "contains",
-    "from": "s141",
-    "to": "t1412"
-   },
-   {
-    "id": "c_deck_ch15",
-    "rel": "contains",
-    "from": "deck",
-    "to": "ch15"
-   },
-   {
-    "id": "c_ch15_s151",
-    "rel": "contains",
-    "from": "ch15",
-    "to": "s151"
-   },
-   {
-    "id": "c_s151_t1511",
-    "rel": "contains",
-    "from": "s151",
-    "to": "t1511"
-   }
-  ]
- },
- "diagrams": [
-  {
-   "meta": {
-    "id": "logic_tree",
-    "title": "構成ツリー",
-    "caption": "主張 → 柱 → 根拠 → 要素（段1）。要素は ▸ で開く。破線の箱は AI の提案（残せば採用・消せば却下）。副ラベルは使っているスライドの番号",
-    "projection": "flat",
-    "theme": "mono-light",
-    "grid": 20
-   },
-   "layers": [
-    {
-     "id": "main",
-     "label": "Main",
-     "z": 0,
-     "elevation": 0
-    }
-   ],
-   "groups": [],
-   "nodes": [
-    {
-     "id": "question",
-     "entityId": "question",
-     "sublabel": "問い（主張はこの問いへの答え）"
-    },
-    {
-     "id": "claim",
-     "entityId": "claim",
-     "style": {
-      "bold": true
-     }
-    },
-    {
-     "id": "p1",
-     "entityId": "p1",
-     "style": {
-      "bold": true
-     }
-    },
-    {
-     "id": "e1",
-     "entityId": "e1"
-    },
-    {
-     "id": "p2",
-     "entityId": "p2",
-     "style": {
-      "bold": true
-     }
-    },
-    {
-     "id": "e2",
-     "entityId": "e2"
-    }
-   ],
-   "edges": [],
-   "select": {
-    "roots": [
-     "question"
-    ],
-    "rels": [
-     "contains"
-    ],
-    "depth": 3,
-    "expanded": []
-   },
-   "layout": {
-    "algorithm": "tree",
-    "direction": "TB",
-    "hierarchyRel": "contains",
-    "node": {
-     "w": 300,
-     "h": 50,
-     "wrap": true
-    }
-   }
   },
-  {
-   "meta": {
-    "id": "storyboard",
-    "title": "ストーリーボード",
-    "caption": "章を縦・スライドを横（段2）。1 枚 = 16:9 の縮小図（上の帯がアクションタイトル、中が言うこと・図）。枠の左上は番号・レイアウト・時間。［写真］［図］［グラフ］［表］は図の箱",
-    "projection": "flat",
-    "theme": "mono-light",
-    "grid": 20
-   },
-   "layers": [
+  "graph": {
+    "nodes": [
+      {
+        "id": "deck",
+        "name": "直達日射を推定する式の係数を決め直す",
+        "props": {
+          "kind": "deck",
+          "audience": "日射データから発電量を見積もる担当者",
+          "minutes": 21.5,
+          "report_type": "技術報告",
+          "change": "1 分値の直達の推定を、Erbs の式から係数を決め直した BRL 式に切り替えてもらう",
+          "presenter": "tazuna docs 見本（公開データによる例題）",
+          "date": "2026-12-12"
+        }
+      },
+      {
+        "id": "question",
+        "name": "全天日射の 1 分値から、直達日射をどこまで当てられるか",
+        "props": {
+          "kind": "question"
+        }
+      },
+      {
+        "id": "claim",
+        "name": "BRL 式の係数を実測で決め直すと、直達の誤差（RMSE）は 46.5% から 35.1% に下がる",
+        "props": {
+          "kind": "claim"
+        }
+      },
+      {
+        "id": "p1",
+        "name": "決め直しで 1 分値の外れが減る",
+        "props": {
+          "kind": "pillar"
+        }
+      },
+      {
+        "id": "e1",
+        "name": "係数を決め直すと直達の外れが減る（確かめる日で RMSE 46.5% → 35.1%）",
+        "props": {
+          "kind": "evidence"
+        }
+      },
+      {
+        "id": "p2",
+        "name": "効くのは雲の切れ間",
+        "props": {
+          "kind": "pillar"
+        }
+      },
+      {
+        "id": "e2",
+        "name": "晴れ具合 0.5〜0.8 で RMSE が 4 割下がる",
+        "props": {
+          "kind": "evidence"
+        }
+      },
+      {
+        "id": "p3",
+        "name": "積算量には偏りが残る",
+        "props": {
+          "kind": "pillar"
+        }
+      },
+      {
+        "id": "e3",
+        "name": "月の直達量は BRL で +8%、Erbs の決め直しで +6%",
+        "props": {
+          "kind": "evidence"
+        }
+      },
+      {
+        "id": "ch01",
+        "name": "表紙",
+        "props": {
+          "kind": "chapter",
+          "section": "表紙"
+        }
+      },
+      {
+        "id": "s011",
+        "name": "直達日射を推定する式の係数を決め直す",
+        "props": {
+          "kind": "slide",
+          "layout": "cover",
+          "minutes": 0.5
+        }
+      },
+      {
+        "id": "t0111",
+        "name": "BSRN パイエルヌ局の 1 分値 1 か月による検証",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "ch02",
+        "name": "要旨",
+        "props": {
+          "kind": "chapter",
+          "section": "要旨"
+        }
+      },
+      {
+        "id": "s021",
+        "name": "要旨",
+        "props": {
+          "kind": "slide",
+          "layout": "summary",
+          "minutes": 1,
+          "lead": "BRL 式を決め直すと、直達の RMSE は 46.5% から 35.1% に下がる",
+          "notes": "全天日射しか測らない地点では、直達日射を式で推定している。BSRN パイエルヌ局（スイス）の 2016 年 6 月の 1 分値で、文献の係数のままの Erbs の式（前回）、同じ形で係数を決め直した式、係数を決め直した BRL 式を比べた。係数は奇数日の 11,064 点で決め、偶数日の 9,551 点で確かめた。直達の RMSE は 46.5%・40.1%・35.1% と下がり、1 時間平均では 41.3%・33.3%・28.0% だった。一方、月の直達量の偏りは BRL 式で +8%、Erbs の決め直しで +6% で、積算量には Erbs の決め直しの方が合う。瞬時値と時間値には BRL 式、積算量には Erbs の決め直しを使い分ける。"
+        }
+      },
+      {
+        "id": "ch03",
+        "name": "はじめに・背景",
+        "props": {
+          "kind": "chapter",
+          "section": "はじめに・背景"
+        }
+      },
+      {
+        "id": "s031",
+        "name": "直達日射は測っていない所が多い",
+        "props": {
+          "kind": "slide",
+          "layout": "summary",
+          "minutes": 1,
+          "lead": "全天日射だけから直達と散乱を分ける式の当たり方が、発電量の見積もりを決める",
+          "notes": "傾けた面に当たる日射を求めるには、全天日射を直達と散乱に分ける必要がある。直達まで測っている地点は少なく、多くは全天日射から式で推定する。式の多くは 1 時間値で作られ、1 分値では雲の切れ間で大きく外れることが知られている [6]。"
+        }
+      },
+      {
+        "id": "t0311",
+        "name": "傾けた面の日射には直達と散乱の分け方が要る",
+        "props": {
+          "kind": "text",
+          "mark": 1,
+          "role": "内容"
+        }
+      },
+      {
+        "id": "t0312",
+        "name": "直達まで測る地点は少なく、式で推定している",
+        "props": {
+          "kind": "text",
+          "mark": 2,
+          "role": "内容"
+        }
+      },
+      {
+        "id": "t0313",
+        "name": "1 時間値で作った式は 1 分値で外れやすい [6]",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "s032",
+        "name": "全体の手順",
+        "props": {
+          "kind": "slide",
+          "layout": "figure_text",
+          "minutes": 1,
+          "lead": "物理で決まる量は式で計算し、データで決めるのは散乱の割合の係数だけにする",
+          "notes": "太陽の位置と大気外の日射は天文の式で決まるので計算で求める。データで決めるのは、晴れ具合から散乱の割合を出す式の係数だけにする。係数を決める日と確かめる日を分け、確かめる日の結果だけで比べる。"
+        }
+      },
+      {
+        "id": "f0321",
+        "name": "全体の手順",
+        "props": {
+          "kind": "figure",
+          "part": "chevron_steps",
+          "figure_type": "ダイアグラム",
+          "data": {
+            "steps": [
+              {
+                "label": "実測"
+              },
+              {
+                "label": "品質確認"
+              },
+              {
+                "label": "係数決め"
+              },
+              {
+                "label": "確かめ"
+              },
+              {
+                "label": "使い分け"
+              }
+            ]
+          },
+          "source": "drawn"
+        }
+      },
+      {
+        "id": "ch04",
+        "name": "データ",
+        "props": {
+          "kind": "chapter",
+          "section": "データ"
+        }
+      },
+      {
+        "id": "s041",
+        "name": "使うデータ",
+        "props": {
+          "kind": "slide",
+          "layout": "figure_text",
+          "minutes": 1,
+          "lead": "BSRN パイエルヌ局の 2016 年 6 月の 1 分値を、奇数日と偶数日に分ける",
+          "notes": "データは世界の基準観測網 BSRN [3] のパイエルヌ局の 1 分値で、pvlib [4] の試験データとして公開されている。全天・直達・散乱の 3 成分を別々の日射計で測っているので、直達の推定を実測と比べられる。比べる相手は前回の方法である Erbs の式 [1] と、参考として DISC の式 [5] である。係数を決め直すと直達の外れが減るかを、確かめる日の実測で確かめる。"
+        }
+      },
+      {
+        "id": "f0411",
+        "name": "使うデータ",
+        "props": {
+          "kind": "figure",
+          "part": "axis_table",
+          "figure_type": "表",
+          "data": {
+            "cols": [
+              "内容"
+            ],
+            "rows": [
+              {
+                "label": "地点",
+                "cells": [
+                  "BSRN パイエルヌ局（スイス・北緯 46.8°・東経 6.9°・標高 491 m）"
+                ]
+              },
+              {
+                "label": "期間",
+                "cells": [
+                  "2016 年 6 月 1〜30 日（1 分値 43,200 点）"
+                ]
+              },
+              {
+                "label": "測った量",
+                "cells": [
+                  "全天日射・直達日射（法線面）・散乱日射"
+                ]
+              },
+              {
+                "label": "評価する点",
+                "cells": [
+                  "天頂角 80° 未満で品質の確認を通った 20,625 点"
+                ]
+              },
+              {
+                "label": "決める点",
+                "cells": [
+                  "奇数日の 11,064 点"
+                ]
+              },
+              {
+                "label": "確かめる点",
+                "cells": [
+                  "偶数日の 9,551 点"
+                ]
+              }
+            ]
+          },
+          "source": "drawn"
+        }
+      },
+      {
+        "id": "s042",
+        "name": "除いたデータと月の天気",
+        "props": {
+          "kind": "slide",
+          "layout": "figure_text",
+          "minutes": 1,
+          "lead": "品質の確認で 2,203 点を除いた。月の前半は曇り、後半は晴れが多い",
+          "notes": "天頂角 80° 未満の 22,828 点から、全天日射が 50 W/m² 未満の点と、3 成分の釣り合い（全天 ÷（直達 × cos 天頂角 ＋ 散乱））が 0.92〜1.08 を外れる点（361 点）などを除いた [7]。日積算の全天日射は 0.39〜8.33 kWh/m²（平均 4.72）で、前半は曇り、後半は晴れの日が多い。奇数日と偶数日に分けたので、決める日にも確かめる日にも曇りと晴れの両方が入る。"
+        }
+      },
+      {
+        "id": "f0421",
+        "name": "日ごとの日射量（灰: 決める日・青: 確かめる日）",
+        "props": {
+          "kind": "figure",
+          "figure_type": "グラフ",
+          "image": "figures/daily.png",
+          "source": "drawn"
+        }
+      },
+      {
+        "id": "ch05",
+        "name": "モデルの全体像",
+        "props": {
+          "kind": "chapter",
+          "section": "モデルの全体像"
+        }
+      },
+      {
+        "id": "s051",
+        "name": "直達の推定の入力と出力",
+        "props": {
+          "kind": "slide",
+          "layout": "figure_text",
+          "minutes": 1,
+          "lead": "全天日射と時刻を入れ、散乱の割合を経て直達日射を出す",
+          "notes": "入力は全天日射と時刻と地点である。太陽の位置と大気外の日射を計算し、晴れ具合（全天 ÷ 大気外の水平面日射）を出す。式は散乱の割合を出し、直達日射は全天日射から散乱を引いて天頂角で割って求める。内部の状態は持たないが、BRL 式は前後 1 分の晴れ具合とその日全体の晴れ具合を使うので、1 分遅れと 1 日分のデータが要る。係数を決め直すのは、この散乱の割合の式である。"
+        }
+      },
+      {
+        "id": "t0511",
+        "name": "直達は全天から散乱を引いて求める",
+        "props": {
+          "kind": "text",
+          "math": "DNI = (G_h(1 - k_d))/(\\cos θ_z)",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "f0512",
+        "name": "量の流れ",
+        "props": {
+          "kind": "figure",
+          "part": "chevron_steps",
+          "figure_type": "ダイアグラム",
+          "data": {
+            "steps": [
+              {
+                "label": "全天・時刻"
+              },
+              {
+                "label": "太陽位置"
+              },
+              {
+                "label": "晴れ具合"
+              },
+              {
+                "label": "散乱割合"
+              },
+              {
+                "label": "直達"
+              }
+            ]
+          },
+          "source": "drawn"
+        }
+      },
+      {
+        "id": "ch06",
+        "name": "モデルの中身",
+        "props": {
+          "kind": "chapter",
+          "section": "モデルの中身"
+        }
+      },
+      {
+        "id": "s061",
+        "name": "Erbs の式は晴れ具合だけを見る",
+        "props": {
+          "kind": "slide",
+          "layout": "figure_text",
+          "minutes": 1,
+          "lead": "晴れ具合だけで散乱の割合を決める。係数は 1 時間値で作られた",
+          "notes": "式: 晴れ具合が 0.22 以下では直線、0.22〜0.80 では 4 次式、0.80 を超えると一定の 0.165 [1]。設定: 係数は文献の値をそのまま使う。切り分ける条件: 晴れ具合だけを見るので、同じ晴れ具合で雲の形が違う点は区別できない（図の縦の散らばり）。確度: もとの式は米国 5 地点の 1 時間値から作られた。この係数を地点の 1 分値で決め直すと、直達の外れが減るかを確かめる。"
+        }
+      },
+      {
+        "id": "t0611",
+        "name": "中間の区間は晴れ具合の 4 次式",
+        "props": {
+          "kind": "text",
+          "math": "k_d = 0.9511 - 0.1604 k_t + 4.388 k_t^2 - 16.638 k_t^3 + 12.336 k_t^4",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "f0612",
+        "name": "散乱の割合と晴れ具合（1 分値）と Erbs の式",
+        "props": {
+          "kind": "figure",
+          "figure_type": "グラフ",
+          "image": "figures/kd_kt.png",
+          "source": "drawn"
+        }
+      },
+      {
+        "id": "s062",
+        "name": "BRL 式は 5 つの入力を見る",
+        "props": {
+          "kind": "slide",
+          "layout": "figure_text",
+          "minutes": 1,
+          "lead": "晴れ具合に、時刻・太陽高度・その日の晴れ具合・前後の晴れ具合を足す",
+          "notes": "式: 散乱の割合を 5 つの入力のロジスティック関数で表す [2]。設定: 係数 β0〜β5 を決める。切り分ける条件: 前後 1 分の晴れ具合 ψ は、雲の切れ間で一瞬だけ晴れた点を見分ける。その日の晴れ具合は、薄曇りの日と晴れの日を見分ける。確度: もとの式は 7 地点の 1 時間値で作られた。"
+        }
+      },
+      {
+        "id": "t0621",
+        "name": "散乱の割合は 5 つの入力のロジスティック関数",
+        "props": {
+          "kind": "text",
+          "math": "k_d = 1/(1 + \\exp(β_0 + β_1 k_t + β_2 AST + β_3 α + β_4 K_T + β_5 ψ))",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "f0622",
+        "name": "BRL 式の入力",
+        "props": {
+          "kind": "figure",
+          "part": "axis_table",
+          "figure_type": "表",
+          "data": {
+            "cols": [
+              "記号",
+              "求め方"
+            ],
+            "rows": [
+              {
+                "label": "晴れ具合",
+                "cells": [
+                  "kt",
+                  "全天 ÷ 大気外の水平面日射"
+                ]
+              },
+              {
+                "label": "見かけの太陽時",
+                "cells": [
+                  "AST",
+                  "協定世界時 ＋ 経度 ÷ 15（時）"
+                ]
+              },
+              {
+                "label": "太陽高度",
+                "cells": [
+                  "α",
+                  "90° − 天頂角"
+                ]
+              },
+              {
+                "label": "その日の晴れ具合",
+                "cells": [
+                  "KT",
+                  "1 日の全天の和 ÷ 大気外の和"
+                ]
+              },
+              {
+                "label": "前後の晴れ具合",
+                "cells": [
+                  "ψ",
+                  "前後 1 分の晴れ具合の平均"
+                ]
+              }
+            ]
+          },
+          "source": "drawn"
+        }
+      },
+      {
+        "id": "ch07",
+        "name": "係数の決め方",
+        "props": {
+          "kind": "chapter",
+          "section": "係数の決め方"
+        }
+      },
+      {
+        "id": "s071",
+        "name": "奇数日で決め、偶数日で確かめる",
+        "props": {
+          "kind": "slide",
+          "layout": "figure_text",
+          "minutes": 1,
+          "lead": "散乱の割合の 2 乗誤差の和を最小にする。上下限に着いた係数は無い",
+          "notes": "目的の式は散乱の割合の 2 乗誤差の和で、奇数日の 11,064 点で最小にした（scipy の least_squares）。係数に上下限は付けず、どれも無理のない値に落ち着いた。文献の値と比べると、晴れ具合の係数 β1 は近く、その日の晴れ具合 β4 と前後の晴れ具合 β5 が大きい。1 分値では前後とその日の情報がより効くことを示している。Erbs の決め直しも同じ点で同じように決めた（係数は付録）。"
+        }
+      },
+      {
+        "id": "t0711",
+        "name": "散乱の割合の 2 乗誤差の和を最小にする",
+        "props": {
+          "kind": "text",
+          "math": "\\min_β \\sum_i (k̂_{d,i} - k_{d,i})^2",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "f0712",
+        "name": "BRL 式の係数",
+        "props": {
+          "kind": "figure",
+          "part": "axis_table",
+          "figure_type": "表",
+          "data": {
+            "cols": [
+              "文献 [2]（1 時間値）",
+              "今回（1 分値）"
+            ],
+            "rows": [
+              {
+                "label": "β0",
+                "cells": [
+                  "−5.38",
+                  "−8.39"
+                ]
+              },
+              {
+                "label": "β1（晴れ具合）",
+                "cells": [
+                  "6.63",
+                  "5.86"
+                ]
+              },
+              {
+                "label": "β2（太陽時）",
+                "cells": [
+                  "0.006",
+                  "0.046"
+                ]
+              },
+              {
+                "label": "β3（太陽高度）",
+                "cells": [
+                  "−0.007",
+                  "−0.008"
+                ]
+              },
+              {
+                "label": "β4（その日）",
+                "cells": [
+                  "1.75",
+                  "5.44"
+                ]
+              },
+              {
+                "label": "β5（前後）",
+                "cells": [
+                  "1.31",
+                  "2.25"
+                ]
+              }
+            ]
+          },
+          "source": "drawn"
+        }
+      },
+      {
+        "id": "ch08",
+        "name": "計算の実装",
+        "props": {
+          "kind": "chapter",
+          "section": "計算の実装"
+        }
+      },
+      {
+        "id": "s081",
+        "name": "計算の道具と時間",
+        "props": {
+          "kind": "slide",
+          "layout": "summary",
+          "minutes": 1,
+          "lead": "係数決めは 0.2 秒、確かめる日 9,551 点の推定は 1 ミリ秒以下",
+          "notes": "計算は Python で、太陽の位置と大気外の日射は pvlib [4]（太陽の位置は NREL の SPA）、係数決めは scipy の least_squares を使った。発電量の計算にはこの式を 1 行で組み込める。ただし BRL 式は次の 1 分とその日全体のデータを使うので、その場で推定するときは 1 分遅れ、当日の推定にはその日の晴れ具合を前日までの値などで置き換える必要がある。"
+        }
+      },
+      {
+        "id": "t0811",
+        "name": "太陽の位置・大気外日射: pvlib（NREL の SPA）",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "t0812",
+        "name": "係数決め: scipy の least_squares（0.2 秒）",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "t0813",
+        "name": "その場の推定では 1 分遅れ、その日の晴れ具合の置き換えが要る",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "ch09",
+        "name": "評価の物差し",
+        "props": {
+          "kind": "chapter",
+          "section": "評価の物差し"
+        }
+      },
+      {
+        "id": "s091",
+        "name": "直達日射の偏りとばらつきで比べる",
+        "props": {
+          "kind": "slide",
+          "layout": "summary",
+          "minutes": 1,
+          "lead": "直達の平均の偏り（rMBE）と RMSE を、実測の平均で割って % で示す",
+          "notes": "比べるのは散乱の割合ではなく直達日射である。発電量の計算で使うのが直達だからである。偏り（rMBE）は推定が全体として多いか少ないか、RMSE は 1 点ごとの外れの大きさを表す。どちらも確かめる日の実測の平均（265.5 W/m²）で割る。1 分値のほか、1 時間平均と月の積算量でも比べる。"
+        }
+      },
+      {
+        "id": "t0911",
+        "name": "RMSE を実測の平均 Ī で割って % にする",
+        "props": {
+          "kind": "text",
+          "math": "RMSE = \\sqrt{1/N \\sum_i (Î_i - I_i)^2}",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "t0912",
+        "name": "1 分値・1 時間平均・月の積算量の 3 つで見る",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "ch10",
+        "name": "結果",
+        "props": {
+          "kind": "chapter",
+          "section": "結果"
+        }
+      },
+      {
+        "id": "s101",
+        "name": "確かめる日の誤差",
+        "props": {
+          "kind": "slide",
+          "layout": "figure_text",
+          "minutes": 1,
+          "lead": "直達の RMSE は 1 分値で 35.1%、1 時間平均で 28.0% まで下がった",
+          "notes": "確かめる日 9,551 点の結果を表に示す。BRL 式の決め直しは 1 分値でも 1 時間平均でも RMSE が最も小さい。偏りは、文献の係数のままの式（Erbs・DISC）が +16〜17% と大きく、係数を決め直すと +6〜8% に下がった。月の積算量では Erbs の決め直しが実測（42.3 kWh/m²）に最も近い。"
+        }
+      },
+      {
+        "id": "f1011",
+        "name": "確かめる日の直達の誤差（実測の平均 265.5 W/m² に対する %）",
+        "props": {
+          "kind": "figure",
+          "part": "axis_table",
+          "figure_type": "表",
+          "data": {
+            "cols": [
+              "偏り 1 分",
+              "RMSE 1 分",
+              "RMSE 1 時間",
+              "月の積算"
+            ],
+            "rows": [
+              {
+                "label": "Erbs（前回）",
+                "cells": [
+                  "+15.6%",
+                  "46.5%",
+                  "41.3%",
+                  "48.9 kWh/m²"
+                ]
+              },
+              {
+                "label": "Erbs 決め直し",
+                "cells": [
+                  "+5.8%",
+                  "40.1%",
+                  "33.3%",
+                  "44.7 kWh/m²"
+                ]
+              },
+              {
+                "label": "BRL 決め直し（今回）",
+                "cells": [
+                  "+8.4%",
+                  "35.1%",
+                  "28.0%",
+                  "45.8 kWh/m²"
+                ]
+              },
+              {
+                "label": "DISC（参考）",
+                "cells": [
+                  "+16.9%",
+                  "44.4%",
+                  "42.6%",
+                  "49.4 kWh/m²"
+                ]
+              }
+            ]
+          },
+          "source": "drawn"
+        }
+      },
+      {
+        "id": "s102",
+        "name": "推定と実測の散らばり",
+        "props": {
+          "kind": "slide",
+          "layout": "figure_text",
+          "minutes": 1,
+          "lead": "BRL 式では、実測が小さいのに大きく見積もる点が減った",
+          "notes": "図は確かめる日から 5,000 点を抜いて並べたものである。Erbs の式では、実測の直達がほぼ 0（雲に隠れている）なのに数百 W/m² と見積もる点が左上に多い。BRL 式ではこの点が減り、対角線に沿って集まった。晴れた点（右上）は、どちらも 900 W/m² 付近でやや低めに見積もる。"
+        }
+      },
+      {
+        "id": "f1021",
+        "name": "推定した直達と実測の直達（確かめる日・5,000 点）",
+        "props": {
+          "kind": "figure",
+          "figure_type": "グラフ",
+          "image": "figures/scatter.png",
+          "source": "drawn"
+        }
+      },
+      {
+        "id": "s103",
+        "name": "どの晴れ具合で効くか",
+        "props": {
+          "kind": "slide",
+          "layout": "figure_text",
+          "minutes": 1,
+          "lead": "晴れ具合 0.5〜0.8 で RMSE が 4 割下がり、0.8 を超える所では下がらない",
+          "notes": "晴れ具合の区間ごとに見ると、BRL 式が効くのは 0.5〜0.7（197 → 113 W/m²）と 0.7〜0.8（147 → 96 W/m²）で、雲の切れ間や薄い雲の点にあたる。0.8 を超える点（679 点）は、雲の縁で日射が強まる現象（雲の増光）が多く、BRL 式でも 253 W/m² のまま下がらなかった。ここは Erbs の決め直しの方が小さい（197 W/m²）。"
+        }
+      },
+      {
+        "id": "t1031",
+        "name": "0.5〜0.7: 197 → 113 W/m²",
+        "props": {
+          "kind": "text",
+          "mark": 1,
+          "role": "内容"
+        }
+      },
+      {
+        "id": "t1032",
+        "name": "0.8 超: 256 → 253 W/m²（下がらない）",
+        "props": {
+          "kind": "text",
+          "mark": 2,
+          "role": "内容"
+        }
+      },
+      {
+        "id": "f1033",
+        "name": "晴れ具合の区間ごとの直達の RMSE",
+        "props": {
+          "kind": "figure",
+          "figure_type": "グラフ",
+          "image": "figures/err_bin.png",
+          "source": "drawn"
+        }
+      },
+      {
+        "id": "s104",
+        "name": "代表の日",
+        "props": {
+          "kind": "slide",
+          "layout": "figure_text",
+          "minutes": 1,
+          "lead": "雲の切れ間が続いた 6 月 26 日でも、BRL 式は雲の出入りに合わせて動く",
+          "notes": "確かめる日のうち、直達の変化が最も激しかった 6 月 26 日の午前を示す。どちらの式も雲の出入りにはよく合うが、晴れ間の直達を 1 割ほど大きく見積もる時間がある。この過大が、表の正の偏り（+8%）のもとになっている。"
+        }
+      },
+      {
+        "id": "f1041",
+        "name": "6 月 26 日 10:00〜12:30 の直達（1 分値）",
+        "props": {
+          "kind": "figure",
+          "figure_type": "グラフ",
+          "image": "figures/day.png",
+          "source": "drawn"
+        }
+      },
+      {
+        "id": "ch11",
+        "name": "弱み",
+        "props": {
+          "kind": "chapter",
+          "section": "弱み"
+        }
+      },
+      {
+        "id": "s111",
+        "name": "データ・モデル・検証の限界",
+        "props": {
+          "kind": "slide",
+          "layout": "summary",
+          "minutes": 1,
+          "lead": "1 地点の夏の 1 か月だけで確かめている",
+          "notes": "データ: 1 地点・6 月の 1 か月だけで、冬や他の気候では確かめていない。品質の確認で 3 成分の釣り合いが悪い点を除いたので、雲の増光の極端な点が少なめになっている可能性がある。モデル: 見かけの太陽時は均時差を省いた（6 月は数分の差）。前後とその日の晴れ具合は先のデータを使うので、その場の推定にはそのまま使えない。検証: 決める日と確かめる日は同じ月なので、季節を越えた外挿の誤差はこの結果に入っていない。"
+        }
+      },
+      {
+        "id": "t1111",
+        "name": "1 地点・6 月だけで確かめた",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "t1112",
+        "name": "前後とその日の晴れ具合は先のデータを使う",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "t1113",
+        "name": "季節を越えた外挿は確かめていない",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "ch12",
+        "name": "考察",
+        "props": {
+          "kind": "chapter",
+          "section": "考察"
+        }
+      },
+      {
+        "id": "s121",
+        "name": "言えることと、次に確かめること",
+        "props": {
+          "kind": "slide",
+          "layout": "summary",
+          "minutes": 1,
+          "lead": "瞬時値と時間値は BRL 式、積算量は Erbs の決め直しで",
+          "notes": "確定: この地点と月では、係数を決め直した BRL 式が 1 分値と 1 時間平均の直達を最もよく当てる。文献の係数のままでは +16% の偏りが出る。おそらく言える: 月や年の発電量のように積算量だけが要る用途では、偏りの小さい Erbs の決め直しで足りる。不明: 晴れ間の過大（正の偏り）の原因が、晴天時の散乱の割合の当て方にあるのか、品質の確認にあるのか。次は 12 か月と複数の地点で係数が安定するかを確かめ、晴天の点だけで偏りを分けて調べたい。"
+        }
+      },
+      {
+        "id": "t1211",
+        "name": "1 分値・1 時間値には BRL 式の決め直し",
+        "props": {
+          "kind": "text",
+          "role": "結論"
+        }
+      },
+      {
+        "id": "t1212",
+        "name": "積算量には Erbs の決め直しで足りる",
+        "props": {
+          "kind": "text",
+          "role": "考察"
+        }
+      },
+      {
+        "id": "t1213",
+        "name": "12 か月・複数地点で係数の安定を確かめる",
+        "props": {
+          "kind": "text",
+          "role": "考察"
+        }
+      },
+      {
+        "id": "ch13",
+        "name": "前回との違い",
+        "props": {
+          "kind": "chapter",
+          "section": "前回との違い"
+        }
+      },
+      {
+        "id": "s131",
+        "name": "前回の方法から変えた点",
+        "props": {
+          "kind": "slide",
+          "layout": "summary",
+          "minutes": 1,
+          "lead": "文献の係数のままの Erbs の式をやめ、係数を地点のデータで決め直した",
+          "notes": "前回は Erbs の式を文献の係数のまま使っていた。1 時間値で作られた係数を 1 分値に当てると +16% の偏りが出るため、係数を地点のデータで決め直した。さらに、雲の切れ間を見分けるために、前後とその日全体の晴れ具合を入力に加えた BRL 式に変えた。"
+        }
+      },
+      {
+        "id": "t1311",
+        "name": "係数: 文献のまま → 地点の 1 分値で決め直し",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "t1312",
+        "name": "入力: 晴れ具合だけ → 5 つ（前後・その日の晴れ具合を含む）",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "ch14",
+        "name": "参考文献",
+        "props": {
+          "kind": "chapter",
+          "section": "参考文献"
+        }
+      },
+      {
+        "id": "s141",
+        "name": "参考文献",
+        "props": {
+          "kind": "slide",
+          "layout": "summary",
+          "minutes": 1,
+          "notes": "数値と図は、この見本のフォルダの analysis/analysis.py が公開データから作る。"
+        }
+      },
+      {
+        "id": "t1411",
+        "name": "[1] D. G. Erbs, S. A. Klein, J. A. Duffie, Estimation of the diffuse radiation fraction for hourly, daily and monthly-average global radiation, Solar Energy 28 (4) (1982) 293–302.",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "t1412",
+        "name": "[2] B. Ridley, J. Boland, P. Lauret, Modelling of diffuse solar fraction with multiple predictors, Renewable Energy 35 (2) (2010) 478–483.",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "t1413",
+        "name": "[3] A. Driemel et al., Baseline Surface Radiation Network (BSRN): structure and data description (1992–2017), Earth System Science Data 10 (2018) 1491–1501.",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "t1414",
+        "name": "[4] W. F. Holmgren, C. W. Hansen, M. A. Mikofski, pvlib python: a python package for modeling solar energy systems, Journal of Open Source Software 3 (29) (2018) 884.",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "t1415",
+        "name": "[5] E. L. Maxwell, A quasi-physical model for converting hourly global horizontal to direct normal insolation, SERI/TR-215-3087, Solar Energy Research Institute (1987).",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "t1416",
+        "name": "[6] C. A. Gueymard, J. A. Ruiz-Arias, Extensive worldwide validation and climate sensitivity analysis of direct irradiance predictions from 1-min global irradiance, Solar Energy 128 (2016) 1–30.",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "t1417",
+        "name": "[7] C. N. Long, Y. Shi, An automated quality assessment and control algorithm for surface radiation measurements, The Open Atmospheric Science Journal 2 (2008) 23–37.",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "ch15",
+        "name": "付録",
+        "props": {
+          "kind": "chapter",
+          "section": "付録"
+        }
+      },
+      {
+        "id": "s151",
+        "name": "Erbs の決め直しの係数",
+        "props": {
+          "kind": "slide",
+          "layout": "figure_text",
+          "minutes": 1,
+          "notes": "区間の境（0.22・0.80）は文献のままにし、各区間の係数だけを奇数日の点で決め直した。"
+        }
+      },
+      {
+        "id": "f1511",
+        "name": "Erbs の形で決め直した係数",
+        "props": {
+          "kind": "figure",
+          "part": "axis_table",
+          "figure_type": "表",
+          "data": {
+            "cols": [
+              "文献 [1]",
+              "決め直し"
+            ],
+            "rows": [
+              {
+                "label": "晴れ具合 0.22 以下の傾き",
+                "cells": [
+                  "0.09",
+                  "0.018"
+                ]
+              },
+              {
+                "label": "4 次式の定数",
+                "cells": [
+                  "0.9511",
+                  "1.730"
+                ]
+              },
+              {
+                "label": "1 次",
+                "cells": [
+                  "−0.1604",
+                  "−8.554"
+                ]
+              },
+              {
+                "label": "2 次",
+                "cells": [
+                  "4.388",
+                  "35.88"
+                ]
+              },
+              {
+                "label": "3 次",
+                "cells": [
+                  "−16.638",
+                  "−62.60"
+                ]
+              },
+              {
+                "label": "4 次",
+                "cells": [
+                  "12.336",
+                  "35.05"
+                ]
+              },
+              {
+                "label": "0.80 を超える所の値",
+                "cells": [
+                  "0.165",
+                  "0.254"
+                ]
+              }
+            ]
+          },
+          "source": "drawn"
+        }
+      },
+      {
+        "id": "s152",
+        "name": "試して採らなかった形",
+        "props": {
+          "kind": "slide",
+          "layout": "figure_text",
+          "minutes": 1,
+          "notes": "同じ奇数日の点で決め、偶数日で確かめた。入力が晴れ具合だけのロジスティック式は Erbs の決め直しより悪く、天頂角を足しても良くならなかった。11 分間の晴れ具合のばらつきを足しても、BRL 式から変わらなかった。"
+        }
+      },
+      {
+        "id": "f1521",
+        "name": "採らなかった形（確かめる日）",
+        "props": {
+          "kind": "figure",
+          "part": "axis_table",
+          "figure_type": "表",
+          "data": {
+            "cols": [
+              "偏り 1 分",
+              "RMSE 1 分"
+            ],
+            "rows": [
+              {
+                "label": "ロジスティック（晴れ具合だけ）",
+                "cells": [
+                  "+9.3%",
+                  "49.1%"
+                ]
+              },
+              {
+                "label": "ロジスティック（晴れ具合・天頂角）",
+                "cells": [
+                  "+8.4%",
+                  "51.2%"
+                ]
+              },
+              {
+                "label": "BRL ＋ 11 分のばらつき",
+                "cells": [
+                  "+9.3%",
+                  "35.1%"
+                ]
+              }
+            ]
+          },
+          "source": "drawn"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "c_question_claim",
+        "rel": "contains",
+        "from": "question",
+        "to": "claim"
+      },
+      {
+        "id": "c_claim_p1",
+        "rel": "contains",
+        "from": "claim",
+        "to": "p1"
+      },
+      {
+        "id": "c_p1_e1",
+        "rel": "contains",
+        "from": "p1",
+        "to": "e1"
+      },
+      {
+        "id": "c_claim_p2",
+        "rel": "contains",
+        "from": "claim",
+        "to": "p2"
+      },
+      {
+        "id": "c_p2_e2",
+        "rel": "contains",
+        "from": "p2",
+        "to": "e2"
+      },
+      {
+        "id": "c_claim_p3",
+        "rel": "contains",
+        "from": "claim",
+        "to": "p3"
+      },
+      {
+        "id": "c_p3_e3",
+        "rel": "contains",
+        "from": "p3",
+        "to": "e3"
+      },
+      {
+        "id": "c_deck_ch01",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch01"
+      },
+      {
+        "id": "c_ch01_s011",
+        "rel": "contains",
+        "from": "ch01",
+        "to": "s011"
+      },
+      {
+        "id": "c_s011_t0111",
+        "rel": "contains",
+        "from": "s011",
+        "to": "t0111"
+      },
+      {
+        "id": "c_deck_ch02",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch02"
+      },
+      {
+        "id": "c_ch02_s021",
+        "rel": "contains",
+        "from": "ch02",
+        "to": "s021"
+      },
+      {
+        "id": "c_deck_ch03",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch03"
+      },
+      {
+        "id": "c_ch03_s031",
+        "rel": "contains",
+        "from": "ch03",
+        "to": "s031"
+      },
+      {
+        "id": "f_e1_s031",
+        "rel": "traces",
+        "from": "e1",
+        "to": "s031"
+      },
+      {
+        "id": "c_s031_t0311",
+        "rel": "contains",
+        "from": "s031",
+        "to": "t0311"
+      },
+      {
+        "id": "c_s031_t0312",
+        "rel": "contains",
+        "from": "s031",
+        "to": "t0312"
+      },
+      {
+        "id": "c_s031_t0313",
+        "rel": "contains",
+        "from": "s031",
+        "to": "t0313"
+      },
+      {
+        "id": "c_ch03_s032",
+        "rel": "contains",
+        "from": "ch03",
+        "to": "s032"
+      },
+      {
+        "id": "f_e1_s032",
+        "rel": "traces",
+        "from": "e1",
+        "to": "s032"
+      },
+      {
+        "id": "c_s032_f0321",
+        "rel": "contains",
+        "from": "s032",
+        "to": "f0321"
+      },
+      {
+        "id": "c_deck_ch04",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch04"
+      },
+      {
+        "id": "c_ch04_s041",
+        "rel": "contains",
+        "from": "ch04",
+        "to": "s041"
+      },
+      {
+        "id": "f_e1_s041",
+        "rel": "traces",
+        "from": "e1",
+        "to": "s041"
+      },
+      {
+        "id": "c_s041_f0411",
+        "rel": "contains",
+        "from": "s041",
+        "to": "f0411"
+      },
+      {
+        "id": "c_ch04_s042",
+        "rel": "contains",
+        "from": "ch04",
+        "to": "s042"
+      },
+      {
+        "id": "f_e1_s042",
+        "rel": "traces",
+        "from": "e1",
+        "to": "s042"
+      },
+      {
+        "id": "c_s042_f0421",
+        "rel": "contains",
+        "from": "s042",
+        "to": "f0421"
+      },
+      {
+        "id": "c_deck_ch05",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch05"
+      },
+      {
+        "id": "c_ch05_s051",
+        "rel": "contains",
+        "from": "ch05",
+        "to": "s051"
+      },
+      {
+        "id": "f_e1_s051",
+        "rel": "traces",
+        "from": "e1",
+        "to": "s051"
+      },
+      {
+        "id": "c_s051_t0511",
+        "rel": "contains",
+        "from": "s051",
+        "to": "t0511"
+      },
+      {
+        "id": "c_s051_f0512",
+        "rel": "contains",
+        "from": "s051",
+        "to": "f0512"
+      },
+      {
+        "id": "c_deck_ch06",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch06"
+      },
+      {
+        "id": "c_ch06_s061",
+        "rel": "contains",
+        "from": "ch06",
+        "to": "s061"
+      },
+      {
+        "id": "f_e1_s061",
+        "rel": "traces",
+        "from": "e1",
+        "to": "s061"
+      },
+      {
+        "id": "c_s061_t0611",
+        "rel": "contains",
+        "from": "s061",
+        "to": "t0611"
+      },
+      {
+        "id": "c_s061_f0612",
+        "rel": "contains",
+        "from": "s061",
+        "to": "f0612"
+      },
+      {
+        "id": "c_ch06_s062",
+        "rel": "contains",
+        "from": "ch06",
+        "to": "s062"
+      },
+      {
+        "id": "f_e2_s062",
+        "rel": "traces",
+        "from": "e2",
+        "to": "s062"
+      },
+      {
+        "id": "c_s062_t0621",
+        "rel": "contains",
+        "from": "s062",
+        "to": "t0621"
+      },
+      {
+        "id": "c_s062_f0622",
+        "rel": "contains",
+        "from": "s062",
+        "to": "f0622"
+      },
+      {
+        "id": "c_deck_ch07",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch07"
+      },
+      {
+        "id": "c_ch07_s071",
+        "rel": "contains",
+        "from": "ch07",
+        "to": "s071"
+      },
+      {
+        "id": "f_e1_s071",
+        "rel": "traces",
+        "from": "e1",
+        "to": "s071"
+      },
+      {
+        "id": "c_s071_t0711",
+        "rel": "contains",
+        "from": "s071",
+        "to": "t0711"
+      },
+      {
+        "id": "c_s071_f0712",
+        "rel": "contains",
+        "from": "s071",
+        "to": "f0712"
+      },
+      {
+        "id": "c_deck_ch08",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch08"
+      },
+      {
+        "id": "c_ch08_s081",
+        "rel": "contains",
+        "from": "ch08",
+        "to": "s081"
+      },
+      {
+        "id": "c_s081_t0811",
+        "rel": "contains",
+        "from": "s081",
+        "to": "t0811"
+      },
+      {
+        "id": "c_s081_t0812",
+        "rel": "contains",
+        "from": "s081",
+        "to": "t0812"
+      },
+      {
+        "id": "c_s081_t0813",
+        "rel": "contains",
+        "from": "s081",
+        "to": "t0813"
+      },
+      {
+        "id": "c_deck_ch09",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch09"
+      },
+      {
+        "id": "c_ch09_s091",
+        "rel": "contains",
+        "from": "ch09",
+        "to": "s091"
+      },
+      {
+        "id": "f_e1_s091",
+        "rel": "traces",
+        "from": "e1",
+        "to": "s091"
+      },
+      {
+        "id": "c_s091_t0911",
+        "rel": "contains",
+        "from": "s091",
+        "to": "t0911"
+      },
+      {
+        "id": "c_s091_t0912",
+        "rel": "contains",
+        "from": "s091",
+        "to": "t0912"
+      },
+      {
+        "id": "c_deck_ch10",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch10"
+      },
+      {
+        "id": "c_ch10_s101",
+        "rel": "contains",
+        "from": "ch10",
+        "to": "s101"
+      },
+      {
+        "id": "f_e1_s101",
+        "rel": "traces",
+        "from": "e1",
+        "to": "s101"
+      },
+      {
+        "id": "f_e3_s101",
+        "rel": "traces",
+        "from": "e3",
+        "to": "s101"
+      },
+      {
+        "id": "c_s101_f1011",
+        "rel": "contains",
+        "from": "s101",
+        "to": "f1011"
+      },
+      {
+        "id": "c_ch10_s102",
+        "rel": "contains",
+        "from": "ch10",
+        "to": "s102"
+      },
+      {
+        "id": "f_e1_s102",
+        "rel": "traces",
+        "from": "e1",
+        "to": "s102"
+      },
+      {
+        "id": "c_s102_f1021",
+        "rel": "contains",
+        "from": "s102",
+        "to": "f1021"
+      },
+      {
+        "id": "c_ch10_s103",
+        "rel": "contains",
+        "from": "ch10",
+        "to": "s103"
+      },
+      {
+        "id": "f_e2_s103",
+        "rel": "traces",
+        "from": "e2",
+        "to": "s103"
+      },
+      {
+        "id": "c_s103_t1031",
+        "rel": "contains",
+        "from": "s103",
+        "to": "t1031"
+      },
+      {
+        "id": "c_s103_t1032",
+        "rel": "contains",
+        "from": "s103",
+        "to": "t1032"
+      },
+      {
+        "id": "c_s103_f1033",
+        "rel": "contains",
+        "from": "s103",
+        "to": "f1033"
+      },
+      {
+        "id": "c_ch10_s104",
+        "rel": "contains",
+        "from": "ch10",
+        "to": "s104"
+      },
+      {
+        "id": "f_e3_s104",
+        "rel": "traces",
+        "from": "e3",
+        "to": "s104"
+      },
+      {
+        "id": "c_s104_f1041",
+        "rel": "contains",
+        "from": "s104",
+        "to": "f1041"
+      },
+      {
+        "id": "c_deck_ch11",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch11"
+      },
+      {
+        "id": "c_ch11_s111",
+        "rel": "contains",
+        "from": "ch11",
+        "to": "s111"
+      },
+      {
+        "id": "c_s111_t1111",
+        "rel": "contains",
+        "from": "s111",
+        "to": "t1111"
+      },
+      {
+        "id": "c_s111_t1112",
+        "rel": "contains",
+        "from": "s111",
+        "to": "t1112"
+      },
+      {
+        "id": "c_s111_t1113",
+        "rel": "contains",
+        "from": "s111",
+        "to": "t1113"
+      },
+      {
+        "id": "c_deck_ch12",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch12"
+      },
+      {
+        "id": "c_ch12_s121",
+        "rel": "contains",
+        "from": "ch12",
+        "to": "s121"
+      },
+      {
+        "id": "f_e1_s121",
+        "rel": "traces",
+        "from": "e1",
+        "to": "s121"
+      },
+      {
+        "id": "f_e3_s121",
+        "rel": "traces",
+        "from": "e3",
+        "to": "s121"
+      },
+      {
+        "id": "c_s121_t1211",
+        "rel": "contains",
+        "from": "s121",
+        "to": "t1211"
+      },
+      {
+        "id": "c_s121_t1212",
+        "rel": "contains",
+        "from": "s121",
+        "to": "t1212"
+      },
+      {
+        "id": "c_s121_t1213",
+        "rel": "contains",
+        "from": "s121",
+        "to": "t1213"
+      },
+      {
+        "id": "c_deck_ch13",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch13"
+      },
+      {
+        "id": "c_ch13_s131",
+        "rel": "contains",
+        "from": "ch13",
+        "to": "s131"
+      },
+      {
+        "id": "f_e1_s131",
+        "rel": "traces",
+        "from": "e1",
+        "to": "s131"
+      },
+      {
+        "id": "c_s131_t1311",
+        "rel": "contains",
+        "from": "s131",
+        "to": "t1311"
+      },
+      {
+        "id": "c_s131_t1312",
+        "rel": "contains",
+        "from": "s131",
+        "to": "t1312"
+      },
+      {
+        "id": "c_deck_ch14",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch14"
+      },
+      {
+        "id": "c_ch14_s141",
+        "rel": "contains",
+        "from": "ch14",
+        "to": "s141"
+      },
+      {
+        "id": "c_s141_t1411",
+        "rel": "contains",
+        "from": "s141",
+        "to": "t1411"
+      },
+      {
+        "id": "c_s141_t1412",
+        "rel": "contains",
+        "from": "s141",
+        "to": "t1412"
+      },
+      {
+        "id": "c_s141_t1413",
+        "rel": "contains",
+        "from": "s141",
+        "to": "t1413"
+      },
+      {
+        "id": "c_s141_t1414",
+        "rel": "contains",
+        "from": "s141",
+        "to": "t1414"
+      },
+      {
+        "id": "c_s141_t1415",
+        "rel": "contains",
+        "from": "s141",
+        "to": "t1415"
+      },
+      {
+        "id": "c_s141_t1416",
+        "rel": "contains",
+        "from": "s141",
+        "to": "t1416"
+      },
+      {
+        "id": "c_s141_t1417",
+        "rel": "contains",
+        "from": "s141",
+        "to": "t1417"
+      },
+      {
+        "id": "c_deck_ch15",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch15"
+      },
+      {
+        "id": "c_ch15_s151",
+        "rel": "contains",
+        "from": "ch15",
+        "to": "s151"
+      },
+      {
+        "id": "c_s151_f1511",
+        "rel": "contains",
+        "from": "s151",
+        "to": "f1511"
+      },
+      {
+        "id": "c_ch15_s152",
+        "rel": "contains",
+        "from": "ch15",
+        "to": "s152"
+      },
+      {
+        "id": "c_s152_f1521",
+        "rel": "contains",
+        "from": "s152",
+        "to": "f1521"
+      }
+    ]
+  },
+  "diagrams": [
     {
-     "id": "main",
-     "label": "Main",
-     "z": 0,
-     "elevation": 0
+      "meta": {
+        "id": "logic_tree",
+        "title": "構成ツリー",
+        "caption": "主張 → 柱 → 根拠 → 要素（段1）。要素は ▸ で開く。破線の箱は AI の提案（残せば採用・消せば却下）。副ラベルは使っているスライドの番号",
+        "projection": "flat",
+        "theme": "mono-light",
+        "grid": 20
+      },
+      "layers": [
+        {
+          "id": "main",
+          "label": "Main",
+          "z": 0,
+          "elevation": 0
+        }
+      ],
+      "groups": [],
+      "nodes": [
+        {
+          "id": "question",
+          "entityId": "question",
+          "sublabel": "問い（主張はこの問いへの答え）"
+        },
+        {
+          "id": "claim",
+          "entityId": "claim",
+          "style": {
+            "bold": true
+          }
+        },
+        {
+          "id": "p1",
+          "entityId": "p1",
+          "style": {
+            "bold": true
+          }
+        },
+        {
+          "id": "e1",
+          "entityId": "e1",
+          "sublabel": "→ #3 #4 #5 #6 #7 #8 #10 #12 #13 #14 #18 #19"
+        },
+        {
+          "id": "p2",
+          "entityId": "p2",
+          "style": {
+            "bold": true
+          }
+        },
+        {
+          "id": "e2",
+          "entityId": "e2",
+          "sublabel": "→ #9 #15"
+        },
+        {
+          "id": "p3",
+          "entityId": "p3",
+          "style": {
+            "bold": true
+          }
+        },
+        {
+          "id": "e3",
+          "entityId": "e3",
+          "sublabel": "→ #13 #16 #18"
+        }
+      ],
+      "edges": [],
+      "select": {
+        "roots": [
+          "question"
+        ],
+        "rels": [
+          "contains"
+        ],
+        "depth": 3,
+        "expanded": []
+      },
+      "layout": {
+        "algorithm": "tree",
+        "direction": "TB",
+        "hierarchyRel": "contains",
+        "node": {
+          "w": 300,
+          "h": 50,
+          "wrap": true
+        }
+      }
+    },
+    {
+      "meta": {
+        "id": "storyboard",
+        "title": "ストーリーボード",
+        "caption": "章を縦・スライドを横（段2）。1 枚 = 16:9 の縮小図（上の帯がアクションタイトル、中が言うこと・図）。枠の左上は番号・レイアウト・時間。［写真］［図］［グラフ］［表］は図の箱",
+        "projection": "flat",
+        "theme": "mono-light",
+        "grid": 20
+      },
+      "layers": [
+        {
+          "id": "main",
+          "label": "Main",
+          "z": 0,
+          "elevation": 0
+        }
+      ],
+      "groups": [
+        {
+          "id": "sb_s011",
+          "label": "#1 ①表紙 ・ 0.5 分",
+          "kind": "container",
+          "x": 300,
+          "y": 0,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s011_bg",
+            "sb_s011_t",
+            "t0111"
+          ]
+        },
+        {
+          "id": "sb_s021",
+          "label": "#2 ⑦まとめ・行動喚起 ・ 1 分",
+          "kind": "container",
+          "x": 300,
+          "y": 420,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s021_bg",
+            "sb_s021_t"
+          ]
+        },
+        {
+          "id": "sb_s031",
+          "label": "#3 ⑦まとめ・行動喚起 ・ 1 分",
+          "kind": "container",
+          "x": 300,
+          "y": 840,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s031_bg",
+            "sb_s031_t",
+            "t0311",
+            "t0312",
+            "t0313"
+          ]
+        },
+        {
+          "id": "sb_s032",
+          "label": "#4 ④図＋説明 ・ 1 分",
+          "kind": "container",
+          "x": 980,
+          "y": 840,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s032_bg",
+            "sb_s032_t",
+            "f0321"
+          ]
+        },
+        {
+          "id": "sb_s041",
+          "label": "#5 ④図＋説明 ・ 1 分",
+          "kind": "container",
+          "x": 300,
+          "y": 1260,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s041_bg",
+            "sb_s041_t",
+            "f0411"
+          ]
+        },
+        {
+          "id": "sb_s042",
+          "label": "#6 ④図＋説明 ・ 1 分",
+          "kind": "container",
+          "x": 980,
+          "y": 1260,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s042_bg",
+            "sb_s042_t",
+            "f0421"
+          ]
+        },
+        {
+          "id": "sb_s051",
+          "label": "#7 ④図＋説明 ・ 1 分",
+          "kind": "container",
+          "x": 300,
+          "y": 1680,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s051_bg",
+            "sb_s051_t",
+            "f0512",
+            "t0511"
+          ]
+        },
+        {
+          "id": "sb_s061",
+          "label": "#8 ④図＋説明 ・ 1 分",
+          "kind": "container",
+          "x": 300,
+          "y": 2100,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s061_bg",
+            "sb_s061_t",
+            "f0612",
+            "t0611"
+          ]
+        },
+        {
+          "id": "sb_s062",
+          "label": "#9 ④図＋説明 ・ 1 分",
+          "kind": "container",
+          "x": 980,
+          "y": 2100,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s062_bg",
+            "sb_s062_t",
+            "f0622",
+            "t0621"
+          ]
+        },
+        {
+          "id": "sb_s071",
+          "label": "#10 ④図＋説明 ・ 1 分",
+          "kind": "container",
+          "x": 300,
+          "y": 2520,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s071_bg",
+            "sb_s071_t",
+            "f0712",
+            "t0711"
+          ]
+        },
+        {
+          "id": "sb_s081",
+          "label": "#11 ⑦まとめ・行動喚起 ・ 1 分",
+          "kind": "container",
+          "x": 300,
+          "y": 2940,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s081_bg",
+            "sb_s081_t",
+            "t0811",
+            "t0812",
+            "t0813"
+          ]
+        },
+        {
+          "id": "sb_s091",
+          "label": "#12 ⑦まとめ・行動喚起 ・ 1 分",
+          "kind": "container",
+          "x": 300,
+          "y": 3360,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s091_bg",
+            "sb_s091_t",
+            "t0911",
+            "t0912"
+          ]
+        },
+        {
+          "id": "sb_s101",
+          "label": "#13 ④図＋説明 ・ 1 分",
+          "kind": "container",
+          "x": 300,
+          "y": 3780,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s101_bg",
+            "sb_s101_t",
+            "f1011"
+          ]
+        },
+        {
+          "id": "sb_s102",
+          "label": "#14 ④図＋説明 ・ 1 分",
+          "kind": "container",
+          "x": 980,
+          "y": 3780,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s102_bg",
+            "sb_s102_t",
+            "f1021"
+          ]
+        },
+        {
+          "id": "sb_s103",
+          "label": "#15 ④図＋説明 ・ 1 分",
+          "kind": "container",
+          "x": 1660,
+          "y": 3780,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s103_bg",
+            "sb_s103_t",
+            "f1033",
+            "t1031",
+            "t1032"
+          ]
+        },
+        {
+          "id": "sb_s104",
+          "label": "#16 ④図＋説明 ・ 1 分",
+          "kind": "container",
+          "x": 2340,
+          "y": 3780,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s104_bg",
+            "sb_s104_t",
+            "f1041"
+          ]
+        },
+        {
+          "id": "sb_s111",
+          "label": "#17 ⑦まとめ・行動喚起 ・ 1 分",
+          "kind": "container",
+          "x": 300,
+          "y": 4200,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s111_bg",
+            "sb_s111_t",
+            "t1111",
+            "t1112",
+            "t1113"
+          ]
+        },
+        {
+          "id": "sb_s121",
+          "label": "#18 ⑦まとめ・行動喚起 ・ 1 分",
+          "kind": "container",
+          "x": 300,
+          "y": 4620,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s121_bg",
+            "sb_s121_t",
+            "t1211",
+            "t1212",
+            "t1213"
+          ]
+        },
+        {
+          "id": "sb_s131",
+          "label": "#19 ⑦まとめ・行動喚起 ・ 1 分",
+          "kind": "container",
+          "x": 300,
+          "y": 5040,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s131_bg",
+            "sb_s131_t",
+            "t1311",
+            "t1312"
+          ]
+        },
+        {
+          "id": "sb_s141",
+          "label": "#20 ⑦まとめ・行動喚起 ・ 1 分",
+          "kind": "container",
+          "x": 300,
+          "y": 5460,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s141_bg",
+            "sb_s141_t",
+            "t1411",
+            "t1412",
+            "t1413",
+            "t1414",
+            "t1415",
+            "t1416",
+            "t1417"
+          ]
+        },
+        {
+          "id": "sb_s151",
+          "label": "#21 ④図＋説明 ・ 1 分",
+          "kind": "container",
+          "x": 300,
+          "y": 5880,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s151_bg",
+            "sb_s151_t",
+            "f1511"
+          ]
+        },
+        {
+          "id": "sb_s152",
+          "label": "#22 ④図＋説明 ・ 1 分",
+          "kind": "container",
+          "x": 980,
+          "y": 5880,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s152_bg",
+            "sb_s152_t",
+            "f1521"
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "id": "ch01",
+          "entityId": "ch01",
+          "type": "text",
+          "x": 0,
+          "y": 0,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "表紙 ・ 0.5 分"
+        },
+        {
+          "id": "sb_s011_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 1,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s011_t",
+          "type": "text",
+          "x": 316,
+          "y": 110,
+          "w": 608,
+          "h": 72,
+          "layer": "main",
+          "style": {
+            "fontSize": 30,
+            "bold": true
+          },
+          "entityId": "s011"
+        },
+        {
+          "id": "t0111",
+          "type": "text",
+          "x": 316,
+          "y": 200,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t0111"
+        },
+        {
+          "id": "ch02",
+          "entityId": "ch02",
+          "type": "text",
+          "x": 0,
+          "y": 420,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "要旨 ・ 1 分"
+        },
+        {
+          "id": "sb_s021_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 421,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s021_t",
+          "type": "text",
+          "x": 316,
+          "y": 444,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s021"
+        },
+        {
+          "id": "ch03",
+          "entityId": "ch03",
+          "type": "text",
+          "x": 0,
+          "y": 840,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "はじめに・背景 ・ 2 分"
+        },
+        {
+          "id": "sb_s031_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 841,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s031_t",
+          "type": "text",
+          "x": 316,
+          "y": 864,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s031"
+        },
+        {
+          "id": "t0311",
+          "type": "text",
+          "x": 316,
+          "y": 930,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t0311"
+        },
+        {
+          "id": "t0312",
+          "type": "text",
+          "x": 316,
+          "y": 1002,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t0312"
+        },
+        {
+          "id": "t0313",
+          "type": "text",
+          "x": 316,
+          "y": 1074,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t0313"
+        },
+        {
+          "id": "sb_s032_bg",
+          "type": "rect",
+          "x": 981,
+          "y": 841,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s032_t",
+          "type": "text",
+          "x": 996,
+          "y": 864,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s032"
+        },
+        {
+          "id": "f0321",
+          "type": "rect",
+          "x": 996,
+          "y": 930,
+          "w": 413,
+          "h": 254,
+          "layer": "main",
+          "style": {
+            "fontSize": 16,
+            "dash": "6 4",
+            "fill": "#eef1f5"
+          },
+          "entityId": "f0321",
+          "sublabel": "［図］"
+        },
+        {
+          "id": "ch04",
+          "entityId": "ch04",
+          "type": "text",
+          "x": 0,
+          "y": 1260,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "データ ・ 2 分"
+        },
+        {
+          "id": "sb_s041_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 1261,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s041_t",
+          "type": "text",
+          "x": 316,
+          "y": 1284,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s041"
+        },
+        {
+          "id": "f0411",
+          "type": "rect",
+          "x": 316,
+          "y": 1350,
+          "w": 413,
+          "h": 254,
+          "layer": "main",
+          "style": {
+            "fontSize": 16,
+            "dash": "6 4",
+            "fill": "#eef1f5"
+          },
+          "entityId": "f0411",
+          "sublabel": "［表］"
+        },
+        {
+          "id": "sb_s042_bg",
+          "type": "rect",
+          "x": 981,
+          "y": 1261,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s042_t",
+          "type": "text",
+          "x": 996,
+          "y": 1284,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s042"
+        },
+        {
+          "id": "f0421",
+          "type": "rect",
+          "x": 996,
+          "y": 1350,
+          "w": 413,
+          "h": 254,
+          "layer": "main",
+          "style": {
+            "fontSize": 16,
+            "dash": "6 4",
+            "fill": "#eef1f5"
+          },
+          "entityId": "f0421",
+          "sublabel": "［グラフ］"
+        },
+        {
+          "id": "ch05",
+          "entityId": "ch05",
+          "type": "text",
+          "x": 0,
+          "y": 1680,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "モデルの全体像 ・ 1 分"
+        },
+        {
+          "id": "sb_s051_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 1681,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s051_t",
+          "type": "text",
+          "x": 316,
+          "y": 1704,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s051"
+        },
+        {
+          "id": "f0512",
+          "type": "rect",
+          "x": 316,
+          "y": 1770,
+          "w": 413,
+          "h": 254,
+          "layer": "main",
+          "style": {
+            "fontSize": 16,
+            "dash": "6 4",
+            "fill": "#eef1f5"
+          },
+          "entityId": "f0512",
+          "sublabel": "［図］"
+        },
+        {
+          "id": "t0511",
+          "type": "text",
+          "x": 745,
+          "y": 1770,
+          "w": 178,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t0511"
+        },
+        {
+          "id": "ch06",
+          "entityId": "ch06",
+          "type": "text",
+          "x": 0,
+          "y": 2100,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "モデルの中身 ・ 2 分"
+        },
+        {
+          "id": "sb_s061_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 2101,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s061_t",
+          "type": "text",
+          "x": 316,
+          "y": 2124,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s061"
+        },
+        {
+          "id": "f0612",
+          "type": "rect",
+          "x": 316,
+          "y": 2190,
+          "w": 413,
+          "h": 254,
+          "layer": "main",
+          "style": {
+            "fontSize": 16,
+            "dash": "6 4",
+            "fill": "#eef1f5"
+          },
+          "entityId": "f0612",
+          "sublabel": "［グラフ］"
+        },
+        {
+          "id": "t0611",
+          "type": "text",
+          "x": 745,
+          "y": 2190,
+          "w": 178,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t0611"
+        },
+        {
+          "id": "sb_s062_bg",
+          "type": "rect",
+          "x": 981,
+          "y": 2101,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s062_t",
+          "type": "text",
+          "x": 996,
+          "y": 2124,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s062"
+        },
+        {
+          "id": "f0622",
+          "type": "rect",
+          "x": 996,
+          "y": 2190,
+          "w": 413,
+          "h": 254,
+          "layer": "main",
+          "style": {
+            "fontSize": 16,
+            "dash": "6 4",
+            "fill": "#eef1f5"
+          },
+          "entityId": "f0622",
+          "sublabel": "［表］"
+        },
+        {
+          "id": "t0621",
+          "type": "text",
+          "x": 1425,
+          "y": 2190,
+          "w": 178,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t0621"
+        },
+        {
+          "id": "ch07",
+          "entityId": "ch07",
+          "type": "text",
+          "x": 0,
+          "y": 2520,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "係数の決め方 ・ 1 分"
+        },
+        {
+          "id": "sb_s071_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 2521,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s071_t",
+          "type": "text",
+          "x": 316,
+          "y": 2544,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s071"
+        },
+        {
+          "id": "f0712",
+          "type": "rect",
+          "x": 316,
+          "y": 2610,
+          "w": 413,
+          "h": 254,
+          "layer": "main",
+          "style": {
+            "fontSize": 16,
+            "dash": "6 4",
+            "fill": "#eef1f5"
+          },
+          "entityId": "f0712",
+          "sublabel": "［表］"
+        },
+        {
+          "id": "t0711",
+          "type": "text",
+          "x": 745,
+          "y": 2610,
+          "w": 178,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t0711"
+        },
+        {
+          "id": "ch08",
+          "entityId": "ch08",
+          "type": "text",
+          "x": 0,
+          "y": 2940,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "計算の実装 ・ 1 分"
+        },
+        {
+          "id": "sb_s081_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 2941,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s081_t",
+          "type": "text",
+          "x": 316,
+          "y": 2964,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s081"
+        },
+        {
+          "id": "t0811",
+          "type": "text",
+          "x": 316,
+          "y": 3030,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t0811"
+        },
+        {
+          "id": "t0812",
+          "type": "text",
+          "x": 316,
+          "y": 3102,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t0812"
+        },
+        {
+          "id": "t0813",
+          "type": "text",
+          "x": 316,
+          "y": 3174,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t0813"
+        },
+        {
+          "id": "ch09",
+          "entityId": "ch09",
+          "type": "text",
+          "x": 0,
+          "y": 3360,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "評価の物差し ・ 1 分"
+        },
+        {
+          "id": "sb_s091_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 3361,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s091_t",
+          "type": "text",
+          "x": 316,
+          "y": 3384,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s091"
+        },
+        {
+          "id": "t0911",
+          "type": "text",
+          "x": 316,
+          "y": 3450,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t0911"
+        },
+        {
+          "id": "t0912",
+          "type": "text",
+          "x": 316,
+          "y": 3522,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t0912"
+        },
+        {
+          "id": "ch10",
+          "entityId": "ch10",
+          "type": "text",
+          "x": 0,
+          "y": 3780,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "結果 ・ 4 分"
+        },
+        {
+          "id": "sb_s101_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 3781,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s101_t",
+          "type": "text",
+          "x": 316,
+          "y": 3804,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s101"
+        },
+        {
+          "id": "f1011",
+          "type": "rect",
+          "x": 316,
+          "y": 3870,
+          "w": 413,
+          "h": 254,
+          "layer": "main",
+          "style": {
+            "fontSize": 16,
+            "dash": "6 4",
+            "fill": "#eef1f5"
+          },
+          "entityId": "f1011",
+          "sublabel": "［表］"
+        },
+        {
+          "id": "sb_s102_bg",
+          "type": "rect",
+          "x": 981,
+          "y": 3781,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s102_t",
+          "type": "text",
+          "x": 996,
+          "y": 3804,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s102"
+        },
+        {
+          "id": "f1021",
+          "type": "rect",
+          "x": 996,
+          "y": 3870,
+          "w": 413,
+          "h": 254,
+          "layer": "main",
+          "style": {
+            "fontSize": 16,
+            "dash": "6 4",
+            "fill": "#eef1f5"
+          },
+          "entityId": "f1021",
+          "sublabel": "［グラフ］"
+        },
+        {
+          "id": "sb_s103_bg",
+          "type": "rect",
+          "x": 1661,
+          "y": 3781,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s103_t",
+          "type": "text",
+          "x": 1676,
+          "y": 3804,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s103"
+        },
+        {
+          "id": "f1033",
+          "type": "rect",
+          "x": 1676,
+          "y": 3870,
+          "w": 413,
+          "h": 254,
+          "layer": "main",
+          "style": {
+            "fontSize": 16,
+            "dash": "6 4",
+            "fill": "#eef1f5"
+          },
+          "entityId": "f1033",
+          "sublabel": "［グラフ］"
+        },
+        {
+          "id": "t1031",
+          "type": "text",
+          "x": 2105,
+          "y": 3870,
+          "w": 178,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t1031"
+        },
+        {
+          "id": "t1032",
+          "type": "text",
+          "x": 2105,
+          "y": 3942,
+          "w": 178,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t1032"
+        },
+        {
+          "id": "sb_s104_bg",
+          "type": "rect",
+          "x": 2341,
+          "y": 3781,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s104_t",
+          "type": "text",
+          "x": 2356,
+          "y": 3804,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s104"
+        },
+        {
+          "id": "f1041",
+          "type": "rect",
+          "x": 2356,
+          "y": 3870,
+          "w": 413,
+          "h": 254,
+          "layer": "main",
+          "style": {
+            "fontSize": 16,
+            "dash": "6 4",
+            "fill": "#eef1f5"
+          },
+          "entityId": "f1041",
+          "sublabel": "［グラフ］"
+        },
+        {
+          "id": "ch11",
+          "entityId": "ch11",
+          "type": "text",
+          "x": 0,
+          "y": 4200,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "弱み ・ 1 分"
+        },
+        {
+          "id": "sb_s111_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 4201,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s111_t",
+          "type": "text",
+          "x": 316,
+          "y": 4224,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s111"
+        },
+        {
+          "id": "t1111",
+          "type": "text",
+          "x": 316,
+          "y": 4290,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t1111"
+        },
+        {
+          "id": "t1112",
+          "type": "text",
+          "x": 316,
+          "y": 4362,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t1112"
+        },
+        {
+          "id": "t1113",
+          "type": "text",
+          "x": 316,
+          "y": 4434,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t1113"
+        },
+        {
+          "id": "ch12",
+          "entityId": "ch12",
+          "type": "text",
+          "x": 0,
+          "y": 4620,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "考察 ・ 1 分"
+        },
+        {
+          "id": "sb_s121_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 4621,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s121_t",
+          "type": "text",
+          "x": 316,
+          "y": 4644,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s121"
+        },
+        {
+          "id": "t1211",
+          "type": "text",
+          "x": 316,
+          "y": 4710,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t1211"
+        },
+        {
+          "id": "t1212",
+          "type": "text",
+          "x": 316,
+          "y": 4782,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t1212"
+        },
+        {
+          "id": "t1213",
+          "type": "text",
+          "x": 316,
+          "y": 4854,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t1213"
+        },
+        {
+          "id": "ch13",
+          "entityId": "ch13",
+          "type": "text",
+          "x": 0,
+          "y": 5040,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "前回との違い ・ 1 分"
+        },
+        {
+          "id": "sb_s131_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 5041,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s131_t",
+          "type": "text",
+          "x": 316,
+          "y": 5064,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s131"
+        },
+        {
+          "id": "t1311",
+          "type": "text",
+          "x": 316,
+          "y": 5130,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t1311"
+        },
+        {
+          "id": "t1312",
+          "type": "text",
+          "x": 316,
+          "y": 5202,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t1312"
+        },
+        {
+          "id": "ch14",
+          "entityId": "ch14",
+          "type": "text",
+          "x": 0,
+          "y": 5460,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "参考文献 ・ 1 分"
+        },
+        {
+          "id": "sb_s141_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 5461,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s141_t",
+          "type": "text",
+          "x": 316,
+          "y": 5484,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s141"
+        },
+        {
+          "id": "t1411",
+          "type": "text",
+          "x": 316,
+          "y": 5550,
+          "w": 608,
+          "h": 29,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t1411"
+        },
+        {
+          "id": "t1412",
+          "type": "text",
+          "x": 316,
+          "y": 5587,
+          "w": 608,
+          "h": 29,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t1412"
+        },
+        {
+          "id": "t1413",
+          "type": "text",
+          "x": 316,
+          "y": 5624,
+          "w": 608,
+          "h": 29,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t1413"
+        },
+        {
+          "id": "t1414",
+          "type": "text",
+          "x": 316,
+          "y": 5662,
+          "w": 608,
+          "h": 29,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t1414"
+        },
+        {
+          "id": "t1415",
+          "type": "text",
+          "x": 316,
+          "y": 5699,
+          "w": 608,
+          "h": 29,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t1415"
+        },
+        {
+          "id": "t1416",
+          "type": "text",
+          "x": 316,
+          "y": 5737,
+          "w": 608,
+          "h": 29,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t1416"
+        },
+        {
+          "id": "t1417",
+          "type": "text",
+          "x": 316,
+          "y": 5774,
+          "w": 608,
+          "h": 29,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t1417"
+        },
+        {
+          "id": "ch15",
+          "entityId": "ch15",
+          "type": "text",
+          "x": 0,
+          "y": 5880,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "付録 ・ 2 分"
+        },
+        {
+          "id": "sb_s151_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 5881,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s151_t",
+          "type": "text",
+          "x": 316,
+          "y": 5904,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s151"
+        },
+        {
+          "id": "f1511",
+          "type": "rect",
+          "x": 316,
+          "y": 5970,
+          "w": 413,
+          "h": 254,
+          "layer": "main",
+          "style": {
+            "fontSize": 16,
+            "dash": "6 4",
+            "fill": "#eef1f5"
+          },
+          "entityId": "f1511",
+          "sublabel": "［表］"
+        },
+        {
+          "id": "sb_s152_bg",
+          "type": "rect",
+          "x": 981,
+          "y": 5881,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s152_t",
+          "type": "text",
+          "x": 996,
+          "y": 5904,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s152"
+        },
+        {
+          "id": "f1521",
+          "type": "rect",
+          "x": 996,
+          "y": 5970,
+          "w": 413,
+          "h": 254,
+          "layer": "main",
+          "style": {
+            "fontSize": 16,
+            "dash": "6 4",
+            "fill": "#eef1f5"
+          },
+          "entityId": "f1521",
+          "sublabel": "［表］"
+        }
+      ],
+      "edges": []
     }
-   ],
-   "groups": [
-    {
-     "id": "sb_s_cover",
-     "label": "#1 ①表紙 ・ 0.5 分",
-     "kind": "container",
-     "x": 300,
-     "y": 0,
-     "w": 640,
-     "h": 360,
-     "members": [
-      "sb_s_cover_bg",
-      "sb_s_cover_t",
-      "t_cover"
-     ]
-    },
-    {
-     "id": "sb_s_abs",
-     "label": "#2 ③メッセージ ・ 1 分",
-     "kind": "container",
-     "x": 300,
-     "y": 420,
-     "w": 640,
-     "h": 360,
-     "members": [
-      "sb_s_abs_bg",
-      "sb_s_abs_t",
-      "t_abs"
-     ]
-    },
-    {
-     "id": "sb_s_bg1",
-     "label": "#3 ④図＋説明 ・ 1 分",
-     "kind": "container",
-     "x": 300,
-     "y": 840,
-     "w": 640,
-     "h": 360,
-     "members": [
-      "sb_s_bg1_bg",
-      "sb_s_bg1_t",
-      "f_bg",
-      "t_bg1",
-      "t_bg2"
-     ]
-    },
-    {
-     "id": "sb_s_me1",
-     "label": "#4 ③メッセージ ・ 1 分",
-     "kind": "container",
-     "x": 300,
-     "y": 1260,
-     "w": 640,
-     "h": 360,
-     "members": [
-      "sb_s_me1_bg",
-      "sb_s_me1_t",
-      "t_me1"
-     ]
-    },
-    {
-     "id": "sb_s_me2",
-     "label": "#5 ④図＋説明 ・ 1 分",
-     "kind": "container",
-     "x": 980,
-     "y": 1260,
-     "w": 640,
-     "h": 360,
-     "members": [
-      "sb_s_me2_bg",
-      "sb_s_me2_t",
-      "f_me",
-      "t_me2"
-     ]
-    },
-    {
-     "id": "sb_s_re1",
-     "label": "#6 ④図＋説明 ・ 1 分",
-     "kind": "container",
-     "x": 300,
-     "y": 1680,
-     "w": 640,
-     "h": 360,
-     "members": [
-      "sb_s_re1_bg",
-      "sb_s_re1_t",
-      "f_re",
-      "t_re1",
-      "t_re2"
-     ]
-    },
-    {
-     "id": "sb_s_di1",
-     "label": "#7 ⑦まとめ・行動喚起 ・ 1 分",
-     "kind": "container",
-     "x": 300,
-     "y": 2100,
-     "w": 640,
-     "h": 360,
-     "members": [
-      "sb_s_di1_bg",
-      "sb_s_di1_t",
-      "t_di1",
-      "t_di2"
-     ]
-    },
-    {
-     "id": "sb_s_ap1",
-     "label": "#8 ⑦まとめ・行動喚起 ・ 1 分",
-     "kind": "container",
-     "x": 300,
-     "y": 2520,
-     "w": 640,
-     "h": 360,
-     "members": [
-      "sb_s_ap1_bg",
-      "sb_s_ap1_t",
-      "t_ap1"
-     ]
-    }
-   ],
-   "nodes": [
-    {
-     "id": "ch_cover",
-     "entityId": "ch_cover",
-     "type": "text",
-     "x": 0,
-     "y": 0,
-     "w": 260,
-     "h": 360,
-     "layer": "main",
-     "style": {
-      "bold": true,
-      "fontSize": 40
-     },
-     "sublabel": "表紙 ・ 0.5 分"
-    },
-    {
-     "id": "sb_s_cover_bg",
-     "type": "rect",
-     "x": 301,
-     "y": 1,
-     "w": 638,
-     "h": 358,
-     "layer": "main",
-     "style": {
-      "fontSize": 11,
-      "fill": "#ffffff",
-      "stroke": "#ffffff"
-     },
-     "label": ""
-    },
-    {
-     "id": "sb_s_cover_t",
-     "type": "text",
-     "x": 316,
-     "y": 110,
-     "w": 608,
-     "h": 72,
-     "layer": "main",
-     "style": {
-      "fontSize": 30,
-      "bold": true
-     },
-     "entityId": "s_cover"
-    },
-    {
-     "id": "t_cover",
-     "type": "text",
-     "x": 316,
-     "y": 200,
-     "w": 608,
-     "h": 64,
-     "layer": "main",
-     "style": {
-      "fontSize": 16
-     },
-     "entityId": "t_cover"
-    },
-    {
-     "id": "ch_abs",
-     "entityId": "ch_abs",
-     "type": "text",
-     "x": 0,
-     "y": 420,
-     "w": 260,
-     "h": 360,
-     "layer": "main",
-     "style": {
-      "bold": true,
-      "fontSize": 40
-     },
-     "sublabel": "要旨 ・ 1 分"
-    },
-    {
-     "id": "sb_s_abs_bg",
-     "type": "rect",
-     "x": 301,
-     "y": 421,
-     "w": 638,
-     "h": 358,
-     "layer": "main",
-     "style": {
-      "fontSize": 11,
-      "fill": "#ffffff",
-      "stroke": "#ffffff"
-     },
-     "label": ""
-    },
-    {
-     "id": "sb_s_abs_t",
-     "type": "text",
-     "x": 316,
-     "y": 444,
-     "w": 608,
-     "h": 60,
-     "layer": "main",
-     "style": {
-      "fontSize": 20,
-      "bold": true
-     },
-     "entityId": "s_abs"
-    },
-    {
-     "id": "t_abs",
-     "type": "text",
-     "x": 336,
-     "y": 530,
-     "w": 568,
-     "h": 214,
-     "layer": "main",
-     "style": {
-      "fontSize": 30
-     },
-     "entityId": "t_abs"
-    },
-    {
-     "id": "ch_bg",
-     "entityId": "ch_bg",
-     "type": "text",
-     "x": 0,
-     "y": 840,
-     "w": 260,
-     "h": 360,
-     "layer": "main",
-     "style": {
-      "bold": true,
-      "fontSize": 40
-     },
-     "sublabel": "背景 ・ 1 分"
-    },
-    {
-     "id": "sb_s_bg1_bg",
-     "type": "rect",
-     "x": 301,
-     "y": 841,
-     "w": 638,
-     "h": 358,
-     "layer": "main",
-     "style": {
-      "fontSize": 11,
-      "fill": "#ffffff",
-      "stroke": "#ffffff"
-     },
-     "label": ""
-    },
-    {
-     "id": "sb_s_bg1_t",
-     "type": "text",
-     "x": 316,
-     "y": 864,
-     "w": 608,
-     "h": 60,
-     "layer": "main",
-     "style": {
-      "fontSize": 20,
-      "bold": true
-     },
-     "entityId": "s_bg1"
-    },
-    {
-     "id": "f_bg",
-     "type": "rect",
-     "x": 316,
-     "y": 930,
-     "w": 413,
-     "h": 254,
-     "layer": "main",
-     "style": {
-      "fontSize": 16,
-      "dash": "6 4",
-      "fill": "#eef1f5"
-     },
-     "entityId": "f_bg",
-     "sublabel": "［グラフ］"
-    },
-    {
-     "id": "t_bg1",
-     "type": "text",
-     "x": 745,
-     "y": 930,
-     "w": 178,
-     "h": 64,
-     "layer": "main",
-     "style": {
-      "fontSize": 16
-     },
-     "entityId": "t_bg1"
-    },
-    {
-     "id": "t_bg2",
-     "type": "text",
-     "x": 745,
-     "y": 1002,
-     "w": 178,
-     "h": 64,
-     "layer": "main",
-     "style": {
-      "fontSize": 16
-     },
-     "entityId": "t_bg2"
-    },
-    {
-     "id": "ch_me",
-     "entityId": "ch_me",
-     "type": "text",
-     "x": 0,
-     "y": 1260,
-     "w": 260,
-     "h": 360,
-     "layer": "main",
-     "style": {
-      "bold": true,
-      "fontSize": 40
-     },
-     "sublabel": "方法 ・ 2 分"
-    },
-    {
-     "id": "sb_s_me1_bg",
-     "type": "rect",
-     "x": 301,
-     "y": 1261,
-     "w": 638,
-     "h": 358,
-     "layer": "main",
-     "style": {
-      "fontSize": 11,
-      "fill": "#ffffff",
-      "stroke": "#ffffff"
-     },
-     "label": ""
-    },
-    {
-     "id": "sb_s_me1_t",
-     "type": "text",
-     "x": 316,
-     "y": 1284,
-     "w": 608,
-     "h": 60,
-     "layer": "main",
-     "style": {
-      "fontSize": 20,
-      "bold": true
-     },
-     "entityId": "s_me1"
-    },
-    {
-     "id": "t_me1",
-     "type": "text",
-     "x": 336,
-     "y": 1370,
-     "w": 568,
-     "h": 214,
-     "layer": "main",
-     "style": {
-      "fontSize": 30
-     },
-     "entityId": "t_me1"
-    },
-    {
-     "id": "sb_s_me2_bg",
-     "type": "rect",
-     "x": 981,
-     "y": 1261,
-     "w": 638,
-     "h": 358,
-     "layer": "main",
-     "style": {
-      "fontSize": 11,
-      "fill": "#ffffff",
-      "stroke": "#ffffff"
-     },
-     "label": ""
-    },
-    {
-     "id": "sb_s_me2_t",
-     "type": "text",
-     "x": 996,
-     "y": 1284,
-     "w": 608,
-     "h": 60,
-     "layer": "main",
-     "style": {
-      "fontSize": 20,
-      "bold": true
-     },
-     "entityId": "s_me2"
-    },
-    {
-     "id": "f_me",
-     "type": "rect",
-     "x": 996,
-     "y": 1350,
-     "w": 413,
-     "h": 254,
-     "layer": "main",
-     "style": {
-      "fontSize": 16,
-      "dash": "6 4",
-      "fill": "#eef1f5"
-     },
-     "entityId": "f_me",
-     "sublabel": "［表］"
-    },
-    {
-     "id": "t_me2",
-     "type": "text",
-     "x": 1425,
-     "y": 1350,
-     "w": 178,
-     "h": 64,
-     "layer": "main",
-     "style": {
-      "fontSize": 16
-     },
-     "entityId": "t_me2"
-    },
-    {
-     "id": "ch_re",
-     "entityId": "ch_re",
-     "type": "text",
-     "x": 0,
-     "y": 1680,
-     "w": 260,
-     "h": 360,
-     "layer": "main",
-     "style": {
-      "bold": true,
-      "fontSize": 40
-     },
-     "sublabel": "結果 ・ 1 分"
-    },
-    {
-     "id": "sb_s_re1_bg",
-     "type": "rect",
-     "x": 301,
-     "y": 1681,
-     "w": 638,
-     "h": 358,
-     "layer": "main",
-     "style": {
-      "fontSize": 11,
-      "fill": "#ffffff",
-      "stroke": "#ffffff"
-     },
-     "label": ""
-    },
-    {
-     "id": "sb_s_re1_t",
-     "type": "text",
-     "x": 316,
-     "y": 1704,
-     "w": 608,
-     "h": 60,
-     "layer": "main",
-     "style": {
-      "fontSize": 20,
-      "bold": true
-     },
-     "entityId": "s_re1"
-    },
-    {
-     "id": "f_re",
-     "type": "rect",
-     "x": 316,
-     "y": 1770,
-     "w": 413,
-     "h": 254,
-     "layer": "main",
-     "style": {
-      "fontSize": 16,
-      "dash": "6 4",
-      "fill": "#eef1f5"
-     },
-     "entityId": "f_re",
-     "sublabel": "［グラフ］"
-    },
-    {
-     "id": "t_re1",
-     "type": "text",
-     "x": 745,
-     "y": 1770,
-     "w": 178,
-     "h": 64,
-     "layer": "main",
-     "style": {
-      "fontSize": 16
-     },
-     "entityId": "t_re1"
-    },
-    {
-     "id": "t_re2",
-     "type": "text",
-     "x": 745,
-     "y": 1842,
-     "w": 178,
-     "h": 64,
-     "layer": "main",
-     "style": {
-      "fontSize": 16
-     },
-     "entityId": "t_re2"
-    },
-    {
-     "id": "ch_di",
-     "entityId": "ch_di",
-     "type": "text",
-     "x": 0,
-     "y": 2100,
-     "w": 260,
-     "h": 360,
-     "layer": "main",
-     "style": {
-      "bold": true,
-      "fontSize": 40
-     },
-     "sublabel": "考察 ・ 1 分"
-    },
-    {
-     "id": "sb_s_di1_bg",
-     "type": "rect",
-     "x": 301,
-     "y": 2101,
-     "w": 638,
-     "h": 358,
-     "layer": "main",
-     "style": {
-      "fontSize": 11,
-      "fill": "#ffffff",
-      "stroke": "#ffffff"
-     },
-     "label": ""
-    },
-    {
-     "id": "sb_s_di1_t",
-     "type": "text",
-     "x": 316,
-     "y": 2124,
-     "w": 608,
-     "h": 60,
-     "layer": "main",
-     "style": {
-      "fontSize": 20,
-      "bold": true
-     },
-     "entityId": "s_di1"
-    },
-    {
-     "id": "t_di1",
-     "type": "text",
-     "x": 316,
-     "y": 2190,
-     "w": 608,
-     "h": 64,
-     "layer": "main",
-     "style": {
-      "fontSize": 16
-     },
-     "entityId": "t_di1"
-    },
-    {
-     "id": "t_di2",
-     "type": "text",
-     "x": 316,
-     "y": 2262,
-     "w": 608,
-     "h": 64,
-     "layer": "main",
-     "style": {
-      "fontSize": 16
-     },
-     "entityId": "t_di2"
-    },
-    {
-     "id": "ch_ap",
-     "entityId": "ch_ap",
-     "type": "text",
-     "x": 0,
-     "y": 2520,
-     "w": 260,
-     "h": 360,
-     "layer": "main",
-     "style": {
-      "bold": true,
-      "fontSize": 40
-     },
-     "sublabel": "付録 ・ 1 分"
-    },
-    {
-     "id": "sb_s_ap1_bg",
-     "type": "rect",
-     "x": 301,
-     "y": 2521,
-     "w": 638,
-     "h": 358,
-     "layer": "main",
-     "style": {
-      "fontSize": 11,
-      "fill": "#ffffff",
-      "stroke": "#ffffff"
-     },
-     "label": ""
-    },
-    {
-     "id": "sb_s_ap1_t",
-     "type": "text",
-     "x": 316,
-     "y": 2544,
-     "w": 608,
-     "h": 60,
-     "layer": "main",
-     "style": {
-      "fontSize": 20,
-      "bold": true
-     },
-     "entityId": "s_ap1"
-    },
-    {
-     "id": "t_ap1",
-     "type": "text",
-     "x": 316,
-     "y": 2610,
-     "w": 608,
-     "h": 64,
-     "layer": "main",
-     "style": {
-      "fontSize": 16
-     },
-     "entityId": "t_ap1"
-    }
-   ],
-   "edges": []
-  }
- ]
+  ]
 }

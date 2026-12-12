@@ -743,7 +743,7 @@ def plan(raw, typedef):
             warn("W_LEAD_LONG", sid, sid, f"結論の行が {chars(s['lead'])} 字です（上限 {lim['lead_chars']} 字）")
         groups = s["columns"] if lay.get("limit_scope") == "column" else [s["body"]]
         for g in groups:
-            if len(g) > lim.get("body_items", 10**9):
+            if len(g) > lim.get("body_items", 10**9) and s["chapter_section"] != "参考文献":   # 文献は件数に上限を置かない
                 where = "列" if lay.get("limit_scope") == "column" else "本体"
                 warn("W_BODY_COUNT", sid, sid, f"{where}の項目が {len(g)} 個です（上限 {lim['body_items']} 個・{lay.get('label', '')}）")
         if len(s["callout"]) > lim.get("callout_items", 10**9):
