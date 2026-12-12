@@ -1,7 +1,7 @@
 {
   "_comment": "tazuna の公開パッケージに入れるものの明示リスト（export.mjs が読む）。ファイルは 1 件ずつ、フォルダは拾う名前（拡張子まで）と除外を明示する。** や拡張子なしの * は書けない。ここに無いものは公開リポジトリへ出ない。",
   "name": "tazuna",
-  "version": "1.52.1",
+  "version": "1.52.2",
   "license": { "from": "tools/tazuna/package/LICENSE", "to": "LICENSE" },
   "entries": [
     { "from": "tools/tazuna/package/README.md", "to": "README.md" },
@@ -77,7 +77,9 @@
         "examples/sample_talk/interactive/*.html", "examples/sample_talk/interactive/*.pptx",
         "examples/sample_talk/interactive/figures/*.png",
         "examples/sample_paper/deck.json", "examples/sample_paper/interactive/*.html",
-        "examples/sample_tech_paper/deck.json", "examples/sample_tech_paper/interactive/*.html"
+        "examples/sample_paper/figures/*.png", "examples/sample_paper/interactive/figures/*.png", "examples/sample_paper/analysis/*.py", "examples/sample_paper/analysis/*.json",
+        "examples/sample_tech_paper/deck.json", "examples/sample_tech_paper/interactive/*.html",
+        "examples/sample_tech_paper/figures/*.png", "examples/sample_tech_paper/interactive/figures/*.png", "examples/sample_tech_paper/analysis/*.py", "examples/sample_tech_paper/analysis/*.json"
       ],
       "exclude": []
     },

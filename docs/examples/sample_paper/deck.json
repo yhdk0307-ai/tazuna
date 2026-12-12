@@ -1,9 +1,9 @@
 {
   "project": {
     "id": "DECK-sample-paper",
-    "title": "小型ボートの抵抗を少ない試験点で推定する",
+    "title": "インバータの効率を Sandia 式で表す",
     "entry": "logic_tree",
-    "description": "tazuna docs の見本（架空の研究報告・論文型）。build.py --docx で論文調の Word になる",
+    "description": "tazuna docs の見本（論文型・8 章）。公開の試験データ（pvlib に同梱の 333 kW インバータの試験 126 点）で、効率のモデルを比べた例題。build.py --docx で論文調の Word になる",
     "tazuna": {
       "format": "deck",
       "version": 1,
@@ -16,60 +16,74 @@
     "nodes": [
       {
         "id": "deck",
-        "name": "小型ボートの抵抗を少ない試験点で推定する",
+        "name": "インバータの効率を Sandia 式で表す",
         "props": {
           "kind": "deck",
-          "audience": "設計チーム（架空）",
-          "minutes": 8,
-          "change": "2 項式で抵抗を推定する方法を設計の標準にしてもらう",
-          "presenter": "解析グループ（架空）",
-          "date": "2026-12-01"
+          "audience": "太陽光発電所の発電量を見積もる設計・評価の担当者",
+          "minutes": 12.5,
+          "change": "発電量の見積もりで、インバータを効率一定でなく Sandia 式で表してもらう",
+          "presenter": "tazuna docs 見本（公開データによる例題）",
+          "date": "2026-12-12"
         }
       },
       {
         "id": "question",
-        "name": "少ない試験点で抵抗を十分な精度で推定できるか",
+        "name": "インバータの効率を、どの式で表せば発電量の見積もりに足りる精度になるか",
         "props": {
           "kind": "question"
         }
       },
       {
         "id": "claim",
-        "name": "摩擦と造波の 2 項式なら、12 点の試験で誤差 5% 以内に推定できる",
+        "name": "直流電圧の項を含む Sandia 式なら、効率を 0.17 ポイントの誤差で表せる",
         "props": {
           "kind": "claim"
         }
       },
       {
         "id": "p1",
-        "name": "2 項に分けると係数が安定する",
+        "name": "効率は出力と直流電圧の両方で変わる",
         "props": {
           "kind": "pillar"
         }
       },
       {
         "id": "e1",
-        "name": "12 点で係数のばらつきが 3% 以内",
+        "name": "出力 10% で 2.3〜3.3 ポイント落ち、959 V では 660 V より 1.1 ポイント低い",
         "props": {
           "kind": "evidence"
         }
       },
       {
         "id": "p2",
-        "name": "速度の全域で誤差が小さい",
+        "name": "Sandia 式は確かめる点でも外れが小さい",
         "props": {
           "kind": "pillar"
         }
       },
       {
         "id": "e2",
-        "name": "全 12 点で誤差が 5% 以内",
+        "name": "確かめる 54 点で効率の RMSE 0.17 ポイント（効率一定は 1.10）",
         "props": {
           "kind": "evidence"
         }
       },
       {
-        "id": "ch_cover",
+        "id": "p3",
+        "name": "年間の発電量にも差が出る",
+        "props": {
+          "kind": "pillar"
+        }
+      },
+      {
+        "id": "e3",
+        "name": "効率一定との差は年間で −0.6〜+0.5%、電圧の違いだけで 1.1%",
+        "props": {
+          "kind": "evidence"
+        }
+      },
+      {
+        "id": "ch01",
         "name": "表紙",
         "props": {
           "kind": "chapter",
@@ -77,8 +91,8 @@
         }
       },
       {
-        "id": "s_cover",
-        "name": "小型ボートの抵抗を少ない試験点で推定する",
+        "id": "s011",
+        "name": "インバータの効率を Sandia 式で表す",
         "props": {
           "kind": "slide",
           "layout": "cover",
@@ -86,15 +100,15 @@
         }
       },
       {
-        "id": "t_cover",
-        "name": "2 項式による推定の検証（架空の例）",
+        "id": "t0111",
+        "name": "定格 333 kW 機の公開試験データ 126 点による検証",
         "props": {
           "kind": "text",
           "role": "内容"
         }
       },
       {
-        "id": "ch_abs",
+        "id": "ch02",
         "name": "要旨",
         "props": {
           "kind": "chapter",
@@ -102,26 +116,18 @@
         }
       },
       {
-        "id": "s_abs",
+        "id": "s021",
         "name": "要旨",
         "props": {
           "kind": "slide",
-          "layout": "message",
+          "layout": "summary",
           "minutes": 1,
-          "lead": "2 項式なら 12 点の試験で誤差 5% 以内に推定できる",
-          "notes": "小型ボートの抵抗を、摩擦の項と造波の項に分けた式で推定した。水槽試験 12 点から係数を決めると、速度の全域で誤差が 5% 以内に収まった。試験点を半分にしても係数のばらつきは 3% 以内だった。"
+          "lead": "直流電圧の項を含む Sandia 式なら、効率を 0.17 ポイントの誤差で表せる",
+          "notes": "発電量の見積もりでは、インバータの効率を一定の値で置くことが多い。本報告では、定格 333 kW の系統連系インバータの公開試験データ 126 点（直流電圧 3 段 × 出力 6 段 × 各 7 回）を使い、効率一定・直流電圧の項を持たない Sandia 式・直流電圧の項を持つ Sandia 式の 3 つを比べた。係数は各条件の 1〜4 回目の 72 点で決め、5〜7 回目の 54 点で確かめた。効率の誤差（RMSE）は効率一定で 1.10 ポイント、電圧の項なしで 0.67 ポイント、電圧の項ありで 0.17 ポイントだった。年間の発電量では、効率一定との差は直流電圧によって −0.6〜+0.5% になった。"
         }
       },
       {
-        "id": "t_abs",
-        "name": "試験の点数を減らしても設計に使える精度が出る",
-        "props": {
-          "kind": "text",
-          "role": "結論"
-        }
-      },
-      {
-        "id": "ch_bg",
+        "id": "ch03",
         "name": "背景",
         "props": {
           "kind": "chapter",
@@ -129,80 +135,81 @@
         }
       },
       {
-        "id": "s_bg1",
-        "name": "試験の点数が設計の日程を決めている",
+        "id": "s031",
+        "name": "効率一定は低出力と電圧の違いを無視する",
         "props": {
           "kind": "slide",
           "layout": "figure_text",
           "minutes": 1,
-          "lead": "抵抗の試験に設計期間の 3 割を使っている",
-          "notes": "1 隻の設計で水槽試験を 24 点行っている。試験の予約待ちを含めると、抵抗の見積もりが設計日程のいちばん長い工程になる。"
+          "lead": "効率は出力 10% で最大 3.3 ポイント落ち、電圧でも 1.1 ポイント変わる",
+          "notes": "図 1 は試験の全 126 点である。どの電圧でも効率は出力 50% 付近で最も高く（660 V で 97.9%）、出力 10% では 93.6〜95.6% まで落ちる。直流電圧が高いほど効率は低く、出力 50% で比べると 959 V は 660 V より約 1.1 ポイント低い。効率を 1 つの値で置くと、朝夕の低出力と、季節や温度で変わる直流電圧の影響が見積もりから抜ける。"
         }
       },
       {
-        "id": "t_bg1",
-        "name": "1 隻あたり 24 点の試験を行っている",
+        "id": "t0311",
+        "name": "出力 10% の効率は 93.6〜95.6%",
         "props": {
           "kind": "text",
-          "role": "内容",
-          "mark": 1
+          "mark": 1,
+          "role": "内容"
         }
       },
       {
-        "id": "t_bg2",
-        "name": "予約待ちで 1 か月かかる",
+        "id": "t0312",
+        "name": "959 V は 660 V より約 1.1 ポイント低い（出力 50%）",
         "props": {
           "kind": "text",
-          "role": "内容",
-          "mark": 2
+          "mark": 2,
+          "role": "内容"
         }
       },
       {
-        "id": "f_bg",
-        "name": "設計期間の内訳（週）",
+        "id": "f0313",
+        "name": "試験の全 126 点と Sandia 式（係数は 72 点で決めた）",
         "props": {
           "kind": "figure",
           "figure_type": "グラフ",
-          "part": "stacked_bar",
-          "source": "drawn",
-          "data": {
-            "unit": "週",
-            "categories": [
-              "A 艇",
-              "B 艇",
-              "C 艇"
-            ],
-            "series": [
-              {
-                "label": "抵抗の試験",
-                "values": [
-                  6,
-                  5,
-                  7
-                ]
-              },
-              {
-                "label": "構造",
-                "values": [
-                  8,
-                  9,
-                  8
-                ]
-              },
-              {
-                "label": "そのほか",
-                "values": [
-                  6,
-                  6,
-                  5
-                ]
-              }
-            ]
-          }
+          "image": "figures/eff_curve.png",
+          "source": "drawn"
         }
       },
       {
-        "id": "ch_me",
+        "id": "s032",
+        "name": "本報告の問いと比べるモデル",
+        "props": {
+          "kind": "slide",
+          "layout": "summary",
+          "minutes": 1,
+          "lead": "直流電圧の項を入れると、どこまで当たるようになるか",
+          "notes": "比べるのは係数の数が 1・4・7 の 3 つのモデルである。効率一定は今の見積もりの置き方、電圧の項なしは出力だけの曲線、電圧の項ありは Sandia 式 [1] そのものである。"
+        }
+      },
+      {
+        "id": "t0321",
+        "name": "M0 効率一定（係数 1 つ）",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "t0322",
+        "name": "M1 Sandia 式で直流電圧の項なし（係数 4 つ）",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "t0323",
+        "name": "M2 Sandia 式（係数 7 つ）",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "ch04",
         "name": "方法",
         "props": {
           "kind": "chapter",
@@ -210,85 +217,171 @@
         }
       },
       {
-        "id": "s_me1",
-        "name": "抵抗を 2 項に分ける",
-        "props": {
-          "kind": "slide",
-          "layout": "message",
-          "minutes": 1,
-          "lead": "摩擦の項と造波の項の和で抵抗を表す",
-          "notes": "摩擦の項は速度の 2 乗に比例し、造波の項はフルード数の関数として扱う。"
-        }
-      },
-      {
-        "id": "t_me1",
-        "name": "抵抗は摩擦と造波の和とする",
-        "props": {
-          "kind": "text",
-          "role": "内容",
-          "math": "R = 1/2 ρ S V^2 (C_F + C_W(F_n))"
-        }
-      },
-      {
-        "id": "s_me2",
-        "name": "係数は最小二乗で決める",
+        "id": "s041",
+        "name": "使ったデータ",
         "props": {
           "kind": "slide",
           "layout": "figure_text",
           "minutes": 1,
-          "lead": "12 点の試験値から 2 つの係数を決める",
-          "notes": "試験値と式の差の 2 乗和が最小になるように係数を決めた。"
+          "lead": "333 kW 機の試験 126 点を、決める 72 点と確かめる 54 点に分けた",
+          "notes": "データは CEC の試験手順 [3] で測った定格 333 kW の系統連系インバータの効率で、pvlib [2] の試験データとして公開されている。機種名は公開データに無い。各条件で 7 回測っているので、1〜4 回目を係数を決める点、5〜7 回目を確かめる点とした。同じ条件の繰り返しのばらつき（標準偏差）は、出力 10% で 0.12〜0.33 ポイント、出力 50% 以上で 0.07 ポイント以下だった。"
         }
       },
       {
-        "id": "t_me2",
-        "name": "差の 2 乗和を最小にする",
-        "props": {
-          "kind": "text",
-          "role": "内容",
-          "math": "min Σ (R_i - R(V_i))^2"
-        }
-      },
-      {
-        "id": "f_me",
-        "name": "決め方の比較",
+        "id": "f0411",
+        "name": "使ったデータ",
         "props": {
           "kind": "figure",
+          "part": "axis_table",
           "figure_type": "表",
+          "data": {
+            "cols": [
+              "内容"
+            ],
+            "rows": [
+              {
+                "label": "対象",
+                "cells": [
+                  "定格 333 kW の系統連系インバータ"
+                ]
+              },
+              {
+                "label": "試験の段",
+                "cells": [
+                  "出力 6 段（定格の 10〜100%）× 直流電圧 3 段"
+                ]
+              },
+              {
+                "label": "直流電圧",
+                "cells": [
+                  "660 V・740 V・959 V"
+                ]
+              },
+              {
+                "label": "点数",
+                "cells": [
+                  "126 点（各条件 7 回）"
+                ]
+              },
+              {
+                "label": "決める点",
+                "cells": [
+                  "各条件の 1〜4 回目（72 点）"
+                ]
+              },
+              {
+                "label": "確かめる点",
+                "cells": [
+                  "各条件の 5〜7 回目（54 点）"
+                ]
+              }
+            ]
+          },
+          "source": "drawn"
+        }
+      },
+      {
+        "id": "s042",
+        "name": "Sandia 式で効率を表す",
+        "props": {
+          "kind": "slide",
+          "layout": "summary",
+          "minutes": 1,
+          "lead": "交流出力を直流入力の 2 次式で表し、係数を直流電圧で直す",
+          "notes": "Sandia 式 [1] は、交流出力を直流入力の 2 次式で表す。A は定格の交流出力を出すときの直流入力、B は出力が出始める直流入力（待機の損失）、C は曲がり方である。3 つとも直流電圧に比例して変わるとし、その傾きを C1〜C3 とする。定格の交流出力 Paco は 333 kW に固定し、残りの 7 つ（Pdco・Vdco・Pso・C0〜C3）を決める。C1〜C3 を 0 にしたものが M1 である。係数を決めたあと、確かめる 54 点で効率の RMSE を見る。"
+        }
+      },
+      {
+        "id": "t0421",
+        "name": "交流出力は直流入力の 2 次式",
+        "props": {
+          "kind": "text",
+          "math": "P_ac = (P_aco/(A - B) - C(A - B))(P_dc - B) + C(P_dc - B)^2",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "t0422",
+        "name": "A・B・C は直流電圧に比例して変わる",
+        "props": {
+          "kind": "text",
+          "math": "A = P_dco(1 + C_1(V_dc - V_dco))",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "s043",
+        "name": "係数の決め方と物差し",
+        "props": {
+          "kind": "slide",
+          "layout": "figure_text",
+          "minutes": 1,
+          "lead": "電圧ごとに 2 次式を当て、その係数の電圧への傾きから C1〜C3 を決める",
+          "notes": "まず直流電圧の段ごとに、交流出力と直流入力の関係へ 2 次式を最小二乗で当てる。次に、得た A・B・C を直流電圧に対して直線で当て、傾きから C1〜C3 を決める（pvlib の fit_sandia [2]）。物差しは確かめる 54 点での効率の RMSE（ポイント）と最大の外れで、発電量への効きを見るため交流出力の RMSE（kW）も併せて見る。"
+        }
+      },
+      {
+        "id": "t0431",
+        "name": "効率の RMSE（ポイント）で比べる",
+        "props": {
+          "kind": "text",
+          "math": "RMSE = \\sqrt{1/N \\sum_i (η̂_i - η_i)^2}",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "f0432",
+        "name": "比べるモデル",
+        "props": {
+          "kind": "figure",
           "part": "comparison_table",
-          "source": "drawn",
+          "figure_type": "表",
           "data": {
             "label_head": "観点",
             "cols": [
-              "2 項式",
-              "多項式"
+              "M0",
+              "M1",
+              "M2"
             ],
             "note_head": "含意",
             "rows": [
               {
-                "label": "必要な点数",
+                "label": "係数の数",
                 "cells": [
-                  "12 点",
-                  "24 点"
+                  "1",
+                  "4",
+                  "7"
                 ],
                 "win": 0,
-                "note": "試験を半分にできる"
+                "note": "M0 は決めるのが最も楽"
               },
               {
-                "label": "外挿",
+                "label": "低出力の落ち込み",
                 "cells": [
-                  "安定",
-                  "不安定"
+                  "表せない",
+                  "表せる",
+                  "表せる"
                 ],
-                "win": 0,
-                "note": "範囲外も使える"
+                "win": 2,
+                "note": "朝夕の発電に効く"
+              },
+              {
+                "label": "直流電圧",
+                "cells": [
+                  "表せない",
+                  "表せない",
+                  "表せる"
+                ],
+                "win": 2,
+                "note": "季節・温度で効く"
               }
             ]
-          }
+          },
+          "source": "drawn"
         }
       },
       {
-        "id": "ch_re",
+        "id": "ch05",
         "name": "結果",
         "props": {
           "kind": "chapter",
@@ -296,80 +389,157 @@
         }
       },
       {
-        "id": "s_re1",
-        "name": "全域で誤差が 5% 以内",
+        "id": "s051",
+        "name": "確かめる点では M2 の外れが最小",
         "props": {
           "kind": "slide",
           "layout": "figure_text",
           "minutes": 1,
-          "lead": "速度の全域で推定の誤差は 5% 以内に収まった",
-          "notes": "低速では摩擦の項が支配的で、誤差は 2% 以内だった。高速域でも 5% を超えなかった。"
+          "lead": "効率の RMSE は 1.10 → 0.67 → 0.17 ポイントと下がった",
+          "notes": "確かめる 54 点での結果を表に示す。電圧の項を入れた M2 は、効率の RMSE が M0 の 6 分の 1、最大の外れも 0.54 ポイントに収まった。交流出力にすると M2 の RMSE は 0.19 kW で、定格の 0.06% にあたる。"
         }
       },
       {
-        "id": "t_re1",
-        "name": "低速域の誤差は 2% 以内",
+        "id": "f0511",
+        "name": "確かめる 54 点での外れ",
+        "props": {
+          "kind": "figure",
+          "part": "axis_table",
+          "figure_type": "表",
+          "data": {
+            "cols": [
+              "効率 RMSE（ポイント）",
+              "効率 最大（ポイント）",
+              "交流出力 RMSE（kW）"
+            ],
+            "rows": [
+              {
+                "label": "M0 効率一定",
+                "cells": [
+                  "1.10",
+                  "3.59",
+                  "1.19"
+                ]
+              },
+              {
+                "label": "M1 電圧の項なし",
+                "cells": [
+                  "0.67",
+                  "2.04",
+                  "0.95"
+                ]
+              },
+              {
+                "label": "M2 Sandia 式",
+                "cells": [
+                  "0.17",
+                  "0.54",
+                  "0.19"
+                ]
+              }
+            ]
+          },
+          "source": "drawn"
+        }
+      },
+      {
+        "id": "s052",
+        "name": "外れは低出力と高電圧に集まる",
+        "props": {
+          "kind": "slide",
+          "layout": "figure_text",
+          "minutes": 1,
+          "lead": "効率一定は出力 10% で最大 3.6 ポイント外れ、電圧の項なしは 959 V で外れる",
+          "notes": "図 2 は確かめる点の外れを出力の段ごとに並べたものである。M0 は出力 10% で 1.1〜3.6 ポイント高く見積もり、出力 30〜75% では逆に約 1 ポイント低く見積もる。M1 は 740 V では M2 と同じ精度（RMSE 0.17 ポイント）だが、959 V では 1.11 ポイントまで外れる。M2 の外れは出力 10% で最も大きいが、0.33 ポイントは同じ条件の繰り返しのばらつきと同じ大きさで、モデルの形の誤りではなく測定のばらつきに近い。"
+        }
+      },
+      {
+        "id": "t0521",
+        "name": "M0 は出力 10% で最大 3.6 ポイント高く見積もる",
         "props": {
           "kind": "text",
-          "role": "内容",
-          "mark": 1
+          "mark": 1,
+          "role": "内容"
         }
       },
       {
-        "id": "t_re2",
-        "name": "高速域でも 5% 以内",
+        "id": "t0522",
+        "name": "M1 は 959 V で RMSE 1.11 ポイント",
         "props": {
           "kind": "text",
-          "role": "内容",
-          "mark": 2
+          "mark": 2,
+          "role": "内容"
         }
       },
       {
-        "id": "f_re",
-        "name": "速度ごとの誤差（%）",
+        "id": "f0523",
+        "name": "確かめる 54 点の効率の外れ（推定 − 実測）",
         "props": {
           "kind": "figure",
           "figure_type": "グラフ",
-          "part": "scenario_lines_cagr",
-          "source": "drawn",
-          "data": {
-            "periods": [
-              "2 kn",
-              "4 kn",
-              "6 kn",
-              "8 kn"
-            ],
-            "unit": "%",
-            "series": [
-              {
-                "label": "2 項式",
-                "values": [
-                  1.5,
-                  2.0,
-                  3.8,
-                  4.6
-                ],
-                "focus": true
-              },
-              {
-                "label": "多項式",
-                "values": [
-                  2.0,
-                  3.5,
-                  6.0,
-                  9.0
-                ]
-              }
-            ],
-            "ref": {
-              "value": 5,
-              "label": "許容"
-            }
-          }
+          "image": "figures/residual.png",
+          "source": "drawn"
         }
       },
       {
-        "id": "ch_di",
+        "id": "s053",
+        "name": "年間の発電量への効き",
+        "props": {
+          "kind": "slide",
+          "layout": "figure_text",
+          "minutes": 1,
+          "lead": "効率一定との差は年間で −0.6〜+0.5%、直流電圧の違いだけで 1.1% 変わる",
+          "notes": "全 126 点で決め直した係数で、米国グリーンズボロの標準年の気象データ（TMY3 [4]）を使い、南向き 25° に直流 412 kW を載せた発電所の年間の交流発電量を計算した。直流電圧を一定と置いた 3 通りで比べると、660 V と 959 V の差は 7.3 MWh（1.1%）だった。効率一定（全点の平均 96.8%）は、660 V に比べて 0.6% 少なく、959 V に比べて 0.5% 多く見積もる。"
+        }
+      },
+      {
+        "id": "f0531",
+        "name": "年間の交流発電量（直流 412 kW・南向き 25°）",
+        "props": {
+          "kind": "figure",
+          "part": "axis_table",
+          "figure_type": "表",
+          "data": {
+            "cols": [
+              "年間の発電量（MWh）",
+              "効率一定との差"
+            ],
+            "rows": [
+              {
+                "label": "Sandia 式・660 V",
+                "cells": [
+                  "655.8",
+                  "効率一定が 0.6% 少ない"
+                ]
+              },
+              {
+                "label": "Sandia 式・740 V",
+                "cells": [
+                  "653.8",
+                  "効率一定が 0.3% 少ない"
+                ]
+              },
+              {
+                "label": "Sandia 式・959 V",
+                "cells": [
+                  "648.5",
+                  "効率一定が 0.5% 多い"
+                ]
+              },
+              {
+                "label": "効率一定（96.8%）",
+                "cells": [
+                  "651.6",
+                  "—"
+                ]
+              }
+            ]
+          },
+          "source": "drawn"
+        }
+      },
+      {
+        "id": "ch06",
         "name": "考察",
         "props": {
           "kind": "chapter",
@@ -377,42 +547,92 @@
         }
       },
       {
-        "id": "s_di1",
-        "name": "試験を半分にできる",
+        "id": "s061",
+        "name": "言えることと、次に確かめること",
         "props": {
           "kind": "slide",
           "layout": "summary",
           "minutes": 1,
-          "lead": "12 点で足りるので、設計期間を 2 週短くできる",
-          "notes": "ただし、船型が大きく違うときは造波の項の形を見直す必要がある。"
+          "lead": "見積もりでは Sandia 式を使い、直流電圧も計算に入れる",
+          "notes": "確定: この機種では、電圧の項を含む Sandia 式が確かめる点で 0.17 ポイントの精度で効率を表し、外れは測定のばらつきと同じ大きさまで下がった。おそらく言える: 年間の発電量で 0.5% 前後の差は、発電所の売電の見積もりでは無視できない大きさである。電圧の違いだけで 1.1% 変わるので、直流電圧を一定と置くことも同じくらいの誤差を生む。不明: 他の機種で係数の傾向が同じか、試験室の温度（25℃前後）を外れたときに効率がどう変わるか。"
         }
       },
       {
-        "id": "t_di1",
-        "name": "試験の点数を 24 点から 12 点に減らせる",
+        "id": "t0611",
+        "name": "Sandia 式の外れは測定のばらつきと同じ大きさ",
         "props": {
           "kind": "text",
           "role": "結論"
         }
       },
       {
-        "id": "t_di2",
-        "name": "船型が大きく違うときは式を見直す",
+        "id": "t0612",
+        "name": "発電量の計算には直流電圧の変化も入れる",
         "props": {
           "kind": "text",
           "role": "考察"
         }
       },
       {
-        "id": "t_di3",
-        "name": "別の船型での確認は次の課題",
+        "id": "t0613",
+        "name": "他の機種・高温時は次に確かめる",
         "props": {
           "kind": "text",
-          "role": "補足"
+          "role": "考察"
         }
       },
       {
-        "id": "ch_ap",
+        "id": "ch07",
+        "name": "参考文献",
+        "props": {
+          "kind": "chapter",
+          "section": "参考文献"
+        }
+      },
+      {
+        "id": "s071",
+        "name": "参考文献",
+        "props": {
+          "kind": "slide",
+          "layout": "summary",
+          "minutes": 1,
+          "notes": "数値と図は、この見本のフォルダの analysis/analysis.py が公開データから作る。"
+        }
+      },
+      {
+        "id": "t0711",
+        "name": "[1] D. L. King, S. Gonzalez, G. M. Galbraith, W. E. Boyson, Performance model for grid-connected photovoltaic inverters, SAND2007-5036, Sandia National Laboratories (2007).",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "t0712",
+        "name": "[2] W. F. Holmgren, C. W. Hansen, M. A. Mikofski, pvlib python: a python package for modeling solar energy systems, Journal of Open Source Software 3 (29) (2018) 884.",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "t0713",
+        "name": "[3] W. Bower, C. Whitaker, W. Erdman, M. Behnke, M. Fitzgerald, Performance test protocol for evaluating inverters used in grid-connected photovoltaic systems, Sandia National Laboratories (2004).",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "t0714",
+        "name": "[4] S. Wilcox, W. Marion, Users manual for TMY3 data sets, NREL/TP-581-43156, National Renewable Energy Laboratory (2008).",
+        "props": {
+          "kind": "text",
+          "role": "内容"
+        }
+      },
+      {
+        "id": "ch08",
         "name": "付録",
         "props": {
           "kind": "chapter",
@@ -420,21 +640,87 @@
         }
       },
       {
-        "id": "s_ap1",
-        "name": "試験の条件",
+        "id": "s081",
+        "name": "決めた係数",
         "props": {
           "kind": "slide",
-          "layout": "summary",
+          "layout": "figure_text",
           "minutes": 1,
-          "notes": "水温 15 度・模型の長さ 2 m で行った（架空）。"
+          "notes": "係数は各条件の 1〜4 回目の 72 点で決めた値である。年間の発電量の計算には、全 126 点で決め直した値を使った（差は 3% 以内）。"
         }
       },
       {
-        "id": "t_ap1",
-        "name": "模型の長さは 2 m",
+        "id": "f0811",
+        "name": "Sandia 式の係数（72 点で決めた値）",
         "props": {
-          "kind": "text",
-          "role": "内容"
+          "kind": "figure",
+          "part": "axis_table",
+          "figure_type": "表",
+          "data": {
+            "cols": [
+              "値",
+              "意味"
+            ],
+            "rows": [
+              {
+                "label": "Paco",
+                "cells": [
+                  "333 kW",
+                  "定格の交流出力（固定）"
+                ]
+              },
+              {
+                "label": "Pdco",
+                "cells": [
+                  "343.25 kW",
+                  "定格の交流出力を出す直流入力"
+                ]
+              },
+              {
+                "label": "Vdco",
+                "cells": [
+                  "740.2 V",
+                  "基準の直流電圧"
+                ]
+              },
+              {
+                "label": "Pso",
+                "cells": [
+                  "1.40 kW",
+                  "出力が出始める直流入力"
+                ]
+              },
+              {
+                "label": "C0",
+                "cells": [
+                  "−5.69 × 10⁻⁸ 1/W",
+                  "曲がり方"
+                ]
+              },
+              {
+                "label": "C1",
+                "cells": [
+                  "3.59 × 10⁻⁵ 1/V",
+                  "A の電圧への傾き"
+                ]
+              },
+              {
+                "label": "C2",
+                "cells": [
+                  "1.03 × 10⁻³ 1/V",
+                  "B の電圧への傾き"
+                ]
+              },
+              {
+                "label": "C3",
+                "cells": [
+                  "1.82 × 10⁻⁵ 1/V",
+                  "C の電圧への傾き"
+                ]
+              }
+            ]
+          },
+          "source": "drawn"
         }
       }
     ],
@@ -470,214 +756,352 @@
         "to": "e2"
       },
       {
-        "id": "c_deck_ch_cover",
+        "id": "c_claim_p3",
+        "rel": "contains",
+        "from": "claim",
+        "to": "p3"
+      },
+      {
+        "id": "c_p3_e3",
+        "rel": "contains",
+        "from": "p3",
+        "to": "e3"
+      },
+      {
+        "id": "c_deck_ch01",
         "rel": "contains",
         "from": "deck",
-        "to": "ch_cover"
+        "to": "ch01"
       },
       {
-        "id": "c_ch_cover_s_cover",
+        "id": "c_ch01_s011",
         "rel": "contains",
-        "from": "ch_cover",
-        "to": "s_cover"
+        "from": "ch01",
+        "to": "s011"
       },
       {
-        "id": "c_s_cover_t_cover",
+        "id": "c_s011_t0111",
         "rel": "contains",
-        "from": "s_cover",
-        "to": "t_cover"
+        "from": "s011",
+        "to": "t0111"
       },
       {
-        "id": "c_deck_ch_abs",
-        "rel": "contains",
-        "from": "deck",
-        "to": "ch_abs"
-      },
-      {
-        "id": "c_ch_abs_s_abs",
-        "rel": "contains",
-        "from": "ch_abs",
-        "to": "s_abs"
-      },
-      {
-        "id": "c_s_abs_t_abs",
-        "rel": "contains",
-        "from": "s_abs",
-        "to": "t_abs"
-      },
-      {
-        "id": "c_deck_ch_bg",
+        "id": "c_deck_ch02",
         "rel": "contains",
         "from": "deck",
-        "to": "ch_bg"
+        "to": "ch02"
       },
       {
-        "id": "c_ch_bg_s_bg1",
+        "id": "c_ch02_s021",
         "rel": "contains",
-        "from": "ch_bg",
-        "to": "s_bg1"
+        "from": "ch02",
+        "to": "s021"
       },
       {
-        "id": "c_s_bg1_t_bg1",
+        "id": "c_deck_ch03",
         "rel": "contains",
-        "from": "s_bg1",
-        "to": "t_bg1"
+        "from": "deck",
+        "to": "ch03"
       },
       {
-        "id": "c_s_bg1_t_bg2",
+        "id": "c_ch03_s031",
         "rel": "contains",
-        "from": "s_bg1",
-        "to": "t_bg2"
+        "from": "ch03",
+        "to": "s031"
       },
       {
-        "id": "c_s_bg1_f_bg",
-        "rel": "contains",
-        "from": "s_bg1",
-        "to": "f_bg"
-      },
-      {
-        "id": "f_e1_s_bg1",
+        "id": "f_e1_s031",
         "rel": "traces",
         "from": "e1",
-        "to": "s_bg1"
+        "to": "s031"
       },
       {
-        "id": "c_deck_ch_me",
+        "id": "c_s031_t0311",
         "rel": "contains",
-        "from": "deck",
-        "to": "ch_me"
+        "from": "s031",
+        "to": "t0311"
       },
       {
-        "id": "c_ch_me_s_me1",
+        "id": "c_s031_t0312",
         "rel": "contains",
-        "from": "ch_me",
-        "to": "s_me1"
+        "from": "s031",
+        "to": "t0312"
       },
       {
-        "id": "c_s_me1_t_me1",
+        "id": "c_s031_f0313",
         "rel": "contains",
-        "from": "s_me1",
-        "to": "t_me1"
+        "from": "s031",
+        "to": "f0313"
       },
       {
-        "id": "f_e1_s_me1",
-        "rel": "traces",
-        "from": "e1",
-        "to": "s_me1"
-      },
-      {
-        "id": "c_ch_me_s_me2",
+        "id": "c_ch03_s032",
         "rel": "contains",
-        "from": "ch_me",
-        "to": "s_me2"
+        "from": "ch03",
+        "to": "s032"
       },
       {
-        "id": "c_s_me2_t_me2",
-        "rel": "contains",
-        "from": "s_me2",
-        "to": "t_me2"
-      },
-      {
-        "id": "c_s_me2_f_me",
-        "rel": "contains",
-        "from": "s_me2",
-        "to": "f_me"
-      },
-      {
-        "id": "f_e1_s_me2",
-        "rel": "traces",
-        "from": "e1",
-        "to": "s_me2"
-      },
-      {
-        "id": "c_deck_ch_re",
-        "rel": "contains",
-        "from": "deck",
-        "to": "ch_re"
-      },
-      {
-        "id": "c_ch_re_s_re1",
-        "rel": "contains",
-        "from": "ch_re",
-        "to": "s_re1"
-      },
-      {
-        "id": "c_s_re1_t_re1",
-        "rel": "contains",
-        "from": "s_re1",
-        "to": "t_re1"
-      },
-      {
-        "id": "c_s_re1_t_re2",
-        "rel": "contains",
-        "from": "s_re1",
-        "to": "t_re2"
-      },
-      {
-        "id": "c_s_re1_f_re",
-        "rel": "contains",
-        "from": "s_re1",
-        "to": "f_re"
-      },
-      {
-        "id": "f_e2_s_re1",
+        "id": "f_e2_s032",
         "rel": "traces",
         "from": "e2",
-        "to": "s_re1"
+        "to": "s032"
       },
       {
-        "id": "c_deck_ch_di",
+        "id": "c_s032_t0321",
+        "rel": "contains",
+        "from": "s032",
+        "to": "t0321"
+      },
+      {
+        "id": "c_s032_t0322",
+        "rel": "contains",
+        "from": "s032",
+        "to": "t0322"
+      },
+      {
+        "id": "c_s032_t0323",
+        "rel": "contains",
+        "from": "s032",
+        "to": "t0323"
+      },
+      {
+        "id": "c_deck_ch04",
         "rel": "contains",
         "from": "deck",
-        "to": "ch_di"
+        "to": "ch04"
       },
       {
-        "id": "c_ch_di_s_di1",
+        "id": "c_ch04_s041",
         "rel": "contains",
-        "from": "ch_di",
-        "to": "s_di1"
+        "from": "ch04",
+        "to": "s041"
       },
       {
-        "id": "c_s_di1_t_di1",
-        "rel": "contains",
-        "from": "s_di1",
-        "to": "t_di1"
-      },
-      {
-        "id": "c_s_di1_t_di2",
-        "rel": "contains",
-        "from": "s_di1",
-        "to": "t_di2"
-      },
-      {
-        "id": "c_s_di1_t_di3",
-        "rel": "contains",
-        "from": "s_di1",
-        "to": "t_di3"
-      },
-      {
-        "id": "f_e2_s_di1",
+        "id": "f_e2_s041",
         "rel": "traces",
         "from": "e2",
-        "to": "s_di1"
+        "to": "s041"
       },
       {
-        "id": "c_deck_ch_ap",
+        "id": "c_s041_f0411",
+        "rel": "contains",
+        "from": "s041",
+        "to": "f0411"
+      },
+      {
+        "id": "c_ch04_s042",
+        "rel": "contains",
+        "from": "ch04",
+        "to": "s042"
+      },
+      {
+        "id": "f_e2_s042",
+        "rel": "traces",
+        "from": "e2",
+        "to": "s042"
+      },
+      {
+        "id": "c_s042_t0421",
+        "rel": "contains",
+        "from": "s042",
+        "to": "t0421"
+      },
+      {
+        "id": "c_s042_t0422",
+        "rel": "contains",
+        "from": "s042",
+        "to": "t0422"
+      },
+      {
+        "id": "c_ch04_s043",
+        "rel": "contains",
+        "from": "ch04",
+        "to": "s043"
+      },
+      {
+        "id": "f_e2_s043",
+        "rel": "traces",
+        "from": "e2",
+        "to": "s043"
+      },
+      {
+        "id": "c_s043_t0431",
+        "rel": "contains",
+        "from": "s043",
+        "to": "t0431"
+      },
+      {
+        "id": "c_s043_f0432",
+        "rel": "contains",
+        "from": "s043",
+        "to": "f0432"
+      },
+      {
+        "id": "c_deck_ch05",
         "rel": "contains",
         "from": "deck",
-        "to": "ch_ap"
+        "to": "ch05"
       },
       {
-        "id": "c_ch_ap_s_ap1",
+        "id": "c_ch05_s051",
         "rel": "contains",
-        "from": "ch_ap",
-        "to": "s_ap1"
+        "from": "ch05",
+        "to": "s051"
       },
       {
-        "id": "c_s_ap1_t_ap1",
+        "id": "f_e2_s051",
+        "rel": "traces",
+        "from": "e2",
+        "to": "s051"
+      },
+      {
+        "id": "c_s051_f0511",
         "rel": "contains",
-        "from": "s_ap1",
-        "to": "t_ap1"
+        "from": "s051",
+        "to": "f0511"
+      },
+      {
+        "id": "c_ch05_s052",
+        "rel": "contains",
+        "from": "ch05",
+        "to": "s052"
+      },
+      {
+        "id": "f_e2_s052",
+        "rel": "traces",
+        "from": "e2",
+        "to": "s052"
+      },
+      {
+        "id": "c_s052_t0521",
+        "rel": "contains",
+        "from": "s052",
+        "to": "t0521"
+      },
+      {
+        "id": "c_s052_t0522",
+        "rel": "contains",
+        "from": "s052",
+        "to": "t0522"
+      },
+      {
+        "id": "c_s052_f0523",
+        "rel": "contains",
+        "from": "s052",
+        "to": "f0523"
+      },
+      {
+        "id": "c_ch05_s053",
+        "rel": "contains",
+        "from": "ch05",
+        "to": "s053"
+      },
+      {
+        "id": "f_e3_s053",
+        "rel": "traces",
+        "from": "e3",
+        "to": "s053"
+      },
+      {
+        "id": "c_s053_f0531",
+        "rel": "contains",
+        "from": "s053",
+        "to": "f0531"
+      },
+      {
+        "id": "c_deck_ch06",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch06"
+      },
+      {
+        "id": "c_ch06_s061",
+        "rel": "contains",
+        "from": "ch06",
+        "to": "s061"
+      },
+      {
+        "id": "f_e2_s061",
+        "rel": "traces",
+        "from": "e2",
+        "to": "s061"
+      },
+      {
+        "id": "f_e3_s061",
+        "rel": "traces",
+        "from": "e3",
+        "to": "s061"
+      },
+      {
+        "id": "c_s061_t0611",
+        "rel": "contains",
+        "from": "s061",
+        "to": "t0611"
+      },
+      {
+        "id": "c_s061_t0612",
+        "rel": "contains",
+        "from": "s061",
+        "to": "t0612"
+      },
+      {
+        "id": "c_s061_t0613",
+        "rel": "contains",
+        "from": "s061",
+        "to": "t0613"
+      },
+      {
+        "id": "c_deck_ch07",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch07"
+      },
+      {
+        "id": "c_ch07_s071",
+        "rel": "contains",
+        "from": "ch07",
+        "to": "s071"
+      },
+      {
+        "id": "c_s071_t0711",
+        "rel": "contains",
+        "from": "s071",
+        "to": "t0711"
+      },
+      {
+        "id": "c_s071_t0712",
+        "rel": "contains",
+        "from": "s071",
+        "to": "t0712"
+      },
+      {
+        "id": "c_s071_t0713",
+        "rel": "contains",
+        "from": "s071",
+        "to": "t0713"
+      },
+      {
+        "id": "c_s071_t0714",
+        "rel": "contains",
+        "from": "s071",
+        "to": "t0714"
+      },
+      {
+        "id": "c_deck_ch08",
+        "rel": "contains",
+        "from": "deck",
+        "to": "ch08"
+      },
+      {
+        "id": "c_ch08_s081",
+        "rel": "contains",
+        "from": "ch08",
+        "to": "s081"
+      },
+      {
+        "id": "c_s081_f0811",
+        "rel": "contains",
+        "from": "s081",
+        "to": "f0811"
       }
     ]
   },
@@ -723,7 +1147,7 @@
         {
           "id": "e1",
           "entityId": "e1",
-          "sublabel": "→ #3 #4 #5"
+          "sublabel": "→ #3"
         },
         {
           "id": "p2",
@@ -735,7 +1159,19 @@
         {
           "id": "e2",
           "entityId": "e2",
-          "sublabel": "→ #6 #7"
+          "sublabel": "→ #4 #5 #6 #7 #8 #9 #11"
+        },
+        {
+          "id": "p3",
+          "entityId": "p3",
+          "style": {
+            "bold": true
+          }
+        },
+        {
+          "id": "e3",
+          "entityId": "e3",
+          "sublabel": "→ #10 #11"
         }
       ],
       "edges": [],
@@ -779,7 +1215,7 @@
       ],
       "groups": [
         {
-          "id": "sb_s_cover",
+          "id": "sb_s011",
           "label": "#1 ①表紙 ・ 0.5 分",
           "kind": "container",
           "x": 300,
@@ -787,27 +1223,26 @@
           "w": 640,
           "h": 360,
           "members": [
-            "sb_s_cover_bg",
-            "sb_s_cover_t",
-            "t_cover"
+            "sb_s011_bg",
+            "sb_s011_t",
+            "t0111"
           ]
         },
         {
-          "id": "sb_s_abs",
-          "label": "#2 ③メッセージ ・ 1 分",
+          "id": "sb_s021",
+          "label": "#2 ⑦まとめ・行動喚起 ・ 1 分",
           "kind": "container",
           "x": 300,
           "y": 420,
           "w": 640,
           "h": 360,
           "members": [
-            "sb_s_abs_bg",
-            "sb_s_abs_t",
-            "t_abs"
+            "sb_s021_bg",
+            "sb_s021_t"
           ]
         },
         {
-          "id": "sb_s_bg1",
+          "id": "sb_s031",
           "label": "#3 ④図＋説明 ・ 1 分",
           "kind": "container",
           "x": 300,
@@ -815,92 +1250,169 @@
           "w": 640,
           "h": 360,
           "members": [
-            "sb_s_bg1_bg",
-            "sb_s_bg1_t",
-            "f_bg",
-            "t_bg1",
-            "t_bg2"
+            "sb_s031_bg",
+            "sb_s031_t",
+            "f0313",
+            "t0311",
+            "t0312"
           ]
         },
         {
-          "id": "sb_s_me1",
-          "label": "#4 ③メッセージ ・ 1 分",
+          "id": "sb_s032",
+          "label": "#4 ⑦まとめ・行動喚起 ・ 1 分",
+          "kind": "container",
+          "x": 980,
+          "y": 840,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s032_bg",
+            "sb_s032_t",
+            "t0321",
+            "t0322",
+            "t0323"
+          ]
+        },
+        {
+          "id": "sb_s041",
+          "label": "#5 ④図＋説明 ・ 1 分",
           "kind": "container",
           "x": 300,
           "y": 1260,
           "w": 640,
           "h": 360,
           "members": [
-            "sb_s_me1_bg",
-            "sb_s_me1_t",
-            "t_me1"
+            "sb_s041_bg",
+            "sb_s041_t",
+            "f0411"
           ]
         },
         {
-          "id": "sb_s_me2",
-          "label": "#5 ④図＋説明 ・ 1 分",
+          "id": "sb_s042",
+          "label": "#6 ⑦まとめ・行動喚起 ・ 1 分",
           "kind": "container",
           "x": 980,
           "y": 1260,
           "w": 640,
           "h": 360,
           "members": [
-            "sb_s_me2_bg",
-            "sb_s_me2_t",
-            "f_me",
-            "t_me2"
+            "sb_s042_bg",
+            "sb_s042_t",
+            "t0421",
+            "t0422"
           ]
         },
         {
-          "id": "sb_s_re1",
-          "label": "#6 ④図＋説明 ・ 1 分",
+          "id": "sb_s043",
+          "label": "#7 ④図＋説明 ・ 1 分",
+          "kind": "container",
+          "x": 1660,
+          "y": 1260,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s043_bg",
+            "sb_s043_t",
+            "f0432",
+            "t0431"
+          ]
+        },
+        {
+          "id": "sb_s051",
+          "label": "#8 ④図＋説明 ・ 1 分",
           "kind": "container",
           "x": 300,
           "y": 1680,
           "w": 640,
           "h": 360,
           "members": [
-            "sb_s_re1_bg",
-            "sb_s_re1_t",
-            "f_re",
-            "t_re1",
-            "t_re2"
+            "sb_s051_bg",
+            "sb_s051_t",
+            "f0511"
           ]
         },
         {
-          "id": "sb_s_di1",
-          "label": "#7 ⑦まとめ・行動喚起 ・ 1 分",
+          "id": "sb_s052",
+          "label": "#9 ④図＋説明 ・ 1 分",
+          "kind": "container",
+          "x": 980,
+          "y": 1680,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s052_bg",
+            "sb_s052_t",
+            "f0523",
+            "t0521",
+            "t0522"
+          ]
+        },
+        {
+          "id": "sb_s053",
+          "label": "#10 ④図＋説明 ・ 1 分",
+          "kind": "container",
+          "x": 1660,
+          "y": 1680,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s053_bg",
+            "sb_s053_t",
+            "f0531"
+          ]
+        },
+        {
+          "id": "sb_s061",
+          "label": "#11 ⑦まとめ・行動喚起 ・ 1 分",
           "kind": "container",
           "x": 300,
           "y": 2100,
           "w": 640,
           "h": 360,
           "members": [
-            "sb_s_di1_bg",
-            "sb_s_di1_t",
-            "t_di1",
-            "t_di2"
+            "sb_s061_bg",
+            "sb_s061_t",
+            "t0611",
+            "t0612",
+            "t0613"
           ]
         },
         {
-          "id": "sb_s_ap1",
-          "label": "#8 ⑦まとめ・行動喚起 ・ 1 分",
+          "id": "sb_s071",
+          "label": "#12 ⑦まとめ・行動喚起 ・ 1 分",
           "kind": "container",
           "x": 300,
           "y": 2520,
           "w": 640,
           "h": 360,
           "members": [
-            "sb_s_ap1_bg",
-            "sb_s_ap1_t",
-            "t_ap1"
+            "sb_s071_bg",
+            "sb_s071_t",
+            "t0711",
+            "t0712",
+            "t0713",
+            "t0714"
+          ]
+        },
+        {
+          "id": "sb_s081",
+          "label": "#13 ④図＋説明 ・ 1 分",
+          "kind": "container",
+          "x": 300,
+          "y": 2940,
+          "w": 640,
+          "h": 360,
+          "members": [
+            "sb_s081_bg",
+            "sb_s081_t",
+            "f0811"
           ]
         }
       ],
       "nodes": [
         {
-          "id": "ch_cover",
-          "entityId": "ch_cover",
+          "id": "ch01",
+          "entityId": "ch01",
           "type": "text",
           "x": 0,
           "y": 0,
@@ -914,7 +1426,7 @@
           "sublabel": "表紙 ・ 0.5 分"
         },
         {
-          "id": "sb_s_cover_bg",
+          "id": "sb_s011_bg",
           "type": "rect",
           "x": 301,
           "y": 1,
@@ -929,7 +1441,7 @@
           "label": ""
         },
         {
-          "id": "sb_s_cover_t",
+          "id": "sb_s011_t",
           "type": "text",
           "x": 316,
           "y": 110,
@@ -940,10 +1452,10 @@
             "fontSize": 30,
             "bold": true
           },
-          "entityId": "s_cover"
+          "entityId": "s011"
         },
         {
-          "id": "t_cover",
+          "id": "t0111",
           "type": "text",
           "x": 316,
           "y": 200,
@@ -953,11 +1465,11 @@
           "style": {
             "fontSize": 16
           },
-          "entityId": "t_cover"
+          "entityId": "t0111"
         },
         {
-          "id": "ch_abs",
-          "entityId": "ch_abs",
+          "id": "ch02",
+          "entityId": "ch02",
           "type": "text",
           "x": 0,
           "y": 420,
@@ -971,7 +1483,7 @@
           "sublabel": "要旨 ・ 1 分"
         },
         {
-          "id": "sb_s_abs_bg",
+          "id": "sb_s021_bg",
           "type": "rect",
           "x": 301,
           "y": 421,
@@ -986,7 +1498,7 @@
           "label": ""
         },
         {
-          "id": "sb_s_abs_t",
+          "id": "sb_s021_t",
           "type": "text",
           "x": 316,
           "y": 444,
@@ -997,24 +1509,11 @@
             "fontSize": 20,
             "bold": true
           },
-          "entityId": "s_abs"
+          "entityId": "s021"
         },
         {
-          "id": "t_abs",
-          "type": "text",
-          "x": 336,
-          "y": 530,
-          "w": 568,
-          "h": 214,
-          "layer": "main",
-          "style": {
-            "fontSize": 30
-          },
-          "entityId": "t_abs"
-        },
-        {
-          "id": "ch_bg",
-          "entityId": "ch_bg",
+          "id": "ch03",
+          "entityId": "ch03",
           "type": "text",
           "x": 0,
           "y": 840,
@@ -1025,10 +1524,10 @@
             "bold": true,
             "fontSize": 40
           },
-          "sublabel": "背景 ・ 1 分"
+          "sublabel": "背景 ・ 2 分"
         },
         {
-          "id": "sb_s_bg1_bg",
+          "id": "sb_s031_bg",
           "type": "rect",
           "x": 301,
           "y": 841,
@@ -1043,7 +1542,7 @@
           "label": ""
         },
         {
-          "id": "sb_s_bg1_t",
+          "id": "sb_s031_t",
           "type": "text",
           "x": 316,
           "y": 864,
@@ -1054,10 +1553,10 @@
             "fontSize": 20,
             "bold": true
           },
-          "entityId": "s_bg1"
+          "entityId": "s031"
         },
         {
-          "id": "f_bg",
+          "id": "f0313",
           "type": "rect",
           "x": 316,
           "y": 930,
@@ -1069,11 +1568,11 @@
             "dash": "6 4",
             "fill": "#eef1f5"
           },
-          "entityId": "f_bg",
+          "entityId": "f0313",
           "sublabel": "［グラフ］"
         },
         {
-          "id": "t_bg1",
+          "id": "t0311",
           "type": "text",
           "x": 745,
           "y": 930,
@@ -1083,10 +1582,10 @@
           "style": {
             "fontSize": 16
           },
-          "entityId": "t_bg1"
+          "entityId": "t0311"
         },
         {
-          "id": "t_bg2",
+          "id": "t0312",
           "type": "text",
           "x": 745,
           "y": 1002,
@@ -1096,11 +1595,79 @@
           "style": {
             "fontSize": 16
           },
-          "entityId": "t_bg2"
+          "entityId": "t0312"
         },
         {
-          "id": "ch_me",
-          "entityId": "ch_me",
+          "id": "sb_s032_bg",
+          "type": "rect",
+          "x": 981,
+          "y": 841,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s032_t",
+          "type": "text",
+          "x": 996,
+          "y": 864,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s032"
+        },
+        {
+          "id": "t0321",
+          "type": "text",
+          "x": 996,
+          "y": 930,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t0321"
+        },
+        {
+          "id": "t0322",
+          "type": "text",
+          "x": 996,
+          "y": 1002,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t0322"
+        },
+        {
+          "id": "t0323",
+          "type": "text",
+          "x": 996,
+          "y": 1074,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t0323"
+        },
+        {
+          "id": "ch04",
+          "entityId": "ch04",
           "type": "text",
           "x": 0,
           "y": 1260,
@@ -1111,10 +1678,10 @@
             "bold": true,
             "fontSize": 40
           },
-          "sublabel": "方法 ・ 2 分"
+          "sublabel": "方法 ・ 3 分"
         },
         {
-          "id": "sb_s_me1_bg",
+          "id": "sb_s041_bg",
           "type": "rect",
           "x": 301,
           "y": 1261,
@@ -1129,7 +1696,7 @@
           "label": ""
         },
         {
-          "id": "sb_s_me1_t",
+          "id": "sb_s041_t",
           "type": "text",
           "x": 316,
           "y": 1284,
@@ -1140,23 +1707,26 @@
             "fontSize": 20,
             "bold": true
           },
-          "entityId": "s_me1"
+          "entityId": "s041"
         },
         {
-          "id": "t_me1",
-          "type": "text",
-          "x": 336,
-          "y": 1370,
-          "w": 568,
-          "h": 214,
+          "id": "f0411",
+          "type": "rect",
+          "x": 316,
+          "y": 1350,
+          "w": 413,
+          "h": 254,
           "layer": "main",
           "style": {
-            "fontSize": 30
+            "fontSize": 16,
+            "dash": "6 4",
+            "fill": "#eef1f5"
           },
-          "entityId": "t_me1"
+          "entityId": "f0411",
+          "sublabel": "［表］"
         },
         {
-          "id": "sb_s_me2_bg",
+          "id": "sb_s042_bg",
           "type": "rect",
           "x": 981,
           "y": 1261,
@@ -1171,7 +1741,7 @@
           "label": ""
         },
         {
-          "id": "sb_s_me2_t",
+          "id": "sb_s042_t",
           "type": "text",
           "x": 996,
           "y": 1284,
@@ -1182,12 +1752,67 @@
             "fontSize": 20,
             "bold": true
           },
-          "entityId": "s_me2"
+          "entityId": "s042"
         },
         {
-          "id": "f_me",
-          "type": "rect",
+          "id": "t0421",
+          "type": "text",
           "x": 996,
+          "y": 1350,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t0421"
+        },
+        {
+          "id": "t0422",
+          "type": "text",
+          "x": 996,
+          "y": 1422,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t0422"
+        },
+        {
+          "id": "sb_s043_bg",
+          "type": "rect",
+          "x": 1661,
+          "y": 1261,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s043_t",
+          "type": "text",
+          "x": 1676,
+          "y": 1284,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s043"
+        },
+        {
+          "id": "f0432",
+          "type": "rect",
+          "x": 1676,
           "y": 1350,
           "w": 413,
           "h": 254,
@@ -1197,13 +1822,13 @@
             "dash": "6 4",
             "fill": "#eef1f5"
           },
-          "entityId": "f_me",
+          "entityId": "f0432",
           "sublabel": "［表］"
         },
         {
-          "id": "t_me2",
+          "id": "t0431",
           "type": "text",
-          "x": 1425,
+          "x": 2105,
           "y": 1350,
           "w": 178,
           "h": 64,
@@ -1211,11 +1836,11 @@
           "style": {
             "fontSize": 16
           },
-          "entityId": "t_me2"
+          "entityId": "t0431"
         },
         {
-          "id": "ch_re",
-          "entityId": "ch_re",
+          "id": "ch05",
+          "entityId": "ch05",
           "type": "text",
           "x": 0,
           "y": 1680,
@@ -1226,10 +1851,10 @@
             "bold": true,
             "fontSize": 40
           },
-          "sublabel": "結果 ・ 1 分"
+          "sublabel": "結果 ・ 3 分"
         },
         {
-          "id": "sb_s_re1_bg",
+          "id": "sb_s051_bg",
           "type": "rect",
           "x": 301,
           "y": 1681,
@@ -1244,7 +1869,7 @@
           "label": ""
         },
         {
-          "id": "sb_s_re1_t",
+          "id": "sb_s051_t",
           "type": "text",
           "x": 316,
           "y": 1704,
@@ -1255,10 +1880,10 @@
             "fontSize": 20,
             "bold": true
           },
-          "entityId": "s_re1"
+          "entityId": "s051"
         },
         {
-          "id": "f_re",
+          "id": "f0511",
           "type": "rect",
           "x": 316,
           "y": 1770,
@@ -1270,13 +1895,58 @@
             "dash": "6 4",
             "fill": "#eef1f5"
           },
-          "entityId": "f_re",
+          "entityId": "f0511",
+          "sublabel": "［表］"
+        },
+        {
+          "id": "sb_s052_bg",
+          "type": "rect",
+          "x": 981,
+          "y": 1681,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s052_t",
+          "type": "text",
+          "x": 996,
+          "y": 1704,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s052"
+        },
+        {
+          "id": "f0523",
+          "type": "rect",
+          "x": 996,
+          "y": 1770,
+          "w": 413,
+          "h": 254,
+          "layer": "main",
+          "style": {
+            "fontSize": 16,
+            "dash": "6 4",
+            "fill": "#eef1f5"
+          },
+          "entityId": "f0523",
           "sublabel": "［グラフ］"
         },
         {
-          "id": "t_re1",
+          "id": "t0521",
           "type": "text",
-          "x": 745,
+          "x": 1425,
           "y": 1770,
           "w": 178,
           "h": 64,
@@ -1284,12 +1954,12 @@
           "style": {
             "fontSize": 16
           },
-          "entityId": "t_re1"
+          "entityId": "t0521"
         },
         {
-          "id": "t_re2",
+          "id": "t0522",
           "type": "text",
-          "x": 745,
+          "x": 1425,
           "y": 1842,
           "w": 178,
           "h": 64,
@@ -1297,11 +1967,56 @@
           "style": {
             "fontSize": 16
           },
-          "entityId": "t_re2"
+          "entityId": "t0522"
         },
         {
-          "id": "ch_di",
-          "entityId": "ch_di",
+          "id": "sb_s053_bg",
+          "type": "rect",
+          "x": 1661,
+          "y": 1681,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s053_t",
+          "type": "text",
+          "x": 1676,
+          "y": 1704,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s053"
+        },
+        {
+          "id": "f0531",
+          "type": "rect",
+          "x": 1676,
+          "y": 1770,
+          "w": 413,
+          "h": 254,
+          "layer": "main",
+          "style": {
+            "fontSize": 16,
+            "dash": "6 4",
+            "fill": "#eef1f5"
+          },
+          "entityId": "f0531",
+          "sublabel": "［表］"
+        },
+        {
+          "id": "ch06",
+          "entityId": "ch06",
           "type": "text",
           "x": 0,
           "y": 2100,
@@ -1315,7 +2030,7 @@
           "sublabel": "考察 ・ 1 分"
         },
         {
-          "id": "sb_s_di1_bg",
+          "id": "sb_s061_bg",
           "type": "rect",
           "x": 301,
           "y": 2101,
@@ -1330,7 +2045,7 @@
           "label": ""
         },
         {
-          "id": "sb_s_di1_t",
+          "id": "sb_s061_t",
           "type": "text",
           "x": 316,
           "y": 2124,
@@ -1341,10 +2056,10 @@
             "fontSize": 20,
             "bold": true
           },
-          "entityId": "s_di1"
+          "entityId": "s061"
         },
         {
-          "id": "t_di1",
+          "id": "t0611",
           "type": "text",
           "x": 316,
           "y": 2190,
@@ -1354,10 +2069,10 @@
           "style": {
             "fontSize": 16
           },
-          "entityId": "t_di1"
+          "entityId": "t0611"
         },
         {
-          "id": "t_di2",
+          "id": "t0612",
           "type": "text",
           "x": 316,
           "y": 2262,
@@ -1367,11 +2082,24 @@
           "style": {
             "fontSize": 16
           },
-          "entityId": "t_di2"
+          "entityId": "t0612"
         },
         {
-          "id": "ch_ap",
-          "entityId": "ch_ap",
+          "id": "t0613",
+          "type": "text",
+          "x": 316,
+          "y": 2334,
+          "w": 608,
+          "h": 64,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t0613"
+        },
+        {
+          "id": "ch07",
+          "entityId": "ch07",
           "type": "text",
           "x": 0,
           "y": 2520,
@@ -1382,10 +2110,10 @@
             "bold": true,
             "fontSize": 40
           },
-          "sublabel": "付録 ・ 1 分"
+          "sublabel": "参考文献 ・ 1 分"
         },
         {
-          "id": "sb_s_ap1_bg",
+          "id": "sb_s071_bg",
           "type": "rect",
           "x": 301,
           "y": 2521,
@@ -1400,7 +2128,7 @@
           "label": ""
         },
         {
-          "id": "sb_s_ap1_t",
+          "id": "sb_s071_t",
           "type": "text",
           "x": 316,
           "y": 2544,
@@ -1411,20 +2139,119 @@
             "fontSize": 20,
             "bold": true
           },
-          "entityId": "s_ap1"
+          "entityId": "s071"
         },
         {
-          "id": "t_ap1",
+          "id": "t0711",
           "type": "text",
           "x": 316,
           "y": 2610,
           "w": 608,
-          "h": 64,
+          "h": 57,
           "layer": "main",
           "style": {
             "fontSize": 16
           },
-          "entityId": "t_ap1"
+          "entityId": "t0711"
+        },
+        {
+          "id": "t0712",
+          "type": "text",
+          "x": 316,
+          "y": 2675,
+          "w": 608,
+          "h": 57,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t0712"
+        },
+        {
+          "id": "t0713",
+          "type": "text",
+          "x": 316,
+          "y": 2741,
+          "w": 608,
+          "h": 57,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t0713"
+        },
+        {
+          "id": "t0714",
+          "type": "text",
+          "x": 316,
+          "y": 2806,
+          "w": 608,
+          "h": 57,
+          "layer": "main",
+          "style": {
+            "fontSize": 16
+          },
+          "entityId": "t0714"
+        },
+        {
+          "id": "ch08",
+          "entityId": "ch08",
+          "type": "text",
+          "x": 0,
+          "y": 2940,
+          "w": 260,
+          "h": 360,
+          "layer": "main",
+          "style": {
+            "bold": true,
+            "fontSize": 40
+          },
+          "sublabel": "付録 ・ 1 分"
+        },
+        {
+          "id": "sb_s081_bg",
+          "type": "rect",
+          "x": 301,
+          "y": 2941,
+          "w": 638,
+          "h": 358,
+          "layer": "main",
+          "style": {
+            "fontSize": 11,
+            "fill": "#ffffff",
+            "stroke": "#ffffff"
+          },
+          "label": ""
+        },
+        {
+          "id": "sb_s081_t",
+          "type": "text",
+          "x": 316,
+          "y": 2964,
+          "w": 608,
+          "h": 60,
+          "layer": "main",
+          "style": {
+            "fontSize": 20,
+            "bold": true
+          },
+          "entityId": "s081"
+        },
+        {
+          "id": "f0811",
+          "type": "rect",
+          "x": 316,
+          "y": 3030,
+          "w": 413,
+          "h": 254,
+          "layer": "main",
+          "style": {
+            "fontSize": 16,
+            "dash": "6 4",
+            "fill": "#eef1f5"
+          },
+          "entityId": "f0811",
+          "sublabel": "［表］"
         }
       ],
       "edges": []

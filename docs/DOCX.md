@@ -9,7 +9,7 @@ python3 tools/tazuna/docs/build.py <deck.json> --docx          # → interactive
 python3 tools/tazuna/docs/build.py <deck.json> --pptx --docx   # 同じ deck.json から PPTX と Word の両方
 ```
 
-python-docx が無いと `--docx` は終了コード 3 で止まる（HTML は書いてある）。見本は `examples/sample_tech_paper/`（型 research・章の型「技術報告」14 章・架空の値）と `examples/sample_paper/`（章の型「論文」8 章）。
+python-docx が無いと `--docx` は終了コード 3 で止まる（HTML は書いてある）。見本は `examples/sample_tech_paper/`（章の型「技術報告」14 章・BSRN の日射 1 分値で直達の推定式を比べる）と `examples/sample_paper/`（章の型「論文」・333 kW インバータの公開試験で効率の式を比べる）。どちらも公開データ（pvlib に同梱）の実測で、数値と図は各フォルダの `analysis/analysis.py` が作る。
 
 ## 論文ビュー（paper.html）
 
@@ -51,7 +51,7 @@ python-docx が無いと `--docx` は終了コード 3 で止まる（HTML は�
 | 参考文献 | References | 1 件 1 文で `[N] 著者, 題, 誌 巻 (号) (年) 頁`。本文から [N] で引く |
 | 付録 | Appendices | 係数・入力の一覧、細部、試して採らなかった形と理由、用語の一覧 |
 
-- **章の型「論文」**（`types/research.json` の `paper`）は 表紙・要旨・目次・背景・方法・結果・考察・付録 の順。番号は背景から 1 になる
+- **章の型「論文」**（`types/research.json` の `paper`）は 表紙・要旨・目次・背景・方法・結果・考察・参考文献・付録 の順。番号は背景から 1 になる（要旨・参考文献・付録は番号なし）
 - 目次は章に「目次」を置いたときだけ入る（技術報告型は既定で入れない）
 - ほかの型（tech_talk・consult）の deck でも Word は作れる（章の名前がそのまま見出しになる）
 - 未確定の印 `[要確認: …]` は PPTX と同じく警告を出し、`--final` なら何も書かない

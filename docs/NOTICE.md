@@ -37,3 +37,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## 論文の見本の数値と図（examples/sample_paper・examples/sample_tech_paper）
+
+- 数値と図は、pvlib python（BSD-3-Clause・© pvlib python Developers）のソースに同梱の公開データから `analysis/analysis.py` が計算したもの。生データはこのリポジトリに入れない（図・集計値・係数だけ）。
+- `sample_paper`: 定格 333 kW の系統連系インバータの試験データ（pvlib `tests/data/inverter_fit_snl_meas.csv`）と、NREL の TMY3（`pvlib/data/723170TYA.CSV`）。
+- `sample_tech_paper`: Baseline Surface Radiation Network（BSRN）パイエルヌ局（MeteoSwiss）の 2016 年 6 月の 1 分値（pvlib `tests/data/bsrn-lr0100-pay0616.dat`）。出典: A. Driemel et al., Earth System Science Data 10 (2018) 1491–1501。

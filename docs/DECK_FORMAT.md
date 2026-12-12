@@ -18,7 +18,7 @@
 - `project.tazuna.stage`（任意・整数 0〜6）= いまの作業の段。0 ブリーフ / 1 構成 / 2 骨子 / 3 本文 / 4 見ながら直す / 5 出力 / 6 戻す・出力済み（`SKILL.md` の段取りと同じ）。
   段を進めたら（人が了承したら）書き換える。`build.py` が出力の先頭と `--check` に「現在の段」を出し、確認ビュー・一覧ビューの上に小さなバッジで出す。無ければ参考の警告 `W_STAGE_MISSING`
 - 資料の決まりは `project.tazuna` に置く（図ツールは最上位の知らないキーを保存で落とすが、`project` の中は残す）
-- `doc_type` が型の表 `types/<doc_type>.json` を選ぶ。章立て・レイアウト・役割 → 置き場所・上限はその表で決まる（`tech_talk` = 技術プレゼン・`consult` = コンサル資料・`research` = 研究報告。research の章の型 `paper`（論文）は 表紙・要旨・目次・背景・方法・結果・考察・付録 で、Word の論文調に合わせた章立て）。型の `rules` が文の書き方の規約、`theme` がその種類の既定の見た目（tazuna.config.json がさらに上書き）
+- `doc_type` が型の表 `types/<doc_type>.json` を選ぶ。章立て・レイアウト・役割 → 置き場所・上限はその表で決まる（`tech_talk` = 技術プレゼン・`consult` = コンサル資料・`research` = 研究報告。research の章の型 `paper`（論文）は 表紙・要旨・目次・背景・方法・結果・考察・参考文献・付録 で、Word の論文調に合わせた章立て）。型の `rules` が文の書き方の規約、`theme` がその種類の既定の見た目（tazuna.config.json がさらに上書き）
 
 ## 箱（graph.nodes）
 

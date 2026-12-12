@@ -68,7 +68,7 @@ class PaperDocx(unittest.TestCase):
 
     def test_chapters_in_paper_order(self):
         h1 = [p.text for p in paras(self.path, "Heading 1")]
-        self.assertEqual(h1, ["要旨", "1　背景", "2　方法", "3　結果", "4　考察", "付録"])
+        self.assertEqual(h1, ["要旨", "1　背景", "2　方法", "3　結果", "4　考察", "参考文献", "付録"])
 
     def test_title_is_deck_name(self):
         self.assertEqual(paras(self.path, "Title")[0].text, self.plan["deck"]["name"])
@@ -83,15 +83,15 @@ class PaperDocx(unittest.TestCase):
 
     def test_equations_are_numbered_omml(self):
         eqs = [p for p in paras(self.path) if p._p.find(f".//{M}oMath") is not None]
-        self.assertEqual([p.text.strip()[-3:] for p in eqs], ["(1)", "(2)"])
-        self.assertIn("V2", "".join(t.text for t in eqs[0]._p.iter(f"{M}t")))   # 組んだ数式（V の上付き 2）
+        self.assertEqual([p.text.strip()[-3:] for p in eqs], ["(1)", "(2)", "(3)"])
+        self.assertIn("Pac", "".join(t.text for t in eqs[0]._p.iter(f"{M}t")))   # 組んだ数式（P の下付き ac）
         self.assertIsNotNone(eqs[0]._p.find(f".//{M}sSup"))
         self.assertIsNotNone(eqs[0]._p.find(f".//{M}f"))
 
     def test_figures_numbered_with_caption(self):
         caps = [p.text.split("：")[0] for p in paras(self.path, "Caption")]
         self.assertEqual([c for c in caps if c.startswith("図")], ["図 1", "図 2"])
-        self.assertEqual([c for c in caps if c.startswith("表")], ["表 1"])   # 表は図と別に数え、表題は表の上
+        self.assertEqual([c for c in caps if c.startswith("表")], ["表 1", "表 2", "表 3", "表 4", "表 5"])   # 表は図と別に数え、表題は表の上
 
     def test_text_table_is_a_three_line_word_table(self):
         """文字だけの表の部品は Word の表（三線表）: 上下は太い罫・縦の罫なし・見出しの下に細い罫。"""
@@ -153,7 +153,7 @@ class PaperDocx(unittest.TestCase):
 
     def test_math_is_shown_small_on_slides(self):
         html = (Path(self.tmp) / "out" / "present.html").read_text(encoding="utf-8")
-        self.assertIn('<span class="mt"><span class="mth"><i>R</i> = <span class="mth-f"><span>1</span><span>2</span></span>', html)
+        self.assertIn('<span class="mt"><span class="mth"><i>P</i><sub>ac</sub> = (<span class="mth-f">', html)
 
     def test_body_only_drops_notes(self):
         short = render_docx.build_docx(self.plan, Path(self.tmp) / "body.docx", images={}, para="body")
