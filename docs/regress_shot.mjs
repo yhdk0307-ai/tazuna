@@ -1,10 +1,10 @@
 // 回帰チェック（regress.py）の撮影: 発表ビューを 1 枚ずつ PNG にする。
 // 使い方: node regress_shot.mjs <present.html> <出力フォルダ> <枚数>
-// 操作の部品（赤ペンの帯・HUD・ナビ）は隠す（スライドの中身だけを比べる）。
+// 操作の部品（編集の道具・HUD・ナビ・端の ◁ ▷・付箋の印）は隠す（スライドの中身だけを比べる）。
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
-// Playwright の探し方は tests/redpen_smoke.mjs と同じ（ローカル → 環境変数 → 全体の node_modules）
+// Playwright の探し方は tests/page_edit_smoke.mjs と同じ（ローカル → 環境変数 → 全体の node_modules）
 async function loadChromium() {
   for (const spec of ['playwright-core', 'playwright']) {
     try { return (await import(spec)).chromium; } catch { /* 次へ */ }
@@ -27,7 +27,7 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const url = pathToFileURL(file).href;
 for (let n = 1; n <= Number(count); n++) {
   await page.goto(`${url}#${n}`);
-  await page.addStyleTag({ content: '.tz-ui,.hud,nav{display:none!important}' });
+  await page.addStyleTag({ content: ".tz-ui,.hud,nav,.tz-edge,.tz-pin,.tz-overlay{display:none!important}" });
   await page.evaluate(() => document.fonts && document.fonts.ready);
   await page.waitForTimeout(250);
   await page.screenshot({ path: `${out}/${String(n).padStart(2, '0')}.png` });

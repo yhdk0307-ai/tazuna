@@ -7,6 +7,8 @@
 <style>
 :root{--paper:#FFFFFF;--canvas:#F7F6F3;--ink:#111111;--muted:#787774;--line:#EAEAEA;--accent:#9F2F2D;--warn-bg:#FDEBEC;--todo-bg:#FFE766;--font-head:"Yu Gothic UI","Yu Gothic","Hiragino Kaku Gothic ProN",Meiryo,"Noto Sans JP",sans-serif;--font-body:"Yu Gothic UI","Yu Gothic","Hiragino Kaku Gothic ProN",Meiryo,"Noto Sans JP",sans-serif;--font-mono:"IBM Plex Mono","SF Mono",ui-monospace,monospace;--fs-cover:4.1667cqw;--fs-heading:2.5000cqw;--fs-title:2.0833cqw;--fs-body:1.6667cqw;--fs-caption:1.2500cqw;--fs-numeral:3.7500cqw;--fig-ratio:0.7;--text-ratio:0.3}
 
+.tz-placed{position:absolute!important;margin:0!important;box-sizing:border-box;z-index:2}
+.tz-spacer{visibility:hidden!important;pointer-events:none!important}
 *{box-sizing:border-box;margin:0;padding:0}
 .frame{width:100%}
 .tz-todo{background:var(--todo-bg);color:var(--ink);border-radius:2px;box-shadow:0 0 0 .12em var(--todo-bg)}
@@ -238,6 +240,8 @@
 .views a{color:var(--muted);text-decoration:none;border-bottom:1px solid transparent}
 .views a[aria-current]{color:var(--ink);border-bottom-color:var(--ink)}
 .views [hidden]{display:none}
+.views .sep{color:var(--line)}
+.views a.off{color:var(--line);border-bottom:1px dashed var(--line)}
 .pptx-hint{font-size:11px;color:var(--muted);white-space:normal;max-width:32em}
 
 body{background:var(--canvas);color:var(--ink);font-family:var(--font-body);line-height:1.6}

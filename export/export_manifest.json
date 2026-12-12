@@ -1,7 +1,7 @@
 {
   "_comment": "tazuna の公開パッケージに入れるものの明示リスト（export.mjs が読む）。ファイルは 1 件ずつ、フォルダは拾う名前（拡張子まで）と除外を明示する。** や拡張子なしの * は書けない。ここに無いものは公開リポジトリへ出ない。",
   "name": "tazuna",
-  "version": "1.46.0",
+  "version": "1.52.0",
   "license": { "from": "tools/tazuna/package/LICENSE", "to": "LICENSE" },
   "entries": [
     { "from": "tools/tazuna/package/README.md", "to": "README.md" },
@@ -68,7 +68,7 @@
     {
       "from": "tools/tazuna/docs", "to": "docs",
       "include": [
-        "*.py", "*.mjs", "*.md", "requirements.txt",
+        "*.py", "*.mjs", "*.md", "page_edit.js", "page_edit.css", "requirements.txt",
         "schema/*.json", "types/*.json", "parts/*.json",
         "templates/*.py", "templates/*.pptx",
         "tests/*.py", "tests/*.mjs",
@@ -76,7 +76,8 @@
         "examples/sample_talk/figures/*.json", "examples/sample_talk/figures/*.png",
         "examples/sample_talk/interactive/*.html", "examples/sample_talk/interactive/*.pptx",
         "examples/sample_talk/interactive/figures/*.png",
-        "examples/sample_paper/deck.json", "examples/sample_paper/interactive/*.html"
+        "examples/sample_paper/deck.json", "examples/sample_paper/interactive/*.html",
+        "examples/sample_tech_paper/deck.json", "examples/sample_tech_paper/interactive/*.html"
       ],
       "exclude": []
     },

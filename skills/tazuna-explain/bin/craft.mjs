@@ -47,10 +47,11 @@ export function craftWarnings(cards, { table = wordingTable } = {}) {
     const title = plain(c.title || '');
     if (PAREN_RE.test(title)) w('W_TITLE_PAREN', at, `題に括弧の注釈がある（${PAREN_RE.exec(title)[0]}）。題は主題だけ、日付・版は本文か表へ`);
     if (c.title) { const hit = titleClaimHit(c.title); if (hit) w('W_TITLE_CLAIM', at, `題を主張の 1 文に（誰が・何で ＋ 何を ＋ どうなった ＋ 結び）: ${hit}`); }
-    const pts = arr(c.points);
+    const pts = [...arr(c.show), ...arr(c.points)];
     if (pts.some((p) => !plain(p).trim())) w('W_EMPTY_BULLET', at, '空の行がある（消す）');
     const caps = [c.figure?.caption, c.chart?.caption, ...arr(c.images).map((im) => im?.caption)].filter(Boolean);
-    const texts = [title, ...pts.map(plain), plain(c.text || ''), ...caps.map(plain)];
+    const unlink = (t) => String(t ?? '').replace(/\]\([^)\s]*\)/g, ']'); // リンクの URL は式の疑いから外す
+    const texts = [title, plain(c.lead || ''), ...pts.map(plain), plain(c.text || ''), ...caps.map(plain)].map(unlink);
     for (const t of texts) { const hit = mathInlineHit(t); if (hit) { w('W_MATH_INLINE', at, `添え字・べき乗を地の文で書いているようです（${hit}…）。式は $…$ で書く（例 $L_{bulb}$・$D/L$）`); break; } }
     for (const cap of caps) { const n = captionLines(plain(cap)); if (n > CAPTION_MAX_LINES) { w('W_CAPTION_LONG', at, `図の下の注が約 ${n} 行（2 行以内。図に書けることは図へ）`); break; } }
     const marked = [...arr(c.chart?.marks), ...arr(c.images).flatMap((im) => arr(im?.marks))].length > 0;

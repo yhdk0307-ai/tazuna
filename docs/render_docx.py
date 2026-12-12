@@ -1,13 +1,15 @@
 """deck.json の plan（deck_model.plan の結果）→ 論文調の Word（deck.docx）。python-docx を使う（--docx のときだけ読む）。
 
 並べ方（DOCX.md）:
-  表紙の章   → 題（資料の name）・副題（表紙の文）・発表者・日付
+  表紙の章   → 中央に題（資料の name）、その下に副題（表紙の文）・「日付 ・ 報告の種類」・発表者
   目次の章   → Word の目次フィールド（開いて「フィールドの更新」で埋まる）
   要旨       → 見出し「要旨」（番号なし）＋ スライドごとに段落 1 つ
   付録・バックアップ → 見出しに番号なし。予備スライド（低い役割の文・図）もここ
   それ以外   → 見出し 1「N　章の名前」、スライドごとに見出し 2「N.M　スライドの題」＋段落 1 つ
   段落       → 結論 1 行（props.lead・太字）＋ 本文の文 ＋ ノート（話す原稿）の文
-  図         → 段落のすぐ後に画像（中央）＋「図 N　キャプション」。画像が無ければ枠と図番号だけ
+  図         → 段落のすぐ後に画像（中央）＋ 下に「図 N：キャプション」。画像が無ければ枠と図番号だけ
+  表の部品   → 文字だけの表（axis_table・comparison_table）は Word の三線表 ＋ 上に「表 N：…」
+  参考文献   → 文 1 つを 1 段落（ぶら下げ）
   式         → 文の props.math を Word の数式（行形式）で中央に置き、右に式番号 (N)
 書式は Word の標準の書式名（Title・Heading 1/2・Normal・Caption）だけを使うので、会社のテンプレート（.dotx/.docx）の書式がそのまま効く。
 """
@@ -16,7 +18,11 @@ from pathlib import Path
 import deck_model
 
 MARKS = "❶❷❸❹❺❻❼❽❾"
-UNNUMBERED = {"要旨", "概要", "付録", "バックアップ"}
+UNNUMBERED = {"要旨", "概要", "付録", "バックアップ", "参考文献"}
+REFERENCES = {"参考文献"}
+# Word の本物の表（三線表）で入れる部品。文字だけの表なので Word で直せる（2026-12-12 計画シート paper_report_20261212）
+NATIVE_TABLES = ("axis_table", "comparison_table")
+FONTS = ("mincho", "gothic")
 APPENDIX = {"付録", "バックアップ"}
 END = tuple("。．.！？!?")
 CLOSE = "」』）)"
@@ -42,6 +48,7 @@ def _template_stream(path):
 
 
 SERIF, SERIF_JA, SANS_JA = "游明朝", "游明朝", "游ゴシック"
+LATIN_SERIF = "Times New Roman"
 # 見本の書式の色（minimalist-ui の taste を tech-report の HTML レポートと同じに写す: 墨・灰・罫は墨）
 INK, MUTED, LINE = "111111", "787774", "E6E4DE"
 
@@ -112,26 +119,42 @@ def sentence(t):
     return t if not t or t.rstrip(CLOSE).endswith(END) else t + "。"
 
 
-def figure_number_plan(plan):
-    """図の通し番号（本編 → 予備の順・同じ図は 1 回）。{図の id: 番号}。"""
-    nums = {}
+def is_native_table(f):
+    """Word の表で入れる図か（文字だけの表の部品で、部品の中身に誤りが無い）。"""
+    p = _p(f)
+    if p.get("part") not in NATIVE_TABLES or not isinstance(p.get("data"), dict):
+        return False
+    import part_draw
+    return not part_draw.problems(p["part"], p["data"])
+
+
+def _all_figures(plan):
     for s in plan["slides"]:
-        for f in s["figures"]:
-            nums.setdefault(f["id"], len(nums) + 1)
+        yield from s["figures"]
     for a in plan["appendix"]:
         for x in a["items"]:
             if _p(x).get("kind") == "figure":
-                nums.setdefault(x["id"], len(nums) + 1)
+                yield x
+
+
+def figure_number_plan(plan, tables=False):
+    """図の通し番号（本編 → 予備の順・同じ図は 1 回）。{図の id: 番号}。tables=True なら表の通し番号（表は図と別に数える）。"""
+    nums = {}
+    for f in _all_figures(plan):
+        if is_native_table(f) == tables:
+            nums.setdefault(f["id"], len(nums) + 1)
     return nums
 
 
 class Writer:
-    def __init__(self, plan, images, para="notes"):
+    def __init__(self, plan, images, para="notes", font="mincho"):
         require()
         from docx import Document
         self.plan, self.images, self.para = plan, images or {}, para
+        self.font = font if font in FONTS else "mincho"
         self.Document = Document
         self.fig_no = figure_number_plan(plan)
+        self.tab_no = figure_number_plan(plan, tables=True)
         self.eq_no = 0
         self.placed = set()
 
@@ -153,32 +176,38 @@ class Writer:
         sec.page_width, sec.page_height = Cm(21.0), Cm(29.7)
         sec.left_margin = sec.right_margin = Cm(2.8)
         sec.top_margin = sec.bottom_margin = Cm(2.5)
-        # 見本の書式（tech-report の HTML レポートと同じ見た目）: 全部ゴシック・見出しは太字・色は墨と灰・区切りは墨の罫
-        for name, east, size, bold, color in (
-                ("Normal", SANS_JA, 10, False, INK), ("Title", SANS_JA, 20, True, INK),
-                ("Heading 1", SANS_JA, 13, True, INK), ("Heading 2", SANS_JA, 10.5, True, INK),
-                ("Caption", SANS_JA, 8.5, False, MUTED)):
+        # 見本の書式（技術報告の形・2026-12-12 計画シート paper_report_20261212）: 本文は明朝・見出しと題はゴシックの太字・色は墨。
+        # 設定 docx_font: "gothic" で本文もゴシック（2026-11-23 の tech-report に寄せた見た目）
+        body = SERIF_JA if self.font == "mincho" else SANS_JA
+        body_latin = LATIN_SERIF if self.font == "mincho" else SANS_JA
+        for name, east, latin, size, bold, color in (
+                ("Normal", body, body_latin, 10.5, False, INK), ("Title", SANS_JA, SANS_JA, 18, True, INK),
+                ("Heading 1", SANS_JA, SANS_JA, 12, True, INK), ("Heading 2", SANS_JA, SANS_JA, 10.5, True, INK),
+                ("Caption", body, body_latin, 9.5, False, INK)):
             st = d.styles[name]
             st.font.size = Pt(size)
             st.font.bold = bold
             st.font.italic = False
             st.font.color.rgb = RGBColor.from_string(color)
-            _fonts(st.element.get_or_add_rPr(), east, east)
+            _fonts(st.element.get_or_add_rPr(), latin, east)
             pf = st.paragraph_format
             pf.alignment = WD_ALIGN_PARAGRAPH.LEFT
             if name == "Normal":
-                pf.line_spacing = 1.6
-                pf.space_before, pf.space_after = Pt(0), Pt(6)
+                pf.line_spacing = 1.5
+                pf.space_before, pf.space_after = Pt(0), Pt(4)
+                pf.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
             elif name == "Title":
-                pf.line_spacing = 1.15
-                pf.space_before, pf.space_after = Pt(0), Pt(8)
+                pf.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                pf.line_spacing = 1.2
+                pf.space_before, pf.space_after = Pt(12), Pt(6)
                 _rules(st.element.get_or_add_pPr())   # テンプレートの既定の罫を外す
                 st.element.get_or_add_pPr().remove(st.element.get_or_add_pPr().find(qn("w:pBdr")))
             elif name == "Heading 1":
                 pf.line_spacing = 1.2
-                pf.space_before, pf.space_after = Pt(24), Pt(10)
+                pf.space_before, pf.space_after = Pt(18), Pt(6)
                 pf.keep_with_next = True
-                _rules(st.element.get_or_add_pPr(), bottom=8, color=INK, space=4)   # 章の下に墨の細い罫（レポートの h2 と同じ）
+                _rules(st.element.get_or_add_pPr())   # 見出しの罫は引かない（テンプレートの既定の罫も外す）
+                st.element.get_or_add_pPr().remove(st.element.get_or_add_pPr().find(qn("w:pBdr")))
             elif name == "Heading 2":
                 pf.line_spacing = 1.2
                 pf.space_before, pf.space_after = Pt(14), Pt(4)
@@ -186,8 +215,9 @@ class Writer:
             elif name == "Caption":
                 pf.line_spacing = 1.2
                 pf.alignment = WD_ALIGN_PARAGRAPH.CENTER
-                pf.space_before, pf.space_after = Pt(4), Pt(14)
-        _fonts(d.styles.element.find(qn("w:docDefaults")).find(qn("w:rPrDefault")).find(qn("w:rPr")), SANS_JA, SANS_JA)
+                pf.first_line_indent = Pt(0)
+                pf.space_before, pf.space_after = Pt(4), Pt(12)
+        _fonts(d.styles.element.find(qn("w:docDefaults")).find(qn("w:rPrDefault")).find(qn("w:rPr")), body_latin, body)
         self.page_numbers(d)
         self.doc = d
         return d
@@ -249,6 +279,7 @@ class Writer:
         """スライド 1 枚 → 段落 1 つ（結論 1 行は太字で頭に）。戻り値: 段落の後に置く式の文。"""
         p = self.doc.add_paragraph()
         from docx.shared import Pt
+        p.paragraph_format.first_line_indent = Pt(10.5)   # 字下げ 1 字（技術報告の本文）
         lead = s.get("lead") if with_lead else ""
         if lead:
             p.add_run(sentence(lead)).bold = True
@@ -330,56 +361,130 @@ class Writer:
             for r in c.paragraphs[0].runs:
                 r.font.color.rgb = RGBColor.from_string(MUTED)
         cap = self.doc.add_paragraph(style="Caption")
-        lab = cap.add_run(f"図 {n}")
-        lab.bold = True
-        lab.font.color.rgb = RGBColor.from_string(INK)
-        cap.add_run(f"　{f.get('name', '')}")
+        cap.add_run(f"図 {n}：{f.get('name', '')}")
         cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+
+    def table(self, f):
+        """文字だけの表の部品 → Word の三線表（上下は太い罫・見出しの下に細い罫・縦の罫なし）。表題は表の上に「表 N：…」。"""
+        from docx.enum.table import WD_TABLE_ALIGNMENT
+        from docx.enum.text import WD_ALIGN_PARAGRAPH
+        from docx.oxml.ns import qn
+        from docx.shared import Pt
+        if f["id"] in self.placed:
+            return
+        self.placed.add(f["id"])
+        n = self.tab_no.get(f["id"], len(self.tab_no) + 1)
+        p, data = _p(f), _p(f)["data"]
+        rows = data.get("rows") or []
+        cols = [str(c) for c in data.get("cols") or []]
+        grouped = p["part"] == "axis_table" and any(r.get("group") for r in rows)
+        noted = any(r.get("note") for r in rows)
+        head = ([""] if grouped else []) + [str(data.get("label_head") or "")] + cols + ([str(data.get("note_head") or "含意")] if noted else [])
+        body, last = [], None
+        for r in rows:
+            g = r.get("group") or ""
+            line = ([g if g != last else ""] if grouped else []) + [str(r.get("label") or "")]
+            line += [str(c) for c in (r.get("cells") or [])] + [""] * max(0, len(cols) - len(r.get("cells") or []))
+            line += [str(r.get("note") or "")] if noted else []
+            body.append((line, r.get("win")))
+            last = g
+        cap = self.doc.add_paragraph(style="Caption")
+        cap.add_run(f"表 {n}：{f.get('name', '')}")
+        cap.paragraph_format.space_before, cap.paragraph_format.space_after = Pt(8), Pt(3)
+        cap.paragraph_format.keep_with_next = True
+        tb = self.doc.add_table(rows=1 + len(body), cols=len(head))
+        tb.alignment = WD_TABLE_ALIGNMENT.CENTER
+        tblpr = tb._tbl.tblPr
+        bd = tblpr.makeelement(qn("w:tblBorders"), {})
+        for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+            sz = "12" if side in ("top", "bottom") else "0"
+            bd.append(bd.makeelement(qn(f"w:{side}"), {qn("w:val"): "single" if sz != "0" else "nil", qn("w:sz"): sz, qn("w:space"): "0", qn("w:color"): INK}))
+        tblpr.append(bd)
+        off = (1 if grouped else 0) + 1   # 見出しの列（軸・項目）の数
+
+        def put(cell, text, bold=False, center=True):
+            cp = cell.paragraphs[0]
+            cp.paragraph_format.first_line_indent = Pt(0)
+            cp.paragraph_format.space_after = Pt(0)
+            cp.paragraph_format.line_spacing = 1.2
+            cp.alignment = WD_ALIGN_PARAGRAPH.CENTER if center else WD_ALIGN_PARAGRAPH.LEFT
+            r = cp.add_run(text)
+            r.font.size = Pt(9.5)
+            r.bold = bold
+            if bold:
+                _fonts(r._r.get_or_add_rPr(), SANS_JA, SANS_JA)
+        for j, h in enumerate(head):
+            c = tb.cell(0, j)
+            put(c, h, bold=True)
+            tcpr = c._tc.get_or_add_tcPr()
+            b = tcpr.makeelement(qn("w:tcBorders"), {})
+            b.append(b.makeelement(qn("w:bottom"), {qn("w:val"): "single", qn("w:sz"): "6", qn("w:space"): "0", qn("w:color"): INK}))
+            tcpr.append(b)
+        for i, (line, win) in enumerate(body, start=1):
+            for j, t in enumerate(line):
+                put(tb.cell(i, j), t, bold=(j < off) or (isinstance(win, int) and j == off + win), center=len(t) <= 12)
+        gap = self.doc.add_paragraph()
+        gap.paragraph_format.space_after = Pt(4)
+
+    def place(self, f):
+        """図か表を置く。"""
+        (self.table if is_native_table(f) else self.figure)(f)
 
     # ── 全体 ──
     def cover(self, chapter):
+        """題の部分（技術報告の形）: 中央に大きな題、下に副題・「日付 ・ 報告の種類」・著者を中央に。"""
         from docx.enum.text import WD_ALIGN_PARAGRAPH
+        from docx.shared import Pt
         deck = self.plan["deck"]
-        from docx.shared import Pt, RGBColor
-        kick = self.doc.add_paragraph()   # 題の上の小さな見出し（レポートの kicker）: 字間を空けた灰色の大文字
-        kr = kick.add_run(" ・ ".join(x for x in ("REPORT", _p(deck).get("date")) if x))
-        kr.font.size, kr.bold = Pt(7.5), True
-        kr.font.color.rgb = RGBColor.from_string(MUTED)
-        sp = kr._r.get_or_add_rPr().makeelement(qn_("w:spacing"), {qn_("w:val"): "30"})
-        kr._r.get_or_add_rPr().append(sp)
-        kick.paragraph_format.space_after = Pt(2)
+        dp = _p(deck)
         self.doc.add_paragraph(deck.get("name", ""), style="Title")
         lines = []
         for s in (chapter["slides"] if chapter else []):
             if s["title"] and s["title"] != deck.get("name"):
                 lines.append(s["title"])
             lines += [x.get("name", "") for x in s["body"]]
-        dp = _p(deck)
+        lines.append(" ・ ".join(x for x in (dp.get("date"), dp.get("report_type")) if x))
         lines.append(dp.get("presenter") or "")
         p = None
-        for ln in (x for x in lines if x):   # 副題・著者・日付は灰色で小さく、題の下に左揃え
+        for ln in (x for x in lines if x):
             p = self.doc.add_paragraph()
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
             r = p.add_run(ln)
-            r.font.color.rgb = RGBColor.from_string(MUTED)
-            r.font.size = Pt(9.5)
-            p.paragraph_format.space_after = Pt(1)
-        if p is not None:   # 表紙の終わりに淡い hairline と大きめの余白
-            p.paragraph_format.space_after = Pt(18)
-            _rules(p._p.get_or_add_pPr(), bottom=16, color=INK, space=12)   # 表紙の下に墨の太い罫（2 pt）
+            r.font.size = Pt(10.5)
+            p.paragraph_format.space_after = Pt(2)
+        if p is not None:
+            p.paragraph_format.space_after = Pt(16)
 
     def abstract(self, name, slides):
-        """要旨: 番号なしの章の見出し（墨の罫）＋ 段落。枠で囲まない。"""
-        self.heading(name, 1)
+        """要旨: 中央の見出し ＋ 左右を 1 字ずつ詰めた段落。枠で囲まない。"""
+        from docx.enum.text import WD_ALIGN_PARAGRAPH
+        from docx.shared import Pt
+        h = self.heading(name, 1)
+        h.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        h.paragraph_format.space_before = Pt(6)
+        n0 = len(self.doc.paragraphs)
         for s in slides:
             self.slide_block(s, None)
+        for p in self.doc.paragraphs[n0:]:
+            if p.style.name == "Normal":
+                p.paragraph_format.left_indent = p.paragraph_format.right_indent = Pt(21)
+
+    def references(self, name, slides):
+        """参考文献: 見出し（番号なし）＋ 1 件 1 段落（[N] 著者, 題, 誌 巻 (号) (年) 頁）。ぶら下げで 2 行目を下げる。"""
+        from docx.shared import Pt
+        self.heading(name, 1)
+        for s in slides:
+            for t in s["body"] + (s["notes"] if self.para == "notes" else []):
+                p = self.doc.add_paragraph(t.get("name", "").strip())
+                p.paragraph_format.left_indent = Pt(21)
+                p.paragraph_format.first_line_indent = Pt(-21)
+                p.paragraph_format.space_after = Pt(2)
 
     def heading(self, text, level, num=None):
-        """見出し。番号は灰色にして題の字を立たせる。"""
-        from docx.shared import RGBColor
+        """見出し。「1　はじめに」「2.2　…」の形（番号も墨）。"""
         h = self.doc.add_heading("", level=level)
         if num:
-            r = h.add_run(f"{num}　")
-            r.font.color.rgb = RGBColor.from_string(MUTED)
+            h.add_run(f"{num}　")
         h.add_run(text)
         return h
 
@@ -390,7 +495,7 @@ class Writer:
         for t in self.paragraph(s):
             self.equation(t)
         for f in s["figures"]:
-            self.figure(f)
+            self.place(f)
 
     def appendix(self):
         for a in self.plan["appendix"]:
@@ -407,7 +512,7 @@ class Writer:
                     self.equation(x)
             for x in a["items"]:
                 if _p(x).get("kind") == "figure":
-                    self.figure(x)
+                    self.place(x)
 
     def write(self, path, template=None):
         self.open(template)
@@ -427,6 +532,9 @@ class Writer:
                 continue
             if sec in ("要旨", "概要"):
                 self.abstract(name, c["slides"])
+                continue
+            if sec in REFERENCES:
+                self.references(name, c["slides"])
                 continue
             if sec in UNNUMBERED:
                 self.doc.add_heading(name, level=1)
@@ -453,6 +561,6 @@ class Writer:
         return Path(path)
 
 
-def build_docx(plan, path, images=None, template=None, para="notes"):
-    """plan → deck.docx。images = {図の id: PNG のパス}（写真・図ツールの図・撮った部品の図）。"""
-    return Writer(plan, images, para).write(path, template)
+def build_docx(plan, path, images=None, template=None, para="notes", font="mincho"):
+    """plan → deck.docx。images = {図の id: PNG のパス}（写真・図ツールの図・撮った部品の図）。font = mincho（本文明朝）/ gothic。"""
+    return Writer(plan, images, para, font).write(path, template)

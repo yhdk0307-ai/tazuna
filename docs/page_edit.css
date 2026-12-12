@@ -1,0 +1,72 @@
+/* ページの直接編集（page_edit.js）の見た目。資料の発表・確認ビュー、説明ページ、技術レポートで共通。 */
+.tz-ui,.tz-ui *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+.tz-ui{font-family:var(--font-body,system-ui,sans-serif);color:var(--ink,#222);line-height:1.5;font-size:14px}
+.tz-ui button{font:inherit;font-size:13px;min-height:36px;padding:6px 12px;border:1px solid var(--line,#ccc);border-radius:6px;background:var(--paper,#fff);color:var(--ink,#222);cursor:pointer}
+.tz-ui button.pri{background:var(--ink,#222);color:var(--paper,#fff);border-color:var(--ink,#222)}
+.tz-ui button.on{background:var(--ink,#222);color:var(--paper,#fff);border-color:var(--ink,#222)}
+.tz-ui button.dan{color:var(--accent,#c33)}
+.tz-ui button:disabled{opacity:.45;cursor:default}
+/* 右上の道具 */
+.tz-tools{position:fixed;top:10px;right:10px;z-index:70;display:flex;gap:6px;align-items:center}
+.tz-tools .cnt b{font-family:var(--font-mono,monospace);font-weight:700}
+.tz-tools .cnt.unsent{border-color:var(--accent,#c33)}
+.tz-tools .cnt.unsent b{color:var(--accent,#c33)}
+.tz-show .tz-tools .edit-only{display:none}
+/* 選んだ箱・動かす */
+.tz-overlay{position:fixed;left:0;top:0;width:0;height:0;z-index:65;pointer-events:none}
+.tz-selbox{position:fixed;outline:2px solid var(--accent,#0a7);outline-offset:2px;pointer-events:none}
+.tz-handle{position:fixed;width:12px;height:12px;margin:-6px 0 0 -6px;background:var(--paper,#fff);border:2px solid var(--accent,#0a7);border-radius:2px;pointer-events:auto;touch-action:none}
+.tz-handle[data-h="nw"],.tz-handle[data-h="se"]{cursor:nwse-resize}
+.tz-handle[data-h="ne"],.tz-handle[data-h="sw"]{cursor:nesw-resize}
+.tz-guide{position:fixed;background:#e0627a;pointer-events:none}
+.tz-guide.v{width:1px}
+.tz-guide.h{height:1px}
+.tz-movable{cursor:move}
+.tz-placed{position:absolute!important;margin:0!important;box-sizing:border-box;z-index:2}
+.tz-spacer{visibility:hidden!important;pointer-events:none!important}
+.tz-dragging{opacity:.85;user-select:none;-webkit-user-select:none}
+.tz-changed{box-shadow:inset 0 -3px 0 var(--accent,#c33)}
+.tz-inl{outline:2px solid var(--accent,#0a7);outline-offset:1px;background:var(--paper,#fff);cursor:text;white-space:pre-wrap}
+.tz-show .tz-movable{cursor:default}
+/* 付箋 */
+.tz-sticky-mode,.tz-sticky-mode *{cursor:copy!important}
+.tz-pin{position:absolute;z-index:6;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50% 50% 50% 4px;background:#f5d64e;border:1px solid #c9a915;color:#5a4a00;font:700 12px/24px var(--font-mono,monospace);text-align:center;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.tz-pin.memo{background:#fff6c8}
+.tz-pin.sent{opacity:.6}
+.tz-show .tz-pin{display:none}
+.tz-note{position:fixed;z-index:80;width:min(300px,calc(100vw - 20px));background:#fff8cf;border:1px solid #d9c46a;border-radius:6px;padding:10px;box-shadow:0 4px 18px rgba(0,0,0,.18);color:#222}
+.tz-note .hd{font-size:12px;color:#6b5c10;margin-bottom:6px}
+.tz-note textarea{width:100%;min-height:84px;font:15px/1.5 var(--font-body,system-ui,sans-serif);border:1px solid #d9c46a;border-radius:4px;padding:6px 8px;background:#fffdf0;color:#222}
+.tz-note .seg{display:flex;gap:4px;margin:6px 0}
+.tz-note .seg button{flex:1;min-height:30px;padding:3px 6px;font-size:12px}
+.tz-note .row{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
+/* 直しの一覧 */
+.tz-panel{position:fixed;top:56px;right:10px;z-index:75;width:min(420px,calc(100vw - 20px));max-height:calc(100dvh - 120px);overflow:auto;background:var(--paper,#fff);border:1px solid var(--line,#ccc);border-radius:8px;padding:12px;box-shadow:0 6px 24px rgba(0,0,0,.16)}
+.tz-panel[hidden],.tz-note[hidden]{display:none}
+.tz-panel .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
+.tz-panel .hd small{color:var(--muted,#888)}
+.tz-panel ul{list-style:none;margin:0;padding:0}
+.tz-panel li{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line,#eee);font-size:13px}
+.tz-panel li .bd{flex:1;min-width:0;word-break:break-word}
+.tz-panel li .wh{color:var(--muted,#888);font-family:var(--font-mono,monospace);font-size:11px;margin-right:4px}
+.tz-panel li del{color:var(--muted,#888)}
+.tz-panel li .st{flex:none;font-size:11px;white-space:nowrap;padding-top:2px}
+.tz-panel li .st.unsent{color:var(--accent,#c33)}
+.tz-panel li .st.sent{color:var(--muted,#888)}
+.tz-panel li .st.done{color:#0a7}
+.tz-panel li .st.memo{color:var(--muted,#888)}
+.tz-panel li button{flex:none;min-height:26px;padding:2px 8px;font-size:11px}
+.tz-panel .msg{font-size:13px;margin:8px 0;padding:6px 8px;border-radius:4px;background:var(--canvas,#f6f6f6)}
+.tz-panel .msg.ng{color:var(--accent,#c33)}
+.tz-panel .row{display:flex;gap:6px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+.tz-panel textarea{width:100%;min-height:30vh;font:12px/1.5 var(--font-mono,monospace)}
+/* 発表ビューの端の ◁ ▷ */
+.tz-edge{position:fixed;top:0;bottom:40px;width:72px;z-index:40;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .15s;pointer-events:none}
+.tz-edge.l{left:0}
+.tz-edge.r{right:0}
+.tz-edge.near,.tz-edge:focus-within{opacity:1}
+.tz-edge.near button{pointer-events:auto}
+.tz-edge button{width:44px;height:64px;border-radius:8px;border:1px solid var(--line,#ccc);background:color-mix(in srgb,var(--paper,#fff) 85%,transparent);color:var(--ink,#222);font-size:22px;cursor:pointer}
+@media (hover:none){.tz-edge{display:none}}
+@media print{.tz-ui,.tz-pin,.tz-overlay,.tz-edge{display:none!important}.tz-changed{box-shadow:none!important}}
+.tz-panel textarea.tz-out{display:block;width:100%;box-sizing:border-box;min-height:8em;max-height:40vh;overflow:auto;resize:vertical;font:12px/1.5 var(--font-mono,monospace);margin:8px 0 4px}

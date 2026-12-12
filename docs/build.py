@@ -34,7 +34,7 @@ import deck_views  # noqa: E402
 import render_html  # noqa: E402
 
 CONFIG_NAME = "tazuna.config.json"
-CONFIG_KEYS = ("theme", "layout", "pptx_template", "pptx_layouts", "respect_template_fonts", "delivery", "docx_template",
+CONFIG_KEYS = ("theme", "layout", "pptx_template", "pptx_layouts", "respect_template_fonts", "delivery", "docx_template", "docx_font",
                "repo_map")  # repo_map は repo-map 部品の設定（ここでは読まない）
 
 
@@ -86,6 +86,7 @@ def load_theme(config_path, notes, type_theme=None):
 
 TEMPLATE_ENV = "TAZUNA_PPTX_TEMPLATE"
 DOCX_TEMPLATE_ENV = "TAZUNA_DOCX_TEMPLATE"
+DOCX_FONT_ENV = "TAZUNA_DOCX_FONT"
 SAMPLE_TEMPLATE_WARNING = ("見本テンプレート（架空）で作っています。会社のテンプレートは tazuna.config.json の pptx_template か"
                            f"環境変数 {TEMPLATE_ENV} で指定（テンプレートはリポジトリに入れない）")
 
@@ -127,12 +128,23 @@ def docx_template(config_path, env=None):
     return None, "見本"
 
 
+def docx_font(config_path, env=None):
+    """Word の本文の書体。環境変数 TAZUNA_DOCX_FONT ＞ 設定の docx_font ＞ mincho（本文明朝・見出しゴシック）。gothic で全部ゴシック。"""
+    env = os.environ if env is None else env
+    cfg = deck_model.load_json(config_path) if config_path else {}
+    for val in (env.get(DOCX_FONT_ENV), cfg.get("docx_font")):
+        if val and str(val).strip():
+            return str(val).strip()
+    return "mincho"
+
+
 def shoot_parts(plan, out, log):
     """部品の図（表・グラフなど。HTML がその場で描くもの）を、確認ビューから PNG に撮る（figure_shots.mjs）。
     戻り値 {図の id: PNG のパス}。node・playwright・Chromium が無ければ空（Word には枠と図番号だけ置く）。"""
     import shutil
     import subprocess
     import part_draw
+    import render_docx
     ids = []
     figs = [f for s in plan["slides"] for f in s["figures"]] + \
            [x for a in plan["appendix"] for x in a["items"] if deck_model.props(x).get("kind") == "figure"]
@@ -140,7 +152,7 @@ def shoot_parts(plan, out, log):
         p = deck_model.props(f)
         if f["id"] in (plan.get("figure_images") or {}) or f["id"] in ids:
             continue
-        if part_draw.can_draw(p) and not part_draw.problems(p["part"], p["data"]):
+        if part_draw.can_draw(p) and not part_draw.problems(p["part"], p["data"]) and not render_docx.is_native_table(f):
             ids.append(f["id"])
     if not ids:
         return {}
@@ -169,11 +181,14 @@ def write_docx(plan, deck_path, out, cfg_path, log):
     try:
         render_docx.require()
         images.update(shoot_parts(plan, out, log))
-        path = render_docx.build_docx(plan, Path(out) / "deck.docx", images=images, template=tpl)
+        font = docx_font(cfg_path)
+        if font not in render_docx.FONTS:
+            log(f"警告: docx_font は {list(render_docx.FONTS)} のどちらかです（いま: {font!r}）。mincho で書きます")
+        path = render_docx.build_docx(plan, Path(out) / "deck.docx", images=images, template=tpl, font=font)
     except render_docx.DocxUnavailable as e:
         log(f"誤り: {e}")
         return 3, None
-    log(f"書きました: {path}（論文調・図 {len(render_docx.figure_number_plan(plan))}・テンプレート: {tpl.name if tpl else '見本の書式'}）")
+    log(f"書きました: {path}（論文調・図 {len(render_docx.figure_number_plan(plan))}・表 {len(render_docx.figure_number_plan(plan, tables=True))}・テンプレート: {tpl.name if tpl else '見本の書式'}）")
     return 0, path
 
 
@@ -219,7 +234,7 @@ def apply(deck_path, feedback_text, log=print, **build_kw):
     result = {"applied": [], "comments": [], "manual": []}
     try:
         fb = apply_feedback.parse_feedback(feedback_text)
-        named = fb.get("deck") or fb.get("source")
+        named = fb.get("page") or fb.get("deck") or fb.get("source")
         if named and Path(str(named)).name != deck_path.name:
             log(f"注意: 指摘リストの正本は {named} です（いま入れる先: {deck_path}）")
         if isinstance(fb.get("items"), list):
@@ -248,6 +263,10 @@ def apply(deck_path, feedback_text, log=print, **build_kw):
         if c.get("kind") == "regen":
             log(f"作り直しの依頼（その部分だけ指示どおりに直す。ほかと、人が直した文は触らない）: [{c.get('id')}/{c.get('part', 'name')}]"
                 + (f" {c.get('where')}" if c.get("where") else "") + f" {json.dumps(c.get('instruction', ''), ensure_ascii=False)}")
+            continue
+        if c.get("kind") == "ask":
+            log(f"付箋（AI がその所を指示どおりに直す。ほかと、人が直した文は触らない）: [{c.get('id') or c.get('slide')}/{c.get('part', 'name')}]"
+                + (f" {c.get('where')}" if c.get("where") else "") + f" {json.dumps(c.get('text', ''), ensure_ascii=False)}")
             continue
         log(f"指摘（正本には入れていません。提案にするか返答で答える）: [{c.get('id')}/{c.get('part', 'name')}]"
             + (f" {c.get('where')}" if c.get("where") else "") + f" {json.dumps(c.get('comment', ''), ensure_ascii=False)}")
@@ -299,7 +318,7 @@ def log_warnings(plan, log):
 
 
 def build(deck_path, out_dir=None, config="auto", sync_views=False, check_only=False, log=print,
-          pptx=False, template=None, final=False, tool_link=None, docx=False, handout=False):
+          pptx=False, template=None, final=False, tool_link=None, docx=False, handout=False, set_path=None):
     """ビルドの本体（テストからも呼ぶ）。戻り値 (終了コード, plan or None, 書いたファイルの一覧)。
     pptx=True で deck.pptx も書く。template はテンプレートのパス（環境変数・設定の pptx_template より優先）。
     final=True なら未確定の印（W_TODO）が 1 つでも残っているとき何も書かずに 5 を返す。"""
@@ -351,15 +370,31 @@ def build(deck_path, out_dir=None, config="auto", sync_views=False, check_only=F
         stamp = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).strftime("%Y%m%d-%H%M")
         plan["pptx_download"] = f"{deck_path.parent.name}_{stamp}.pptx"
     label = deck_label(deck_path)
-    for name, fn in (("present.html", lambda pl, th: render_html.build_present(pl, th, label)),
+    import render_paper
+    import case_set
+    sp = case_set.find(deck_path, set_path)
+    if sp:   # 案件のセット: 他の部品（発表資料・論文・常駐レポート）へのタブ
+        try:
+            plan["set_tabs"] = case_set.links(sp, out, "paper" if render_paper.is_paper(plan) else "slides")
+        except ValueError as e:
+            log(f"警告: {sp} を読めません（{e}）。セットのタブは出しません")
+    views = []
+    if render_paper.is_paper(plan):   # 論文・技術報告の章立て（とセットで論文を選んだ資料）は論文ビューも作る
+        plan["paper_view"] = True
+        if docx:
+            plan["docx_download"] = f"{deck_path.parent.name}.docx"
+        font = docx_font(cfg_path)
+        views.append(("paper.html", lambda pl, th: render_paper.build_paper(pl, th, label, font)))
+    for name, fn in views + [("present.html", lambda pl, th: render_html.build_present(pl, th, label)),
                      ("review.html", lambda pl, th: render_html.build_review(pl, th, label)),
                      ("list.html", render_html.build_list),
                      ("read.html", render_html.build_read),
-                     ("script.html", render_html.build_script)):
+                     ("script.html", render_html.build_script)]:
         p = out / name
         p.write_text(fn(plan, theme), encoding="utf-8")
         written.append(p)
-    log(f"書きました: {out}/ （present.html ・ review.html ・ list.html ・ read.html ・ script.html）本編 {len(plan['slides'])} 枚・予備 {len(plan['appendix'])} 枚・警告 {len(plan['warnings'])} 件"
+    log(f"書きました: {out}/ （present.html ・ review.html ・ list.html ・ read.html ・ script.html" + (" ・ paper.html" if views else "") + "）"
+        f"本編 {len(plan['slides'])} 枚・予備 {len(plan['appendix'])} 枚・警告 {len(plan['warnings'])} 件"
         + (f"・設定 {cfg_path}" if cfg_path else ""))
     code = 0
     if pptx:
@@ -402,6 +437,7 @@ def main(argv=None):
     ap.add_argument("--pptx", action="store_true", help="deck.pptx も書く（python-pptx が要る）")
     ap.add_argument("--docx", action="store_true", help=f"論文調の deck.docx も書く（python-docx が要る。テンプレートは環境変数 {DOCX_TEMPLATE_ENV} か設定の docx_template）")
     ap.add_argument("--tool-link", metavar="URL", help="各ビューに「図ツール」のリンクを付ける（配信先で deck.json を図ツールで開く URL。各ビューからの相対でよい）")
+    ap.add_argument("--set", metavar="SET_JSON", help="案件のセット（set.json）。省くと deck.json と同じフォルダか 1 つ上の set.json を使う（SET.md）")
     ap.add_argument("--template", help=f"PPTX のテンプレート .pptx / .potx（既定: 環境変数 {TEMPLATE_ENV} → 設定の pptx_template → 見本）")
     ap.add_argument("--final", action="store_true", help="未確定の印（[要確認: …] / [TODO: …]）が残っていたら何も書かずに終了コード 5 で止める（「これで出す」ときに付ける）")
     ap.add_argument("--inspect-template", metavar="FILE", help="テンプレートのレイアウトとプレースホルダーを JSON で出して終わる")
@@ -461,7 +497,7 @@ def main(argv=None):
         return code
     code, _, _ = build(a.deck, a.out, config=config, sync_views=a.sync_views, check_only=a.check,
                        log=lambda m: print(m, file=sys.stderr), pptx=a.pptx or a.handout, template=a.template, final=a.final, handout=a.handout,
-                       tool_link=a.tool_link, docx=a.docx)
+                       tool_link=a.tool_link, docx=a.docx, set_path=a.set)
     return code
 
 

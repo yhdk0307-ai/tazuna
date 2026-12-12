@@ -1090,6 +1090,40 @@ class Handout(unittest.TestCase):
                 self.assertEqual(b.notes_slide.notes_text_frame.text if b.has_notes_slide else "", "")
             self.assertTrue(any(s.has_notes_slide and s.notes_slide.notes_text_frame.text for s in full.slides))
 
+
+@NEEDS
+class Places(unittest.TestCase):
+    """人が動かした位置（スライドの props.place・%）が PPTX でも同じ位置になる（2026-12-12 計画シート deck_direct_edit_20261212）。"""
+
+    def test_place_title_figure_and_one_bullet(self):
+        from pptx import Presentation
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t) / "deck"
+            shutil.copytree(SAMPLE.parent, d, ignore=shutil.ignore_patterns("interactive"))
+            raw = json.loads((d / "deck.json").read_text(encoding="utf-8"))
+            s04 = next(n for n in raw["graph"]["nodes"] if n["id"] == "s04")
+            s04["props"]["place"] = {"s04#title": {"x": 10, "y": 5, "w": 60, "h": 12},
+                                     "f_flow": {"x": 8, "y": 30, "w": 40, "h": 50},
+                                     "t04b": {"x": 60, "y": 80, "w": 30, "h": 10}}
+            (d / "deck.json").write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
+            code, _, _ = build.build(d / "deck.json", config=None, log=quiet, pptx=True)
+            self.assertEqual(code, 0)
+            prs = Presentation(str(d / "interactive" / "deck.pptx"))
+            W, H = prs.slide_width, prs.slide_height
+            sl = next(x for x in prs.slides if any(sh.name == "tz:s04:title" for sh in x.shapes))
+            names = {sh.name: sh for sh in sl.shapes}
+            pct = lambda sh: tuple(round(v, 1) for v in (sh.left / W * 100, sh.top / H * 100, sh.width / W * 100, sh.height / H * 100))  # noqa: E731
+            self.assertEqual(pct(names["tz:s04:title"]), (10.0, 5.0, 60.0, 12.0))
+            self.assertEqual(pct(names["tz:t04b"]), (60.0, 80.0, 30.0, 10.0))           # 1 行だけ別の枠へ
+            self.assertIn("グラフと表の体裁", names["tz:t04b"].text_frame.text)
+            rest = next(sh for n, sh in names.items() if "t04a" in n)
+            self.assertNotIn("t04b", rest.name)
+            self.assertNotIn("グラフと表の体裁", rest.text_frame.text)                   # 元の枠から外れた
+            fig = [sh for n, sh in names.items() if n == "tz:f_flow" or n.startswith("tz:f_flow:")]
+            x0 = min(sh.left for sh in fig) / W * 100; x1 = max(sh.left + sh.width for sh in fig) / W * 100
+            y0 = min(sh.top for sh in fig) / H * 100; y1 = max(sh.top + sh.height for sh in fig) / H * 100
+            self.assertTrue(7.9 <= x0 and x1 <= 48.1 and 29.9 <= y0 and y1 <= 80.1, (x0, x1, y0, y1))  # 箱の中に収まる
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 

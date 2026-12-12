@@ -55,7 +55,7 @@ FIG_SOURCES = {"screenshot": "実物のスクショ", "photo": "写真", "genera
 WARNING_LEVELS = {
     "W_TODO": "要対応", "W_TITLE_MISSING": "要対応", "W_COLUMNS": "要対応", "W_TIME": "要対応",
     "W_TITLE_LONG": "確認", "W_LEAD_LONG": "確認", "W_BODY_COUNT": "確認", "W_BODY_LONG": "確認", "W_COLUMN_HEAD_LONG": "確認",
-    "W_NOTES_LONG": "確認", "W_NO_FIGURE": "確認", "W_NO_SOURCE": "確認", "W_EMPTY_CHAPTER": "確認", "W_SECTION": "確認", "W_NO_FROM": "確認",
+    "W_NOTES_LONG": "確認", "W_NO_FIGURE": "確認", "W_NO_SOURCE": "確認", "W_EMPTY_CHAPTER": "確認", "W_SECTION": "確認", "W_SECTION_MISSING": "確認", "W_NO_FROM": "確認",
     "W_UNUSED_EVIDENCE": "参考", "W_TREE_DEEP": "参考", "W_STAGE_MISSING": "参考",
     "W_SCRIPT_TIME": "要対応", "W_TREE_DRIFT": "確認", "W_CAPTION_DUP": "確認",
     "W_MULTI_SENTENCE": "確認", "W_TRAILING_PERIOD": "参考", "W_TITLE_DESU_MASU": "確認", "W_CALLOUT_BAND": "確認", "W_PART_UNKNOWN": "要対応", "W_PART_DATA": "要対応",
@@ -714,6 +714,11 @@ def plan(raw, typedef):
         chapters.append({"node": ch, "slides": chs})
         if not chs:
             warn("W_EMPTY_CHAPTER", ch["id"], None, f"章「{ch.get('name', '')}」にスライドがありません")
+    # 章立ての型が「欠かせない章」（required）を持つとき、無い章を知らせる（止めない。2026-12-12 計画シート paper_report_20261212）
+    have = {props(c["node"]).get("section", "") for c in chapters}
+    for sec in ctype.get("required", []):
+        if sec not in have:
+            warn("W_SECTION_MISSING", d.deck["id"], None, f"{ctype.get('label', '')} の章「{sec}」がありません（{(ctype.get('guide') or {}).get(sec, '')}）")
 
     # 予備スライド: 低い役割の文・図を、元のスライドごとに 1 枚へまとめて本編の後ろに並べる
     appendix = []
@@ -748,7 +753,7 @@ def plan(raw, typedef):
             if t["id"] in callout_ids:
                 if chars(t.get("name")) > lim.get("callout_chars", 10**9):
                     warn("W_BODY_LONG", t["id"], sid, f"列の下のまとめが {chars(t.get('name'))} 字です（上限 {lim['callout_chars']} 字）")
-            elif chars(t.get("name")) > lim.get("body_item_chars", 10**9):
+            elif chars(t.get("name")) > lim.get("body_item_chars", 10**9) and s["chapter_section"] != "参考文献":   # 文献は 1 件 1 文で長い
                 warn("W_BODY_LONG", t["id"], sid, f"本体の 1 項目が {chars(t.get('name'))} 字です（上限 {lim['body_item_chars']} 字）")
         if lay.get("columns"):
             n = lay["columns"]

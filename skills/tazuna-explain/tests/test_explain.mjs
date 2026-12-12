@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { check, build, planDiagram, parseReply, parseEdit, stats, logPack, mdLite } from '../bin/explain.mjs';
-import { checkReport, buildReport, treeDiagram, chartSvg, circled, cardStamps } from '../bin/report.mjs';
+import { checkReport, buildReport, treeDiagram, chartSvg, circled, cardStamps, pageRev } from '../bin/report.mjs';
 import { reportToDeck, deckDiff, genOf } from '../bin/deck.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'explain-'));
@@ -54,7 +54,7 @@ assert.ok(existsSync(join(out, 'plan.json')) && existsSync(join(out, 'map_repo.j
 { const s = good(); s.steps.pop(); assert.equal(build(s, { ...opt, out: join(dir, 'bad') }).built, false, '不合格なら組み立てない'); }
 
 // 返事と集計
-const rep = parseReply('---\nexplain: t1\nkind: explain\n---\nrating: unclear\nstage: concrete\nheard: 3/5\nseconds: 90\n\n## 赤ペン\n- [4 concrete] 行が欲しい\n\n## ひとこと\nなし');
+const rep = parseReply('---\nexplain: t1\nkind: explain\n---\nrating: unclear\nstage: concrete\nheard: 3/5\nseconds: 90\n\n## 直したい所\n- [4 concrete] 行が欲しい\n\n## ひとこと\nなし');
 assert.deepEqual([rep.id, rep.rating, rep.stage, rep.pens, rep.seconds], ['t1', 'unclear', 'concrete', 1, 90]);
 let log = logPack({ packs: [], ratings: [] }, { id: 't1', check: { errors: 0 } });
 log.ratings.push({ ...rep, date: '2026-11-22' });
@@ -100,10 +100,10 @@ assert.deepEqual(rerr(rpt()), [], '良いレポートは合格');
   const bad = rpt(); bad.findings = []; assert.equal((await buildReport(bad, { ...opt, out: join(dir, 'rbad'), mdLite, planDiagram })).built, false, '不合格なら組み立てない');
 }
 
-// レポートへの赤ペン（ページの「AI に送る」）
+// レポートへの直し（ページの「AI に送る」）
 {
-  const e = parseEdit('---\nexplain: r1\nkind: explain-edit\n---\n\n# レポートへの赤ペン: 題\n\n## 並び\n- overview:0 概要\n- premise:1 プロセス\n- premise:0 構成\n\n## 質問\n- [findings:1 ① 依頼の実物] 「宛先ごとのフォルダ」 誰ごと？\n\n## メモ\n- [results:0 地図] 表も見せたい\n\n## 新しいカード\n- [mine:1 after:premise:1] README の例 — 表の 1 行を見せたい\n');
-  assert.equal(e.id, 'r1'); assert.deepEqual(e.order, ['overview:0', 'premise:1', 'premise:0']);
+  const e = parseEdit('---\nexplain: r1\nkind: explain-edit\n---\n\n# レポートへの直し: 題\n\n## AI に直させる\n- [premise:0 構成] もっと短く\n\n## 並び\n- overview:0 概要\n- premise:1 プロセス\n- premise:0 構成\n\n## 質問\n- [findings:1 ① 依頼の実物] 「宛先ごとのフォルダ」 誰ごと？\n\n## メモ\n- [results:0 地図] 表も見せたい\n\n## 新しいカード\n- [mine:1 after:premise:1] README の例 — 表の 1 行を見せたい\n');
+  assert.equal(e.id, 'r1'); assert.equal(e.head, '題', '題の行'); assert.deepEqual(e.regen, [{ key: 'premise:0', title: '構成', text: 'もっと短く' }], 'AI に直させる'); assert.deepEqual(e.order, ['overview:0', 'premise:1', 'premise:0']);
   assert.deepEqual(e.asks, [{ key: 'findings:1', title: '① 依頼の実物', quote: '宛先ごとのフォルダ', q: '誰ごと？' }]);
   assert.deepEqual(e.memos, [{ key: 'results:0', title: '地図', text: '表も見せたい' }]);
   assert.deepEqual(e.added, [{ key: 'mine:1', after: 'premise:1', title: 'README の例', text: '表の 1 行を見せたい' }], '足したカード');
@@ -123,7 +123,7 @@ assert.deepEqual(rerr(rpt()), [], '良いレポートは合格');
 {
   writeFileSync(join(dir, 'shot.png'), 'x');
   const s = rpt(); s.results[0].images = [{ file: 'shot.png', caption: 'できた所' }];
-  { const t = rpt(); delete t.results[0].images; assert.ok(rerr(t).some((e) => /③-2 成果物 1 枚目.*図（figure）・グラフ（chart）・画像（images）のどれも無い/.test(e)), '③ のカードは図か画像が要る（2026-11-30）'); }
+  { const t = rpt(); delete t.results[0].images; t.results[0].points = ['言葉の表だけ']; assert.deepEqual(rerr(t), [], '図のないカードはどの段にも置ける（2026-12-12。前は ③ で不合格）'); }
   assert.deepEqual(rerr(s), [], 'images は合格');
   const r = await buildReport(s, { ...opt, out: join(dir, 'rimg'), engineDir: join(dir, 'no-engine'), mdLite, planDiagram });
   assert.ok(r.built && existsSync(join(dir, 'rimg', 'img', 'shot.png')), '画像が img/ に写る');
@@ -138,7 +138,26 @@ assert.deepEqual(rerr(rpt()), [], '良いレポートは合格');
 { const s = rpt(); s.findings[0].anim = [{ focus: ['nope'], say: 'x' }]; assert.ok(rerr(s).some((e) => /図に無い/.test(e)), 'anim の箱は図に在るもの'); }
 { const s = rpt(); s.findings[1].anim = [{ focus: [], say: 'x' }]; assert.ok(rerr(s).some((e) => /図（figure）のあるカード/.test(e)), 'anim は図のあるカードだけ'); }
 { const s = rpt(); s.findings[0].anim = [{ focus: ['flow'], say: 'あ'.repeat(81) }]; assert.ok(rerr(s).some((e) => /80 字/.test(e)), 'anim の読み上げは 80 字まで'); }
-{ const h = readFileSync(join(dir, 'rout', 'index.html'), 'utf8'); assert.ok(h.includes('data-key="premise:0"') && h.includes('id="tray"') && h.includes('report-meta') && h.includes('class="grip"') && h.includes('id="addcard"'), '並べ替え・赤ペン・送る・カードを足す が入る'); }
+{ const h = readFileSync(join(dir, 'rout', 'index.html'), 'utf8'); assert.ok(h.includes('data-key="premise:0"') && h.includes("'list'") && h.includes('report-meta') && h.includes('class="grip"') && h.includes('id="addcard"'), '並べ替え・直しの一覧・送る・カードを足す が入る'); }
+{ // 説明レポートの直し方は資料のページと同じ（2026-12-12）: 別アプリの名前は出さない・右上の道具・長押し・rev・記録の見出し
+  const h = readFileSync(join(dir, 'rout', 'index.html'), 'utf8'); const OLD = '\u8d64\u30da\u30f3';
+  assert.ok(!h.includes(OLD), 'ページに人の別アプリの名前（' + OLD + '）が出ない');
+  assert.ok(h.includes('💬 付箋') && h.includes('data-role') && h.includes("'直し 0'") && h.includes('tz-tools') && h.includes('tz-panel') && h.includes('AI に送る'), '右上の付箋・直し・一覧・AI に送る');
+  assert.ok(!h.includes('id="askbtn"') && !h.includes('class="regen"') && !h.includes('class="pen"') && !h.includes('id="tray"'), '古い赤い質問ボタン・✦・✎・下の盆は無い');
+  assert.ok(h.includes('}, 550)') && h.includes("e.pointerType === 'mouse'"), '長押し（550ms）で直す');
+  assert.ok(h.includes('レポートへの直し: ') && h.includes('kind: explain-edit'), '記録の題の行は新しい形');
+  const meta = JSON.parse(/<script id="report-meta" type="application\/json">([\s\S]*?)<\/script>/.exec(h)[1]);
+  assert.match(meta.rev, /^[0-9a-f]{12}$/, 'rev（中身の指紋）が report-meta に入る');
+  assert.equal(meta.rev, pageRev(rpt()), '同じ台本なら同じ rev');
+  const t = rpt(); t.overview.done = ['**変えた** 実施内容']; assert.notEqual(pageRev(t), meta.rev, '台本の文が変わると rev が変わる');
+  assert.ok(!/\b20\d\d-\d\d-\d\dT\d\d:/.test(h), 'HTML に組み立て時刻を入れない');
+}
+{ // 旧い見出しの記録も読める（語はコード値で書く）
+  const OLD = '\u8d64\u30da\u30f3';
+  const e = parseEdit('---\nexplain: r1\nkind: explain-edit\n---\n\n# レポートへの' + OLD + ': 題\n\n## 並び\n- a:0 a\n');
+  assert.equal(e.head, '題'); assert.deepEqual(e.order, ['a:0']);
+  assert.equal(parseReply('---\nexplain: t1\nkind: explain\n---\nrating: good\n\n## ' + OLD + '\n- [1 x] あ\n\n## ひとこと\nなし').pens, 1, '旧い評価の見出しも数える');
+}
 { const h = readFileSync(join(dir, 'rout', 'index.html'), 'utf8'); assert.ok(h.includes('id="todeck"') && h.includes('id="deckbox"'), '資料にする が入る'); }
 { const e = parseEdit('---\nexplain: r1\nkind: explain-edit\n---\n\n## 資料にする\n- 社内プレゼン PPTX\n- 論文調 Word\n'); assert.deepEqual(e.deck, ['社内プレゼン PPTX', '論文調 Word'], '資料にするを読む'); }
 { // レポート → deck.json: 主張・柱・根拠・章・スライド・traces
@@ -200,7 +219,7 @@ assert.deepEqual(rerr(rpt()), [], '良いレポートは合格');
   const r0 = await buildReport(s, { ...opt, out, engineDir: join(dir, 'no-engine'), mdLite, planDiagram });
   const html0 = readFileSync(join(out, 'index.html'), 'utf8');
   assert.ok(r0.built && /class="ee" data-p="findings\.0\.title" data-src="/.test(html0) && /data-p="overview\.done\.0"/.test(html0), '文に data-p と data-src が付く');
-  assert.ok(/class="regen"/.test(html0) && /class="regennote"/.test(html0), '「AI に直させる」が付く');
+  assert.ok(!/class="regen"/.test(html0) && html0.includes('AI へ（直させる）'), '「AI に直させる」は付箋に畳んだ（カードごとのボタンは無い）');
   const pth = 'overview.purpose.0'; const from = s.overview.purpose[0];
   const md = ['---', 'kind: explain-edit', '---', '', '## 直し', '- ' + JSON.stringify({ p: pth, from, to: '人が直した文' }), '- ' + JSON.stringify({ p: 'overview.done.0', from: 'ちがう元', to: 'x' }), '- 壊れた行', '', '## メモ', '- [a] b'].join('\n');
   const eds = parseEdits(md); assert.equal(eds.length, 2, '壊れた行と他の節は読まない');
@@ -215,6 +234,54 @@ assert.deepEqual(rerr(rpt()), [], '良いレポートは合格');
   const out2 = join(dir, 'edit_out2'); mkdirSync(out2, { recursive: true });
   await buildReport(s, { ...opt, out: out2, engineDir: join(dir, 'no-engine'), mdLite, planDiagram });
   assert.ok(/data-p="overview\.purpose\.0" data-src="[^"]*" data-human/.test(readFileSync(join(out2, 'index.html'), 'utf8')), '人の文に data-human（鉛筆印）');
+}
+// ---- 2026-12-12 別 PC の指摘: show（見せる点）・lead（題の下の結論）・リンク・図の拡大縮小・図のないカード ----
+{
+  const { safeHref } = await import('../bin/report.mjs');
+  const out = join(dir, 'rshow'); const s = rpt();
+  s.findings[0].lead = '結論は **1 行** で [詳しい表](https://example.com/a?x=1&y=2) を見る';
+  s.findings[0].show = ['見せる点 1 は [相対](../x/index.html) へ', '見せる点 2'];
+  s.findings[0].points = ['詳しい説明 1', '詳しい説明 2']; s.findings[0].text = '本文';
+  s.findings[1].show = ['実物の要点']; s.findings[1].points = ['実物の詳しい説明'];            // 図のないカード（path と画像だけ）でも畳める
+  s.results[0].lead = '危ない [x](javascript:alert(1)) と [y](data:text/html,a) と [z](//evil.example/)';
+  s.results[0].points = ['畳まれない（show も fold も無い・図も無い）']; delete s.results[0].images;
+  assert.deepEqual(rerr(s), [], 'show・lead を使っても合格');
+  await buildReport(s, { ...opt, out, engineDir: join(dir, 'no-engine'), mdLite, planDiagram });
+  const html = readFileSync(join(out, 'index.html'), 'utf8');
+  const art = (k) => new RegExp(`<article class="([^"]*)"[^>]*data-key="${k}"[^]*?</article>`).exec(html);
+  const f0 = art('findings:0'); const f1 = art('findings:1'); const r0 = art('results:0');
+  assert.ok(f0 && /<p class="ee lead" data-p="findings\.0\.lead"/.test(f0[0]), '題の下に lead（直せる文）');
+  assert.ok(/<a href="https:\/\/example\.com\/a\?x=1&amp;y=2" target="_blank" rel="noopener">詳しい表<\/a>/.test(f0[0]) && /<a href="\.\.\/x\/index\.html"/.test(f0[0]), 'リンクは押せる（http(s) と相対）');
+  assert.ok(f0[0].indexOf('class="show"') < f0[0].indexOf('class="more"') && /data-p="findings\.0\.show\.1"/.test(f0[0]), 'show は畳まず、「詳しく」の前に出る');
+  assert.ok(!/\bopen\b/.test(f0[1]) && /aria-expanded="false">詳しく 2/.test(f0[0]) && /<div class="why"><ul><li class="ee" data-p="findings\.0\.points\.0"/.test(f0[0]), '詳しい説明（points・text）は畳む');
+  assert.ok(f1 && !/\bopen\b/.test(f1[1]) && /class="show"/.test(f1[0]), '図のないカードでも show があれば詳しい説明を畳む');
+  assert.ok(r0 && /\bopen\b/.test(r0[1]), 'show も図も無い古い形は今までどおり開いたまま');
+  assert.ok(!/href="javascript|href="data:|href="\/\/evil/i.test(html), 'javascript: data: // のリンクは作らない');
+  assert.ok(r0[0].includes('[x](javascript:alert(1))'), '危ないリンクは文字のまま出る');
+  assert.equal(safeHref('javascript:alert(1)'), null); assert.equal(safeHref(' https://a'), null); assert.equal(safeHref('JaVaScRiPt:x'), null); assert.equal(safeHref('/\\evil'), null);
+  assert.equal(safeHref('https://a.example/x'), 'https://a.example/x'); assert.equal(safeHref('a/b.html#c'), 'a/b.html#c');
+  assert.ok(/class="zfig"><div class="zbar"[^]*data-z="in"[^]*data-z="out"[^]*data-z="fit"[^]*data-z="one"/.test(html) || !/class="zfig"/.test(html), '図に拡大縮小のボタン（図エンジンが無い環境では図なし）');
+  assert.ok(html.includes('.zfig') && html.includes("closest('button[data-z]')"), '拡大縮小のスタイルとスクリプトを埋める');
+  // 決定的（時刻などを入れない）
+  const out2 = join(dir, 'rshow2'); mkdirSync(out2, { recursive: true }); writeFileSync(join(out2, 'cards.json'), readFileSync(join(out, 'cards.json')));
+  await buildReport(s, { ...opt, out: out2, engineDir: join(dir, 'no-engine'), mdLite, planDiagram });
+  assert.equal(readFileSync(join(out2, 'index.html'), 'utf8'), html, '同じ台本は同じページ');
+  // 後ろ向きの互換: 新しいキーが無ければ、今までと同じカードの作り（図があれば畳む・図が無ければ開く）
+  const old = rpt(); old.findings[0].points = ['p']; old.findings[1].points = ['q'];
+  const out3 = join(dir, 'rold'); await buildReport(old, { ...opt, out: out3, engineDir: join(dir, 'no-engine'), mdLite, planDiagram });
+  const h3 = readFileSync(join(out3, 'index.html'), 'utf8');
+  assert.ok(!/class="show"|class="ee lead"|>詳しく/.test(h3), '新しいキーが無ければ show・lead・「詳しく」は出ない');
+  assert.ok(/aria-expanded="false">根拠 1/.test(h3), '根拠のボタンは今までどおり');
+  // fold で決められる・形の検査
+  { const t = rpt(); t.findings[0].fold = 'yes'; t.findings[0].show = 'a'; t.findings[0].lead = 3; const e = rerr(t); assert.ok(e.some((x) => /fold/.test(x)) && e.some((x) => /show/.test(x)) && e.some((x) => /lead/.test(x)), 'lead・show・fold の形を検査'); }
+  { const t = rpt(); t.findings[1].points = ['a']; t.findings[1].fold = true; const o4 = join(dir, 'rfold2'); await buildReport(t, { ...opt, out: o4, engineDir: join(dir, 'no-engine'), mdLite, planDiagram }); assert.ok(!/\bopen\b/.test(new RegExp('<article class="([^"]*)"[^>]*data-key="findings:1"').exec(readFileSync(join(o4, 'index.html'), 'utf8'))[1]), 'fold: true なら図が無くても畳む'); }
+  // 作法の警告は show・lead も見る（リンクの URL の _ は式の疑いにしない）
+  const { craftWarnings } = await import('../bin/craft.mjs');
+  const w = craftWarnings([{ at: 'c', card: { title: '主題が **1 つ** だと分かった', lead: '[x](https://a.example/a_b_c) を見る', show: ['bulb_L を変えた'] } }], { table: null });
+  assert.ok(w.some((x) => x.startsWith('[W_MATH_INLINE]')) && w.length === 1, 'show の添え字は警告・URL の _ は警告しない');
+  // deck: show は要点・lead は先頭の結論
+  const { deck: dk } = await reportToDeck(s, { base: dir, root: dir, engineDir: '/nonexistent', planDiagram });
+  const sl = dk.graph.nodes.find((n) => n.id === 's_f1'); assert.ok(sl && sl.props.lead.startsWith('結論は 1 行') && !sl.props.lead.includes(']('), 'deck: lead が結論・リンクは文字だけ');
 }
 console.log('ok tazuna-explain');
 

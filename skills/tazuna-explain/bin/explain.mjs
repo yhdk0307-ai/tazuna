@@ -142,7 +142,7 @@ export function build(script, { base = '.', root = '.', out, tool } = {}) {
 function page(d, reportHtml) {
   const secs = d.steps.map((s, i) => {
     const st = d.stages.find((x) => x.id === s.stage);
-    return `<section class="step" data-i="${i}" data-stage="${s.stage}"><div class="chip">${i + 1} · ${esc(st.label)}</div>${s.title ? `<h3>${esc(s.title)}</h3>` : ''}<p class="txt">${esc(s.text)}</p>${s.path ? `<div class="path">📁 <code>${esc(s.path)}</code></div>` : ''}<button class="pen" type="button" title="この段に赤ペン">✎</button><textarea class="pennote" placeholder="この段で分かりにくい所・直してほしい所" hidden></textarea></section>`;
+    return `<section class="step" data-i="${i}" data-stage="${s.stage}"><div class="chip">${i + 1} · ${esc(st.label)}</div>${s.title ? `<h3>${esc(s.title)}</h3>` : ''}<p class="txt">${esc(s.text)}</p>${s.path ? `<div class="path">📁 <code>${esc(s.path)}</code></div>` : ''}<button class="pen" type="button" title="この段の直したい所">✎</button><textarea class="pennote" placeholder="この段で分かりにくい所・直してほしい所" hidden></textarea></section>`;
   }).join('\n');
   return `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -254,10 +254,10 @@ ${reportHtml ? `<details class="report"><summary>詳しく（レポート）</su
   steps.forEach((s) => { s.querySelector('.pen').onclick = () => { const t = s.querySelector('.pennote'); t.hidden = !t.hidden; if (!t.hidden) t.focus(); }; });
   // 図ツールが読めたら最初の歩を光らせる
   frame.addEventListener('load', () => { let n = 0; const w = setInterval(() => { if (ed() && ed().project) { clearInterval(w); if (cur < 0) go(0, false); else show(cur); } else if (++n > 40) { clearInterval(w); if (cur < 0) mark(0), (cur = 0); } }, 250); });
-  // 評価と赤ペン: 配信側の受け口（window.lifeReply）があれば送る。無ければコピーする
+  // 評価と直したい所: 配信側の受け口（window.lifeReply）があれば送る。無ければコピーする
   $('#send').onclick = async () => {
     const r = document.querySelector('input[name=r]:checked').value; const notes = steps.map((s, k) => [k, s.querySelector('.pennote').value.trim()]).filter(([, v]) => v);
-    const text = ['---', 'explain: ' + D.id, 'kind: explain', '---', '', '# 説明の評価: ' + D.title, '', 'rating: ' + r, 'stage: ' + ($('#rstage').value || '-'), 'heard: ' + heard.size + '/' + D.steps.length, 'seconds: ' + Math.round((Date.now() - t0) / 1000), '', '## 赤ペン', ...(notes.length ? notes.map(([k, v]) => '- [' + (k + 1) + ' ' + D.steps[k].stage + '] ' + v.replace(/\\n/g, ' ')) : ['- なし']), '', '## ひとこと', $('#rnote').value.trim() || 'なし'].join('\\n');
+    const text = ['---', 'explain: ' + D.id, 'kind: explain', '---', '', '# 説明の評価: ' + D.title, '', 'rating: ' + r, 'stage: ' + ($('#rstage').value || '-'), 'heard: ' + heard.size + '/' + D.steps.length, 'seconds: ' + Math.round((Date.now() - t0) / 1000), '', '## 直したい所', ...(notes.length ? notes.map(([k, v]) => '- [' + (k + 1) + ' ' + D.steps[k].stage + '] ' + v.replace(/\\n/g, ' ')) : ['- なし']), '', '## ひとこと', $('#rnote').value.trim() || 'なし'].join('\\n');
     const msg = $('#msg'); const btn = $('#send'); btn.disabled = true; setTimeout(() => { btn.disabled = false; }, 10000); msg.style.color = ''; let failed = '';
     if (window.lifeReply && window.lifeReply.send) { msg.textContent = '送っています…'; try { await window.lifeReply.send(text, { kind: 'explain', filename: 'explain_' + D.id + '.md', done: '送りました' }); msg.textContent = '送りました。貼り直しは要りません。数分で担当の AI に届きます。'; return; } catch (e) { failed = String((e && e.message) || '通信'); } }
     const head = failed ? '送れませんでした（' + failed + '）。' : '';
@@ -285,11 +285,13 @@ export function logPack(log, entry, now = new Date()) {
 }
 export function parseReply(text) {
   const g = (k) => (new RegExp('^' + k + ':\\s*(.+)$', 'm').exec(text) || [])[1]?.trim();
-  const pens = (/## 赤ペン\n([\s\S]*?)(\n## |$)/.exec(text) || [])[1] || '';
+  // 見出しは「## 直したい所」（旧い記録の見出しも読む。語は人の別アプリの名前なので、書かずにコード値で持つ）
+  const pens = (/## (?:直したい所|\u8d64\u30da\u30f3)\n([\s\S]*?)(\n## |$)/.exec(text) || [])[1] || '';
   const note = ((/## ひとこと\n([\s\S]*)$/.exec(text) || [])[1] || '').trim();
   return { note: note === 'なし' ? '' : note, id: g('explain'), rating: g('rating'), stage: g('stage') === '-' ? null : g('stage') || null, heard: g('heard') || null, seconds: Number(g('seconds')) || null, pens: pens.split('\n').filter((l) => /^- \[/.test(l)).length };
 }
-// レポートへの赤ペン（並び・質問・メモ）。ページの「AI に送る」が送る 1 通を読む
+// レポートへの直し（並び・直し・AI に直させる・メモ・新しいカード）。ページの「AI に送る」が送る 1 通を読む。
+// 題の行は「# レポートへの直し: 題」（旧い記録の題の行も読む）
 export function parseEdit(text) {
   const g = (k) => (new RegExp('^' + k + ':\\s*(.+)$', 'm').exec(text) || [])[1]?.trim();
   const sec = (h) => ((new RegExp('## ' + h + '\\n([\\s\\S]*?)(\\n## |$)').exec(text) || [])[1] || '').split('\n').filter((l) => /^- /.test(l)).map((l) => l.slice(2));
@@ -297,7 +299,9 @@ export function parseEdit(text) {
   const asks = sec('質問').map(item).map((a) => { const m = /^「([\s\S]*?)」\s*(.*)$/.exec(a.text); return { key: a.key, title: a.title, quote: m ? m[1] : '', q: m ? m[2] : a.text }; });
   // 新しいカード: 「- [mine:1 after:premise:1] 題 — メモ」（after は直前にある台本のカード）
   const added = sec('新しいカード').map((l) => { const m = /^\[(\S+) after:(\S+)\]\s*(.*?)(?: — (.*))?$/.exec(l); return m ? { key: m[1], after: m[2] === '-' ? null : m[2], title: m[3], text: m[4] || '' } : { key: '', after: null, title: l, text: '' }; });
-  return { id: g('explain'), kind: g('kind'), order: sec('並び').map((l) => l.split(' ')[0]), asks, memos: sec('メモ').map(item).map((m) => ({ key: m.key, title: m.title, text: m.text })), added, deck: sec('資料にする') };
+  const regen = sec('AI に直させる').map(item).map((m) => ({ key: m.key, title: m.title, text: m.text }));
+  const head = (/^#\s*レポートへの(?:直し|\u8d64\u30da\u30f3):\s*(.*)$/m.exec(text) || [])[1]?.trim() || '';
+  return { id: g('explain'), kind: g('kind'), head, regen, order: sec('並び').map((l) => l.split(' ')[0]), asks, memos: sec('メモ').map(item).map((m) => ({ key: m.key, title: m.title, text: m.text })), added, deck: sec('資料にする') };
 }
 export function stats(log) {
   const rs = log.ratings || [];
@@ -365,17 +369,18 @@ if (isMain) {
     const all = git('ls-tree', '-r', '--name-only', ref, '--', prefix).split('\n');
     const files = all.filter((p) => /\/explain_[^/]+\/[^/]+\.md$/.test(p));
     const log = loadLog(logf); const seen = new Set([...(log.ratings || []), ...(log.edits || [])].map((r) => r.file)); let added = 0;
-    // レポートへの赤ペン（並び・質問・メモ）: 記録に足し、まだ直していないものを出す（直したら edits[].done に日付を書く）
+    // レポートへの直し（並び・質問・AI に直させる・メモ）: 記録に足し、まだ直していないものを出す（直したら edits[].done に日付を書く）
     for (const p of all.filter((x) => /\/explain-edit_[^/]+\/[^/]+\.md$/.test(x))) {
       if (seen.has(p)) continue;
       const e = parseEdit(git('show', `${ref}:${p}`)); if (!e.id) continue;
       const m = /(\d{4})(\d{2})(\d{2})T/.exec(basename(p));
-      (log.edits ||= []).push({ id: e.id, date: m ? `${m[1]}-${m[2]}-${m[3]}` : '', file: p, order: e.order, asks: e.asks, memos: e.memos, added: e.added, deck: e.deck, done: null });
+      (log.edits ||= []).push({ id: e.id, date: m ? `${m[1]}-${m[2]}-${m[3]}` : '', file: p, order: e.order, asks: e.asks, regen: e.regen, memos: e.memos, added: e.added, deck: e.deck, done: null });
     }
     for (const e of (log.edits || []).filter((x) => !x.done)) {
-      console.log(`▶ 赤ペン ${e.id}（${e.date}・${e.file}）`);
+      console.log(`▶ 直し ${e.id}（${e.date}・${e.file}）`);
       if (e.order.length) console.log(`  並び: ${e.order.join(' → ')}`);
       for (const a of e.asks) console.log(`  質問 [${a.key} ${a.title}] 「${a.quote}」 ${a.q}`);
+      for (const m of e.regen || []) console.log(`  AI に直させる [${m.key} ${m.title}] ${m.text}`);
       for (const m of e.memos) console.log(`  メモ [${m.key} ${m.title}] ${m.text}`);
       if ((e.deck || []).length) console.log(`  資料にする: ${e.deck.join('・')}（explain.mjs deck → tazuna-docs の build.py。Word は --chapter paper → --docx）`);
       for (const a of e.added || []) console.log(`  新しいカード（${a.after || '先頭'} の後）${a.title}${a.text ? ' — ' + a.text : ''}`);
@@ -393,7 +398,7 @@ if (isMain) {
     const logf = opt('--log'); if (!logf) { console.error('--log が要る'); process.exit(2); }
     const lg = loadLog(logf); const s = stats(lg);
     if (rest.includes('--json')) console.log(JSON.stringify(s));
-    else console.log(`説明 ${s.packs} 件（検査合格 ${s.passed}）　評価 ${s.rated} 件: 分かった ${s.good}・分かりにくい ${s.unclear}${Object.keys(s.byStage).length ? `（${Object.entries(s.byStage).map(([k, v]) => `${k} ${v}`).join('・')}）` : ''}　赤ペン ${s.pens} 件　レポートへの赤ペン ${(lg.edits || []).length} 通（未対応 ${(lg.edits || []).filter((e) => !e.done).length}）${s.card ? '\n→ 決まりを直すカードを出す時（SKILL.md「直し続ける」）' : ''}`);
+    else console.log(`説明 ${s.packs} 件（検査合格 ${s.passed}）　評価 ${s.rated} 件: 分かった ${s.good}・分かりにくい ${s.unclear}${Object.keys(s.byStage).length ? `（${Object.entries(s.byStage).map(([k, v]) => `${k} ${v}`).join('・')}）` : ''}　直したい所 ${s.pens} 件　レポートへの直し ${(lg.edits || []).length} 通（未対応 ${(lg.edits || []).filter((e) => !e.done).length}）${s.card ? '\n→ 決まりを直すカードを出す時（SKILL.md「直し続ける」）' : ''}`);
   } else {
     console.error('usage: explain.mjs check|build|collect|stats …'); process.exit(2);
   }

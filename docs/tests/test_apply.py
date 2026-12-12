@@ -1,5 +1,5 @@
-"""段 4（見ながら直す）の検査: 確認ビューの赤ペン UI と build.py --apply。標準ライブラリだけ
-（ブラウザでの通し検査は redpen_smoke.mjs。Node と Playwright があるときだけ流す）。
+"""段 4（見ながら直す）の検査: 発表・確認ビューの直接編集と build.py --apply。標準ライブラリだけ
+（ブラウザでの通し検査は page_edit_smoke.mjs。Node と Playwright があるときだけ流す）。
 
   python3 tools/tazuna/docs/tests/test_apply.py
 """
@@ -22,7 +22,7 @@ import apply_feedback  # noqa: E402
 import build  # noqa: E402
 
 SAMPLE_DIR = DOCS / "examples" / "sample_talk"
-SMOKE = Path(__file__).resolve().parent / "redpen_smoke.mjs"
+SMOKE = Path(__file__).resolve().parent / "page_edit_smoke.mjs"
 
 
 def quiet(_):
@@ -70,8 +70,8 @@ class Base(unittest.TestCase):
         return code, res, log
 
 
-class TestRedpenHtml(Base):
-    """確認ビューに赤ペンが入っていて、指せる要素がすべて data-id を持つ。"""
+class TestEditHtml(Base):
+    """発表・確認ビューに直接編集が入っていて、指せる要素がすべて data-id を持つ。"""
 
     def setUp(self):
         super().setUp()
@@ -79,27 +79,37 @@ class TestRedpenHtml(Base):
         self.assertEqual(code, 0)
         self.out = self.deck.parent / "interactive"
 
-    def test_review_has_redpen(self):
+    def test_review_has_editor(self):
         s = (self.out / "review.html").read_text(encoding="utf-8")
-        self.assertIn('id="tz-redpen"', s)
-        self.assertIn("tazuna-redpen:", s)          # 端末に残す鍵
-        self.assertIn("rp-ai-bar", s)               # 🤖
-        self.assertIn("rp-ai-menu", s)              # 板からも 🤖（板が帯を隠すため）
-        for word in ("指摘を書く", "書き換える", "スライド全体に指摘", "取り消し", "コピーできませんでした"):
+        self.assertIn('id="tz-edit"', s)
+        self.assertIn("tazuna-edit:", s)            # 端末に残す鍵
+        for word in ("💬 付箋", "AI に送る", "メモ（自分用）", "反映済み", "コピーできませんでした"):
             self.assertIn(word, s)
-        data = json.loads(re.search(r'<script type="application/json" id="tz-redpen">(.*?)</script>', s, re.S).group(1))
-        self.assertTrue(data["on"])
-        self.assertTrue(data["deck"].endswith("sample_talk/deck.json"))
+        self.assertNotIn("\u8d64\u30da\u30f3", s)
+        data = json.loads(re.search(r'<script type="application/json" id="tz-edit">(.*?)</script>', s, re.S).group(1))
+        self.assertFalse(data["present"])
+        self.assertEqual(data["frame"], "section.slide")
+        self.assertTrue(data["page"].endswith("sample_talk/deck.json"))
         self.assertEqual(data["src"]["t04a#name"], self.node("t04a")["name"])
         self.assertEqual(data["src"]["s04#title"], self.node("s04")["name"])
         self.assertEqual(data["src"]["s04#notes"], self.node("s04")["props"]["notes"])
         self.assertNotIn("s04#name", data["src"])   # スライドの文言は title で指す
+        self.assertTrue(re.fullmatch(r"[0-9a-f]{12}", data["rev"]))
 
-    def test_present_has_redpen_off_and_list_has_none(self):
+    def test_present_has_editor_and_edges_and_list_has_none(self):
         s = (self.out / "present.html").read_text(encoding="utf-8")
-        data = json.loads(re.search(r'id="tz-redpen">(.*?)</script>', s, re.S).group(1))
-        self.assertFalse(data["on"])
-        self.assertNotIn("tz-redpen", (self.out / "list.html").read_text(encoding="utf-8"))
+        data = json.loads(re.search(r'id="tz-edit">(.*?)</script>', s, re.S).group(1))
+        self.assertTrue(data["present"])
+        self.assertIn('class="tz-edge l"', s)
+        self.assertIn('class="tz-edge r"', s)
+        self.assertNotIn("\u8d64\u30da\u30f3", s)
+        self.assertNotIn("tz-edit", (self.out / "list.html").read_text(encoding="utf-8"))
+
+    def test_same_deck_same_html(self):
+        """同じ正本からは同じ HTML（時刻を埋め込まない）。"""
+        a = (self.out / "present.html").read_text(encoding="utf-8")
+        build.build(self.deck, config=None, log=quiet)
+        self.assertEqual(a, (self.out / "present.html").read_text(encoding="utf-8"))
 
     def test_every_reviewable_element_has_data_id(self):
         p = Tags()
@@ -255,8 +265,8 @@ class TestApply(Base):
 
 
 @unittest.skipUnless(shutil.which("node"), "node が無い")
-class TestRedpenBrowser(Base):
-    """スマホ幅（390px）で: 箇条書きをタップ → 書き換え → 🤖 → 文に期待どおりの JSON。その JSON を --apply に通す。"""
+class TestEditBrowser(Base):
+    """PC とスマホで: その場で直す・動かす・付箋 → AI に送る文に期待どおりの JSON。その JSON を --apply に通す。"""
 
     def test_smoke_then_apply(self):
         code, _, _ = build.build(self.deck, config=None, log=quiet)
@@ -271,7 +281,11 @@ class TestRedpenBrowser(Base):
         code, res, log = self.run_apply(payload)
         self.assertEqual(code, 0, log)
         self.assertEqual(self.node("t04a")["name"], "3 つの表から数字を手で写している")
-        self.assertEqual(len(res["comments"]), 1)
+        self.assertEqual(len(res["comments"]), 2)                       # 付箋 2 件（メモは送らない）
+        self.assertIn("f_flow", self.node("s04")["props"]["place"])     # 動かした位置
+        html_s = (self.deck.parent / "interactive" / "present.html").read_text(encoding="utf-8")
+        self.assertIn('class="fig has-img tz-placed" data-id="f_flow"', html_s)
+        self.assertIn("tz-spacer", html_s)                               # 元の場所に見えない写し
 
 
 class TestHumanAndRegen(Base):
@@ -308,3 +322,19 @@ class TestHumanAndRegen(Base):
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)
+
+
+class TestInjectHtml(unittest.TestCase):
+    """手書きの HTML（技術レポート）への差し込み（2026-12-12）"""
+
+    def test_inject_once_and_config(self):
+        import page_edit
+        src = "<html><head><title>T</title></head><body><p>a</p></body></html>"
+        once = page_edit.inject_html(src, "docs/r/index.html", "T")
+        twice = page_edit.inject_html(once, "docs/r/index.html", "T")
+        self.assertEqual(once, twice)
+        self.assertEqual(once.count('id="tz-edit">{'), 1)
+        self.assertIn('"auto"', once)
+        self.assertIn('"kind": "page-edit"', once)
+        self.assertTrue(once.rstrip().endswith("</body></html>"))
+        self.assertNotIn("</script>{", once)

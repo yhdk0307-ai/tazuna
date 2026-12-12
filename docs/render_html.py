@@ -8,8 +8,8 @@
 
 描いた要素はすべて data-id（= deck.json のノード id）を持つ。スライド全体と、スライドのタイトル
 （data-part="title"）・ノート（data-part="notes"）は、どちらもスライドの id を持つ。
-文言ではない要素（警告・提案・発表者・予備の見出しなど）は data-part で分ける（赤ペンでは指摘だけ・redpen.py）。
-確認ビューと発表ビューには赤ペン（redpen.py）が入る。
+文言ではない要素（警告・提案・発表者・予備の見出しなど）は data-part で分ける（直接編集では付箋だけ・page_edit.py）。
+確認ビューと発表ビューには直接編集（page_edit.py・page_edit.js）が入る。
 外部の CSS / JS / フォントは読まない（どこに置いても同じに見えるように）。
 """
 import html
@@ -20,7 +20,7 @@ import math_linear
 import fresh_eye
 import part_draw
 import parts
-import redpen
+import page_edit
 
 # 見た目の既定値。tazuna.config.json の theme（と layout）で上書きできる（キーは DECK_FORMAT.md）。PPTX も同じ値を使う
 GOTHIC = '"Yu Gothic UI","Yu Gothic","Hiragino Kaku Gothic ProN",Meiryo,"Noto Sans JP",sans-serif'
@@ -91,6 +91,8 @@ def theme_css(theme):
 
 # スライドの中の寸法はすべて cqw（スライド幅に対する %）。同じ HTML が発表・確認・一覧のどの幅でも同じ比率で縮む
 SLIDE_CSS = """
+.tz-placed{position:absolute!important;margin:0!important;box-sizing:border-box;z-index:2}
+.tz-spacer{visibility:hidden!important;pointer-events:none!important}
 *{box-sizing:border-box;margin:0;padding:0}
 .frame{width:100%}
 .tz-todo{background:var(--todo-bg);color:var(--ink);border-radius:2px;box-shadow:0 0 0 .12em var(--todo-bg)}
@@ -279,7 +281,7 @@ def _fig(f, marks=(), images=None, arrow=False):
             + (f'<div class="fig-marks">{mk}</div>' if mk else "")
             + extra
             + f'</div>{below_html}'
-            # 注釈を差し替えたときだけ data-part="caption"（赤ペンの書き換えは props.caption へ）。そうでなければ図の名前のまま
+            # 注釈を差し替えたときだけ data-part="caption"（直接編集の書き換えは props.caption へ）。そうでなければ図の名前のまま
             + ((f'<figcaption data-id="{fid}" data-part="caption">' if isinstance(p.get("caption"), str) else "<figcaption>")
                + f'{rich(cap)}</figcaption>' if cap else "")
             + '</figure>')
@@ -383,8 +385,76 @@ def slide_html(s, plan, total):
         inner = sec + title + _columns_html(s, sid, by, im) + "".join(_fig(f, (), im) for f in rest)
     else:  # summary ほか
         inner = sec + title + f'<div class="s-body">{_pts(body)}' + _figs_html(s, figs, (), im, plan.get("deck_dir")) + "</div>"
+    inner, foot = place_html(inner, sp.get("place")), place_html(foot, sp.get("place"))
     return (f'<section class="slide L-{esc(lay)}{cls}" data-id="{sid}" data-no="{s["no"]}"{style}>'
             f'<div class="in">{inner}</div>{foot}</section>')
+
+
+_TAG_RE = re.compile(r'<([a-z0-9]+)\b([^>]*?)\bdata-id="([^"]*)"([^>]*)>')
+
+
+def _num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def place_html(html_s, place):
+    """人が動かした位置（スライドの props.place: {"<id>" か "<id>#<part>": {x,y,w,h}}・%）を、その要素の style に書く。
+    位置の基準はスライド（.in はスライドいっぱい）。同じ id の要素が 2 つあれば最初の 1 つだけ。"""
+    if not isinstance(place, dict) or not place:
+        return html_s
+    done = set()
+
+    def sub(m):
+        tag, pre, nid, post = m.group(1), m.group(2), html.unescape(m.group(3)), m.group(4)
+        pm = re.search(r'\bdata-part="([^"]*)"', pre + post)
+        part = pm.group(1) if pm else "name"
+        key = nid if part == "name" else f"{nid}#{part}"
+        b = place.get(key)
+        if key in done or not isinstance(b, dict) or not all(_num(b.get(k)) for k in "xywh"):
+            return m.group(0)
+        done.add(key)
+        st = f"left:{b['x']:g}%;top:{b['y']:g}%;width:{b['w']:g}%;height:{b['h']:g}%"
+        attrs = pre + f'data-id="{m.group(3)}"' + post
+        if re.search(r'\bclass="', attrs):
+            attrs = re.sub(r'\bclass="([^"]*)"', lambda c: 'class="' + (c.group(1) + ' ' if c.group(1) else '') + 'tz-placed"', attrs, count=1)
+        else:
+            attrs += ' class="tz-placed"'
+        if re.search(r'\bstyle="', attrs):
+            attrs = re.sub(r'\bstyle="([^"]*)"', lambda c: f'style="{c.group(1).rstrip(";")};{st}"', attrs, count=1)
+        else:
+            attrs += f' style="{st}"'
+        return f"<{tag}{attrs}>"
+
+    # 元の場所に見えない写し（中身ごと・id なし）を残す: ほかの箱がずれない（PowerPoint と同じ）
+    out, pos = [], 0
+    for m in list(_TAG_RE.finditer(html_s)):
+        if m.start() < pos:
+            continue
+        rep = sub(m)
+        if rep == m.group(0):
+            continue
+        end = _element_end(html_s, m.group(1), m.end())
+        whole = html_s[m.start():end]
+        ghost = re.sub(r'\s(?:data-id|id)="[^"]*"', "", whole)
+        ghost = re.sub(r'^<([a-z0-9]+)\b', lambda g: f'<{g.group(1)} aria-hidden="true"', ghost, count=1)
+        ghost = re.sub(r'\bclass="([^"]*)"', lambda c: 'class="' + (c.group(1) + ' ' if c.group(1) else '') + 'tz-spacer"', ghost, count=1) \
+            if re.match(r'<[^>]*\bclass="', ghost) else ghost.replace('aria-hidden="true"', 'aria-hidden="true" class="tz-spacer"', 1)
+        out.append(html_s[pos:m.start()] + ghost + rep)
+        pos = m.end()
+    out.append(html_s[pos:])
+    return "".join(out)
+
+
+def _element_end(s, tag, i):
+    """開きタグの直後 i から、対応する閉じタグの終わりの位置。"""
+    if tag in ("img", "br", "hr", "input"):
+        return i
+    depth, pat = 1, re.compile(rf"<(/?){tag}\b[^>]*>")
+    for m in pat.finditer(s, i):
+        depth += -1 if m.group(1) else 1
+        if depth == 0:
+            return m.end()
+    return len(s)
 
 
 def appendix_html(a, plan, total):
@@ -421,6 +491,8 @@ NAV_CSS = """
 .views a{color:var(--muted);text-decoration:none;border-bottom:1px solid transparent}
 .views a[aria-current]{color:var(--ink);border-bottom-color:var(--ink)}
 .views [hidden]{display:none}
+.views .sep{color:var(--line)}
+.views a.off{color:var(--line);border-bottom:1px dashed var(--line)}
 .pptx-hint{font-size:11px;color:var(--muted);white-space:normal;max-width:32em}
 """
 
@@ -445,13 +517,31 @@ a.addEventListener('click',function(ev){
 
 def _nav(cur, plan=None):
     items = [("present.html", "発表"), ("review.html", "確認"), ("list.html", "一覧"), ("read.html", "読み上げ"), ("script.html", "原稿")]
+    if (plan or {}).get("paper_view"):   # 論文ビュー（render_paper.py）を作った資料だけ
+        items.append(("paper.html", "論文"))
     dl = (plan or {}).get("pptx_download")   # PPTX も作ったときだけ（作った日時入りの名前で落ちる＝古い版と取り違えない）
     return '<nav class="views">' + "".join(
         f'<a href="{h}"' + (' aria-current="page"' if h == cur else "") + f">{t}</a>" for h, t in items) + (
         (f'<a href="deck.pptx" download="{esc(dl)}" data-pptx-dl>PPTX</a>'
          f'<a class="pptx-alt" href="deck.pptx" target="_blank" rel="noopener" hidden>PPTX を新しいタブで開く</a>'
          f'<span class="pptx-hint" hidden>ここでは保存が止められます。新しいタブで開くか、この HTML と同じ場所の deck.pptx をブラウザで直接開いて保存してください</span>') if dl else "") + (
-        f'<a href="{esc(tl)}" target="_blank" rel="noopener">図ツール</a>' if (tl := (plan or {}).get("tool_link")) else "") + "</nav>"
+        f'<a href="{esc(tl)}" target="_blank" rel="noopener">図ツール</a>' if (tl := (plan or {}).get("tool_link")) else "") + _set_tabs(plan) + "</nav>"
+
+
+def _set_tabs(plan):
+    """案件のセット（case_set.py）の他の部品へのタブ。選ばなかった部品は薄く出し、押すと「作る」の依頼文をコピーする。"""
+    tabs = (plan or {}).get("set_tabs") or []
+    if not tabs:
+        return ""
+    out = ['<span class="sep">|</span>']
+    for _, label, href, ask in tabs:
+        if href:
+            out.append(f'<a href="{esc(href)}">{esc(label)}</a>')
+        else:
+            out.append(f'<a class="off" href="#" title="まだ作っていません。押すと「作る」の依頼文をコピーします" data-ask="{esc(ask)}" '
+                       "onclick=\"try{navigator.clipboard.writeText(this.dataset.ask)}catch(e){};this.textContent='依頼文をコピーしました';return false\">"
+                       f"{esc(label)}</a>")
+    return "".join(out)
 
 
 # ───────────────────────────── 発表ビュー ─────────────────────────────
@@ -485,31 +575,40 @@ PRESENT_JS = """
     frames.forEach(function(f,k){f.hidden=k!==i;});
     cnt.textContent=frames[i].getAttribute('data-label')+' / '+frames.length;
     if(location.hash!=='#'+(i+1))history.replaceState(null,'','#'+(i+1));
+    if(window.tzEdit)window.tzEdit.unselect();
   }
   function fromHash(){var n=parseInt(location.hash.slice(1),10);show(isNaN(n)?0:n-1);}
   // クリックで重ねる画像（figure の reveal）: 送るたびに 1 枚ずつ重ね、全部出たら次のスライドへ。戻すと 1 枚ずつ外す
   function fwd(){var r=frames[i].querySelector('.fig-reveal:not(.on)');if(r){r.classList.add('on');return;}show(i+1);}
   function back(){var on=frames[i].querySelectorAll('.fig-reveal.on');if(on.length){on[on.length-1].classList.remove('on');return;}show(i-1);}
-  var redpenOn=function(){return document.body.classList.contains('tz-on');};
+  var showing=function(){return !window.tzEdit||window.tzEdit.show;};   // 発表中（編集の部品が無いページも同じ扱い）
+  window.tzShowSlide=function(id){frames.forEach(function(f,k){if(f.querySelector('section.slide[data-id="'+id+'"]'))show(k);});};
   document.addEventListener('keydown',function(e){
-    if(e.metaKey||e.ctrlKey||e.altKey)return;
-    if(e.target.closest&&e.target.closest('textarea,input,.tz-ui'))return;
+    if(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return;
+    if(e.target.closest&&e.target.closest('textarea,input,.tz-ui,[contenteditable="true"],[contenteditable="plaintext-only"]'))return;
     var k=e.key;
-    if(k==='ArrowRight'||k==='PageDown'||k===' '||k==='Enter'){fwd();e.preventDefault();}
-    else if(k==='ArrowLeft'||k==='PageUp'||k==='Backspace'){back();e.preventDefault();}
+    if(k==='ArrowRight'||k==='PageDown'||(showing()&&(k===' '||k==='Enter'))){fwd();e.preventDefault();}
+    else if(k==='ArrowLeft'||k==='PageUp'||(showing()&&k==='Backspace')){back();e.preventDefault();}
     else if(k==='Home'){show(0);}
     else if(k==='End'){show(frames.length-1);}
   });
+  // 発表中: どこを押しても次へ（左 3 分の 1 は前へ）。直している間: 押すのは選ぶため。スワイプ（40px 以上）はどちらでも送る
   var stage=document.querySelector('.stage'), sx=null;
-  stage.addEventListener('pointerdown',function(e){sx=e.clientX;});
+  stage.addEventListener('pointerdown',function(e){sx=(e.pointerType==='mouse'&&!showing())?null:e.clientX;});
   stage.addEventListener('pointerup',function(e){
     if(sx===null)return;var dx=e.clientX-sx;sx=null;
-    if(redpenOn()&&Math.abs(dx)<=40)return;  // 赤ペン中のタップは要素を選ぶ（スワイプでは送る）
+    if(window.tzEdit&&window.tzEdit.selected&&!showing())return;
     if(Math.abs(dx)>40){if(dx<0)fwd();else back();return;}
+    if(!showing())return;
     if(e.clientX<window.innerWidth/3)back();else fwd();
   });
   document.getElementById('prev').addEventListener('click',back);
   document.getElementById('next').addEventListener('click',fwd);
+  // 端に寄せたときだけ ◁ ▷ を出す（押せるのも出ている間だけ。スライドの右端の箱を押す邪魔をしない）
+  var edges=[].slice.call(document.querySelectorAll('.tz-edge'));
+  document.addEventListener('mousemove',function(e){var w=window.innerWidth,sh=document.body.classList.contains('tz-show');
+    edges.forEach(function(g){var l=g.classList.contains('l');g.classList.toggle('near',!sh&&(l?e.clientX<90:e.clientX>w-90)&&e.clientY<window.innerHeight-40);});});
+  [].forEach.call(document.querySelectorAll('.tz-edge button'),function(b){b.addEventListener('click',function(e){e.stopPropagation();if(b.dataset.dir==='prev')back();else fwd();});});
   window.addEventListener('hashchange',fromHash);
   fromHash();
 })();
@@ -527,10 +626,12 @@ def build_present(plan, theme, deck_path=None):
             '<div class="hud"><span>' + _nav("present.html", plan) + '</span><span class="mid">'
             '<button id="prev" type="button" aria-label="前へ">←</button><span id="cnt"></span>'
             '<button id="next" type="button" aria-label="次へ">→</button></span>'
-            '<span class="hint">← → / タップで送る</span></div>')
-    body += "\n" + redpen.data_script(plan, deck_path, default_on=False)
-    return _page(plan["deck"].get("name", ""), theme, NAV_CSS + PRESENT_CSS + redpen.REDPEN_CSS + redpen.REDPEN_PRESENT_CSS, body,
-                 PRESENT_JS + redpen.REDPEN_JS)
+            '<span class="hint">← → / 端の ◁ ▷ で送る・▶ 発表</span></div>'
+            '<div class="tz-edge l"><button type="button" data-dir="prev" aria-label="前へ">◁</button></div>'
+            '<div class="tz-edge r"><button type="button" data-dir="next" aria-label="次へ">▷</button></div>')
+    body += "\n" + page_edit.data_script(plan, deck_path, present=True)
+    return _page(plan["deck"].get("name", ""), theme, NAV_CSS + PRESENT_CSS + page_edit.EDIT_CSS + page_edit.EDIT_PRESENT_CSS, body,
+                 page_edit.EDIT_JS + PRESENT_JS)
 
 
 # ───────────────────────────── 確認ビュー ─────────────────────────────
@@ -622,7 +723,7 @@ def build_review(plan, theme, deck_path=None):
     deck, dp = plan["deck"], p_(plan["deck"])
     total = len(plan["slides"])
     out = [f'<div class="pg"><div class="top">{_nav("review.html", plan)}'
-           f'<span class="rv-meta">{_stage_badge(plan)} 確認ビュー（警告はここにだけ出ます。✎ 赤ペン: 要素をタップして指摘・書き換え）</span></div>']
+           f'<span class="rv-meta">{_stage_badge(plan)} 確認ビュー（警告はここにだけ出ます。文字はダブルクリックで直す・箱は掴んで動かす・💬 で付箋）</span></div>']
     out.append(f'<h1 data-id="{esc(deck["id"])}">{rich(deck.get("name"))}</h1>' + _source_line(plan))
     rows = [("聴衆", dp.get("audience")), ("持ち時間", f'{dp["minutes"]:g} 分' if isinstance(dp.get("minutes"), (int, float)) else None),
             ("起こしたい変化", dp.get("change")), ("種類", f'{plan["typedef"].get("label", "")} ・ {plan["chapter_type"].get("label", "")}'),
@@ -642,7 +743,7 @@ def build_review(plan, theme, deck_path=None):
 
     figs = [(sl, f) for sl in plan["slides"] for f in sl["figures"]]
     if figs:   # 段3の最後の「図の素材決め」: 図ごとに何で用意するか・誰が何を用意するか
-        # 行には data-id を付けない（赤ペンの対象にすると表の中に板が入って崩れる。指摘はスライドの図の方へ）
+        # 行には data-id を付けない（編集の対象にすると表の中で選び方が崩れる。指摘はスライドの図の方へ）
         im = plan.get("figure_images") or {}
         out.append('<h2 class="sec">図の素材リスト（図ごとに、何で用意するか）</h2><div class="src-wrap"><table class="src"><thead><tr>'
                    '<th>枚</th><th>図</th><th>素材</th><th>用意するもの・生成のプロンプト</th><th>状態</th></tr></thead><tbody>')
@@ -729,9 +830,9 @@ def build_review(plan, theme, deck_path=None):
                        f'<div class="frame">{appendix_html(a, plan, total)}</div>'
                        f'<div class="rv-side"><p class="rv-meta"><b>{esc(a["no"])}</b> ・ 本編 <a href="#s{src["no"]}">{src["no"]} 枚目</a> から</p></div></article>')
     out.append("</div>")
-    out.append(redpen.data_script(plan, deck_path, default_on=True))
-    return _page(f'{deck.get("name", "")}（確認）', theme, NAV_CSS + REVIEW_CSS + redpen.REDPEN_CSS + fresh_eye.FRESH_CSS, "\n".join(out),
-                 redpen.REDPEN_JS + fresh_eye.FRESH_JS)
+    out.append(page_edit.data_script(plan, deck_path))
+    return _page(f'{deck.get("name", "")}（確認）', theme, NAV_CSS + REVIEW_CSS + page_edit.EDIT_CSS + fresh_eye.FRESH_CSS, "\n".join(out),
+                 page_edit.EDIT_JS + fresh_eye.FRESH_JS)
 
 
 # ───────────────────────────── 一覧ビュー ─────────────────────────────

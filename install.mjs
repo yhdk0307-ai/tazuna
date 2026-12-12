@@ -9,6 +9,8 @@
 //   node <パッケージ>/install.mjs --upgrade       # 上げる（1 回で全部）: 入っている部品を記録から見つけて全部入れ、新しい部品も入れる。
 //                                                #   手で変えたファイルは止まらずに tools/tazuna/.upgrade-backup/<版>/ へよけてから置き換え、
 //                                                #   hub があれば立ち上げの書き直し（今の答えを引き継ぎ、新しい問いは ★）・hub の決まりの置き換え・点検まで回す
+//   node <パッケージ>/install.mjs --upgrade --keep-edited  # hub の手順書（ops/*.md など）で手で変えたものは置き換えず、新しいひな形を <名前>.new に置いて差分の行数を出す
+//                                                #   （一度付けると hub の ops/.templates.json に残り、次からも残す。戻すのは --no-keep-edited）
 //   オプション: --target <リポジトリ>（既定: いまの場所） --parts engine,repo-map,code-map,docs,skills（既定: 全部）
 //             --no-claude-md（CLAUDE.md に確認ゲートの節を書かない）
 //
@@ -186,15 +188,15 @@ export function installedParts(target) {
   return ALL_PARTS.filter((p) => existsSync(join(target, at[p])));
 }
 // 上げた後の決まった手順（--upgrade）: AI が選ばずに全部回す。どれかが ✗ なら 5 で終わり、止まった行をそのまま人に見せる
-export function afterUpgrade(target, to, hub, { run = execFileSync } = {}) {
+export function afterUpgrade(target, to, hub, { run = execFileSync, keepEdited = null } = {}) {
   const auto = join(target, '.claude/skills/tazuna-auto/bin/auto.mjs'); const hubAbs = join(target, hub); const steps = []; let bad = 0;
   const step = (name, args, env = {}) => { try { const out = run(process.execPath, [auto, ...args], { cwd: target, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } }); steps.push(`✓ ${name}`); return String(out || ''); } catch (e) { bad++; steps.push(`✗ ${name}\n${String(e.stdout || '')}${String(e.stderr || e.message || '')}`.trim()); return null; } };
   if (!existsSync(auto)) { console.log('・tazuna-auto が入っていないので、立ち上げの書き直しは飛ばしました'); return 0; }
   if (existsSync(join(hubAbs, 'setup.json'))) {
     let before = {}; try { before = JSON.parse(readFileSync(join(hubAbs, 'setup.json'), 'utf8')).answers || {}; } catch { /* 読めない */ }
     // 今の答えは引き継ぎ、新しい問いだけ ★ で埋める。hub の決まり（ops/*.md など）は手で変えていてもよけてから新しいひな形にする
-    const so = step('立ち上げの書き直し（setup --defaults --write）', ['setup', '--dir', hub, '--defaults', '--write'], { TAZUNA_UPGRADE_BACKUP: join(target, BACKUP, String(to)) });
-    for (const l of String(so || '').split('\n').filter((x) => /^\s*✓ .*(新しいひな形にした|を置いた)/.test(x))) steps.push(`  ${l.trim()}`);
+    const so = step('立ち上げの書き直し（setup --defaults --write）', ['setup', '--dir', hub, '--defaults', '--write'], { TAZUNA_UPGRADE_BACKUP: join(target, BACKUP, String(to)), ...(keepEdited === null ? {} : { TAZUNA_KEEP_EDITED: keepEdited ? '1' : '0' }) });
+    for (const l of String(so || '').split('\n').filter((x) => /^\s*✓ .*(新しいひな形にした|を置いた)|手で変えてあるので残した/.test(x))) steps.push(`  ${l.trim()}`);
     let after = {}; try { after = JSON.parse(readFileSync(join(hubAbs, 'setup.json'), 'utf8')).answers || {}; } catch { /* 読めない */ }
     const added = Object.keys(after).filter((k) => !(k in before));
     if (added.length) steps.push(`・新しい問いは ★ で入れました: ${added.map((k) => `${k}=${after[k]}`).join('・')}（変えるなら setup --dir ${hub} --answer ${added[0]}=<値> --write）`);
@@ -211,7 +213,7 @@ export function main(argv = process.argv.slice(2)) {
   const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
   const has = (n) => argv.includes(n);
   if (has('-h') || has('--help')) {
-    console.log('使い方: node install.mjs [--target <リポジトリ>] [--upgrade [--hub tazuna/hub]] [--update [--yes [--force]]] [--parts engine,repo-map,code-map,docs,skills] [--no-claude-md]');
+    console.log('使い方: node install.mjs [--target <リポジトリ>] [--upgrade [--hub tazuna/hub] [--keep-edited]] [--update [--yes [--force]]] [--parts engine,repo-map,code-map,docs,skills] [--no-claude-md]');
     return 0;
   }
   const target = resolve(opt('--target') || process.cwd());
@@ -274,7 +276,7 @@ export function main(argv = process.argv.slice(2)) {
 
   console.log(`\n✓ ${update ? '更新' : '導入'}しました（${to}・部品 ${parts.join(',')}）。git diff で確かめてコミットしてください`);
   if (backups.length) { console.log(`・手で変えていた ${backups.length} 件は ${BACKUP}/${to}/ へよけてから置き換えました。要る変更があれば ${CONFIG}・tazuna/ など上書きされない場所へ移します:`); backups.forEach((b) => console.log(`  ${b}`)); }
-  if (upgrade) return afterUpgrade(target, to, opt('--hub') || 'tazuna/hub');
+  if (upgrade) return afterUpgrade(target, to, opt('--hub') || 'tazuna/hub', { keepEdited: has('--keep-edited') ? true : has('--no-keep-edited') ? false : null });
   console.log('・tools/tazuna/ と .claude/skills/tazuna-* は次の更新で上書きされます。変えたいことは ' + CONFIG + ' か tazuna/ に書いてください');
   if (!existsSync(join(target, CONFIG))) {
     console.log(`・設定（見た目・PPTX のテンプレート）は ${CONFIG} に書きます（無くても既定値で動きます。書き方は tools/tazuna/docs/DECK_FORMAT.md）`);
