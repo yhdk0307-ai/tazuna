@@ -26,6 +26,9 @@ export const USAGE_DEFAULTS = {
   brake_pct: 80, // 週の見込み（幅が無いとき）がこれ以上で、全案件を「つかうな」にする（知らせるだけ）。null で自動ブレーキを切る
   keep_days: 35, // 実測の行を残す日数
   token_mode: 'careful', // 何も選ばない案件の既定のトークン設定
+  // インフラ（常に回る仕組み）の見張り（2026-12-12 計画シート infra_token_20261212）
+  infra_budget_pct: 10, // インフラの目安（週の %）。見込みがこれを超えたら System Issues に出し、担当のプロジェクトへ直しの依頼を送る
+  infra_threads: [], // 定期実行のほかにインフラに数えるスレッドの code（例 運用の点検）。定期実行（kind: infra）と番人（watcher）はいつもインフラ
 };
 export const STANCES = {
   go: { name: 'ガンガン', model: 'Opus 可・並列のサブエージェントも可', schedule: '定期実行は今のまま', work: '速さ優先' },
@@ -190,7 +193,7 @@ export function cuModel(pts, o) {
   var H = 3600000;
   var isWe = function (x) { var d = new Date(x + o.tz * H).getUTCDay(); return d === 0 || d === 6; };
   var weFrac = function (a, b) { var we = 0, all = 0; for (var x = a; x < b; x += H) { var part = (Math.min(b, x + H) - x) / H; all += part; if (isWe(x)) we += part; } return all > 0 ? we / all : 0; };
-  var slope = function (seg) { if (seg.length < 2) return null; var g = seg[Math.max(0, seg.length - 3)], f = seg[seg.length - 1], h = (f.t - g.t) / H; return h >= 0.5 ? { r: (f.p - g.p) / h, we: weFrac(g.t, f.t) >= 0.5 } : null; };
+  var slope = function (seg) { if (seg.length < 2) return null; var g = seg[Math.max(0, seg.length - 3)], f = seg[seg.length - 1], h = (f.t - g.t) / H; return h >= 0.5 ? { r: (f.p - g.p) / h, we: weFrac(g.t, f.t) >= 0.5, span: h } : null; };
   var d = 0; for (var i = 1; i < pts.length; i++) if (pts[i].p < pts[i - 1].p) d = i;
   var per = pts.slice(d); var start = d > 0 ? per[0].t : o.ws; var sl = slope(per);
   if (!sl && per.length === 1 && d === 0) { var h1 = (per[0].t - o.ws) / H; if (h1 >= 1) sl = { r: per[0].p / h1, we: weFrac(o.ws, per[0].t) >= 0.5 }; }
@@ -199,10 +202,15 @@ export function cuModel(pts, o) {
   var rd = null, re = null;
   if (sl) { var r = Math.max(0, sl.r); if (sl.we) { re = r; rd = o.rd !== null && o.rd !== undefined ? o.rd : r; } else { rd = r; re = o.re !== null && o.re !== undefined ? o.re : r; } }
   else if (o.rd !== null && o.rd !== undefined && o.re !== null && o.re !== undefined) { rd = o.rd; re = o.re; }
+  // 送ってから時間がたつほど、直近の傾きを過去の実測の速さへ寄せる（2026-12-10 人「74% なのに 100% と出た」: 昼の 17 時間の速さ 1.85%/時を 31 時間延ばして外した）。
+  //   重み = 傾きを測った時間 :（今 − 最後に送った時刻）。過去の実測（o.rd・o.re）が無ければ寄せない
+  if (sl && sl.span && o.now && per.length) { var gap = Math.max(0, (o.now - per[per.length - 1].t) / H), wN = sl.span / (sl.span + gap);
+    if (!sl.we && o.rd !== null && o.rd !== undefined) rd = rd * wN + o.rd * (1 - wN);
+    if (sl.we && o.re !== null && o.re !== undefined) re = re * wN + o.re * (1 - wN); }
   var last = per.length ? per[per.length - 1] : { t: start, p: 0 };
   var at = function (t) { if (rd === null) return null; var s = last.p; for (var x = last.t; x < t; x += H) s += ((Math.min(t, x + H) - x) / H) * (isWe(x) ? re : rd); return s; };
   var hit = null; if (rd !== null && last.p < 100) for (var x = last.t; x <= o.end; x += H) if (at(x) >= 100) { hit = x; break; }
-  return { per: per, start: start, rate: rd === null ? null : (sl ? Math.max(0, sl.r) : rd), rd: rd, re: re, last: last, at: at, hit: hit };
+  return { per: per, start: start, rate: rd === null ? null : (sl ? (sl.we ? re : rd) : rd), rd: rd, re: re, last: last, at: at, hit: hit };
 }
 // 曜日の種類ごとの実測の速さ（%/時）: 同じ期間の中の続いた 2 回の送信（2〜72 時間・下がっていない）を
 // 「平日の時間 × rd ＋ 土日の時間 × re = 増えた %」で最小二乗。どちらの時間も 12 時間に満たなければ学ばない（null）
@@ -220,6 +228,38 @@ export function dayRates(asc, c) {
   if (!(rd > 0) || !(re > 0)) return { rd: null, re: null, n, learned: false };
   return { rd: Math.round(rd * 100) / 100, re: Math.round(re * 100) / 100, n, learned: true };
 }
+// 週ごとの使い方の揺れ（2026-12-10 人「週によって AI 活用を頑張る時と頑張らない時がある。それも統計的にとらえて学習して」）:
+//   過去の週ごとの平均の速さ（期間の最初の点〜最後の点、12 時間以上）を並べ、平均と揺れ（変動係数）を出す。
+//   今週の平均の速さ（リセット 0% から、途中リセットならその点から）と比べた「今週の調子」を、観測した時間が短いほど 1 に寄せて掛ける
+export function weekLevel(asc, c, t) {
+  const H = HOUR; const ws = weekStart(t, c); const byW = new Map();
+  for (const x of asc) { const w = weekStart(x.t, c); if (!byW.has(w)) byW.set(w, []); byW.get(w).push(x); }
+  const rateOf = (pts, w0, useZero) => { if (!pts.length) return null; let d = 0; for (let i = 1; i < pts.length; i++) if (pts[i].p < pts[i - 1].p) d = i; const per = pts.slice(d);
+    const f = d === 0 && useZero ? { t: w0, p: 0 } : per[0]; const l = per[per.length - 1]; const h = (l.t - f.t) / H; return h >= 12 ? { r: (l.p - f.p) / h, h } : null; };
+  const past = [...byW.entries()].filter(([w]) => w < ws).map(([w, pts]) => rateOf(pts, w, true)).filter(Boolean).map((x) => x.r).filter((r) => r > 0);
+  const mean = past.length ? past.reduce((a, b) => a + b, 0) / past.length : null;
+  const sd = past.length >= 2 ? Math.sqrt(past.reduce((a, b) => a + (b - mean) ** 2, 0) / (past.length - 1)) : null;
+  const cur = rateOf((byW.get(ws) || []).filter((x) => x.t <= t), ws, true);
+  const k = cur ? cur.h / (cur.h + 24) : 0; // 観測 24 時間で半分だけ信じる
+  const factor = mean && cur ? Math.max(0.3, Math.min(3, 1 + k * (cur.r / mean - 1))) : 1;
+  return { weeks: past.length, mean: mean === null ? null : Math.round(mean * 100) / 100, cv: mean && sd !== null ? Math.round((sd / mean) * 100) / 100 : null, now: cur ? Math.round(cur.r * 100) / 100 : null, factor: Math.round(factor * 100) / 100 };
+}
+// 外れ方から学ぶ（2026-12-10 人「外れるのは仕方ないが、回を重ねるごとに賢く学習していく仕組みを」）:
+//   送るたびに「その前までの送信だけで、その時刻の % を当てたら何点外れたか」を数え直す（速さ・寄せ方も、その時点で分かっていたものだけで）。
+//   見込みの幅は外れ方（伸びに対する割合）の平均から決める（3 回たまるまでは ±35%）。速さそのものも送るほど区間が増えて最小二乗で育つ
+export function learnErrors(asc, c) {
+  const tz = Number(c.reset?.tz ?? 9); const errs = [];
+  for (let i = 2; i < asc.length; i++) {
+    const q = asc[i]; const before = asc.slice(0, i); const ws = weekStart(q.t, c); const L = before[before.length - 1];
+    if (L.t < ws || q.p < L.p) continue; // 週をまたいだ・途中でリセットした回は数えない
+    const fit = dayRates(before, c); const f = weekLevel(before, c, q.t).factor; const m = cuModel(before.filter((x) => x.t >= ws), { ws, end: ws + 7 * DAY, rd: fit.rd === null ? null : fit.rd * f, re: fit.re === null ? null : fit.re * f, tz, prev: null, now: q.t });
+    if (m.rate === null) continue; const pred = Math.min(100, m.at(q.t)); const grow = Math.max(3, Math.abs(pred - L.p));
+    errs.push({ at: new Date(q.t).toISOString(), real: q.p, pred: Math.round(pred), miss: Math.round(Math.abs(pred - q.p)), rel: Math.abs(pred - q.p) / grow });
+  }
+  const recent = errs.slice(-8); const n = recent.length;
+  const band = n >= 3 ? Math.min(0.8, Math.max(0.15, recent.reduce((a, x) => a + x.rel, 0) / n)) : 0.35;
+  return { n: errs.length, miss: n ? Math.round(recent.reduce((a, x) => a + x.miss, 0) / n) : null, band: Math.round(band * 100) / 100, last: errs[errs.length - 1] || null };
+}
 // 推定 % と見込み。送った % があれば cuModel、無ければ前の方法（コミットの点数 × 倍率）
 export function claudeEstimate({ sessions, duties, inputs, now, c }) {
   const t = Date.parse(now); const ws = weekStart(t, c);
@@ -228,15 +268,17 @@ export function claudeEstimate({ sessions, duties, inputs, now, c }) {
   const last = all[0] || null;
   const base = { sessions: week.sessions, hours: Math.round(week.hours), last, last_days: last ? Math.floor((t - Date.parse(last.at)) / DAY) : null };
   const asc = all.slice().reverse().map((x) => ({ t: Date.parse(x.at), p: Math.min(100, Number(x.pct)) }));
-  const tz = Number(c.reset?.tz ?? 9); const fit = dayRates(asc, c);
+  const tz = Number(c.reset?.tz ?? 9); const fit0 = dayRates(asc, c); const wl = weekLevel(asc, c, t);
+  const fit = { ...fit0, rd: fit0.rd === null ? null : Math.round(fit0.rd * wl.factor * 100) / 100, re: fit0.re === null ? null : Math.round(fit0.re * wl.factor * 100) / 100 }; // 過去の平均の速さに今週の調子を掛ける
   const end = c.reset ? ws + 7 * DAY : t; const pws = weekStart(ws - 1, c);
   const prev = cuModel(asc.filter((x) => x.t >= pws && x.t < ws), { ws: pws, end: ws, rd: fit.rd, re: fit.re, tz, prev: null }).rate;
-  const m = cuModel(asc.filter((x) => x.t >= ws), { ws, end, rd: fit.rd, re: fit.re, tz, prev });
+  const m = cuModel(asc.filter((x) => x.t >= ws), { ws, end, rd: fit.rd, re: fit.re, tz, prev, now: t });
   if (m.rate !== null) {
-    const band = Number(c.band ?? 0.35); const now0 = m.at(t);
-    const pct = Math.min(100, Math.max(Math.round(now0), Math.round(m.last.p)));
+    const lr = learnErrors(asc, c); const left = c.reset ? Math.max(0, Math.min(1, (end - t) / (7 * DAY))) : 0; const band = c.band !== undefined && c.band !== null ? Number(c.band) : Math.min(0.8, Math.round((lr.band + (wl.cv || 0) * left * 0.5) * 100) / 100); const now0 = m.at(t); // 週の揺れの分は、週の残りが多いほど幅を広げる
+    // 100% と出すのは人が 100% を送ったときだけ（推定は 99% まで。2026-12-10 推定の 100% を実際と取り違えた）
+    const pct = m.last.p >= 100 ? 100 : Math.min(99, Math.max(Math.round(now0), Math.round(m.last.p))); const stale_h = Math.round((t - m.last.t) / HOUR);
     const proj = m.at(end); const grow = proj - m.last.p;
-    return { ...base, method: 'slope', pct, projected: Math.round(proj), lo: Math.round(m.last.p + grow * (1 - band)), hi: Math.round(m.last.p + grow * (1 + band)), calibrated: m.per.length > 0, rate: Math.round(m.rate * 100) / 100, rd: Math.round(m.rd * 100) / 100, re: Math.round(m.re * 100) / 100, days: fit, hit_at: m.hit ? new Date(m.hit).toISOString() : null, reset_at: c.reset ? new Date(end).toISOString() : null, need_rate: c.reset && end > t ? Math.round(Math.max(0, 100 - pct) / ((end - t) / HOUR) * 100) / 100 : null,
+    return { ...base, method: 'slope', pct, stale_h, learn: lr, week: wl, projected: Math.round(proj), lo: Math.round(m.last.p + grow * (1 - band)), hi: Math.round(m.last.p + grow * (1 + band)), calibrated: m.per.length > 0, rate: Math.round(m.rate * 100) / 100, rd: Math.round(m.rd * 100) / 100, re: Math.round(m.re * 100) / 100, days: fit, hit_at: m.hit ? new Date(m.hit).toISOString() : null, reset_at: c.reset ? new Date(end).toISOString() : null, need_rate: c.reset && end > t ? Math.round(Math.max(0, 100 - pct) / ((end - t) / HOUR) * 100) / 100 : null,
       graph: { ws, end, now: t, start: m.start, rd: fit.rd, re: fit.re, tz, prev, band, pts: asc.filter((x) => x.t >= ws) } };
   }
   // 送った % が無い: コミットの点数 × 倍率（前の方法）
@@ -279,7 +321,7 @@ export function tokenBreakdown(rows, cfg, now, weekPct = null) {
     rs.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
     const last = rs[rs.length - 1]; const before = rs.filter((r) => Date.parse(r.at) <= ws).pop();
     const cost = Math.max(0, Number(last.cost || 0) - (before ? Number(before.cost || 0) : 0));
-    sessions.push({ session: id, label: last.label || id, project: last.project || '', case: last.case || '', thread: last.thread || '', kind: last.kind || 'thread', cost, context: Number(last.context || 0), at: last.at, model: Object.entries(last.by_model || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || '' });
+    sessions.push({ session: id, label: last.label || id, project: projectOf(last), infra: isInfraRow(last, c), case: last.case || '', thread: last.thread || '', kind: last.kind || 'thread', cost, context: Number(last.context || 0), at: last.at, model: Object.entries(last.by_model || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || '' });
   }
   const total = sessions.reduce((a, x) => a + x.cost, 0);
   const share = (cost) => (total > 0 ? cost / total : 0);
@@ -380,7 +422,7 @@ export function tilesHtml(v, now) {
     projects: tile('projects', 'Projects', v.projects, '', ''),
     threads: tile('threads', 'Threads', v.threads, '', ''),
     research: tile('research', 'Auto Research', v.research, '', '動いている案件'),
-    claude: cl ? tile('claude', 'Claude Usage', `${cl.pct}<span class="pc">%</span>`, `${EYE}${cl.projected}%`, cl.method === 'slope' ? `送った % の傾きで推定・${cl.reset_at ? `${jst(cl.reset_at)} のリセット時 ${cl.lo}〜${cl.hi}%` : '直近 7 日'}${cl.hit_at ? `・100% は ${jst(cl.hit_at)} ごろ` : '・リセットまでに 100% に届かない'}${cl.need_rate !== undefined && cl.need_rate !== null ? `・目標（リセットで 100%）の速さ ${cl.need_rate}%/時` : ''}・これからの速さ 平日 ${cl.rd}%/時・土日 ${cl.re}%/時${cl.days?.learned ? `（直近の傾きと、過去 ${cl.days.n} 区間の実測）` : '（どちらも直近の傾き）'}・入力 ${cl.last.pct}%（<span class="${cl.last_days >= USAGE_DEFAULTS.stale_days ? 'old' : ''}">${cl.last_days} 日前</span>）` : `${cl.calibrated ? '推定' : '仮の推定'}・${cl.reset_at ? `${jst(cl.reset_at)} にリセット` : '直近 7 日'}・${cl.sessions} セッション ${cl.hours} 時間・${cl.last ? `入力 ${cl.last.pct}%（<span class="${cl.last_days >= USAGE_DEFAULTS.stale_days ? 'old' : ''}">${cl.last_days} 日前</span>）` : '入力なし'}`, cl.projected >= 80 ? 'warn' : '') : tile('claude', 'Claude Usage', '—', '', '推定できない'),
+    claude: cl ? tile('claude', 'Claude Usage', `${cl.method === 'slope' && cl.stale_h >= 6 ? '≈' : ''}${cl.pct}<span class="pc">%</span>`, `${EYE}${cl.projected}%`, cl.method === 'slope' ? `送った % の傾きで推定・${cl.reset_at ? `${jst(cl.reset_at)} のリセット時 ${cl.lo}〜${cl.hi}%` : '直近 7 日'}${cl.hit_at ? `・100% は ${jst(cl.hit_at)} ごろ` : '・リセットまでに 100% に届かない'}${cl.need_rate !== undefined && cl.need_rate !== null ? `・目標（リセットで 100%）の速さ ${cl.need_rate}%/時` : ''}・これからの速さ 平日 ${cl.rd}%/時・土日 ${cl.re}%/時${cl.days?.learned ? `（直近の傾きと、過去 ${cl.days.n} 区間の実測）` : '（どちらも直近の傾き）'}${cl.week?.mean ? `・今週の調子 ×${cl.week.factor}（過去 ${cl.week.weeks} 週の平均 ${cl.week.mean}%/時・週ごとの揺れ ±${Math.round((cl.week.cv || 0) * 100)}%）` : ''}${cl.learn?.miss !== null && cl.learn?.miss !== undefined ? `・外れ方 平均 ${cl.learn.miss} 点（${cl.learn.n} 回の送信から学習・幅 ±${Math.round(cl.learn.band * 100)}%）` : ''}・入力 ${cl.last.pct}%（<span class="${cl.last_days >= USAGE_DEFAULTS.stale_days ? 'old' : ''}">${cl.stale_h >= 6 ? `${cl.stale_h} 時間前・≈ は推定` : `${cl.last_days} 日前`}</span>）` : `${cl.calibrated ? '推定' : '仮の推定'}・${cl.reset_at ? `${jst(cl.reset_at)} にリセット` : '直近 7 日'}・${cl.sessions} セッション ${cl.hours} 時間・${cl.last ? `入力 ${cl.last.pct}%（<span class="${cl.last_days >= USAGE_DEFAULTS.stale_days ? 'old' : ''}">${cl.last_days} 日前</span>）` : '入力なし'}`, cl.projected >= 80 ? 'warn' : '') : tile('claude', 'Claude Usage', '—', '', '推定できない'),
     github: gp !== null ? tile('github', 'GitHub Usage', `${gp}<span class="pc">%</span>`, `${EYE}${gpp}%`, `${g.used_min} / ${g.included_min} 分・${g.source === 'billing' ? '請求の実測' : '実行記録の推定（このリポジトリだけ）'}・${age(g.fetched_at)}`, gpp >= 80 ? 'warn' : '') : tile('github', 'GitHub Usage', '—', '', 'まだ読んでいない（鍵の登録か、Actions の次の回を待つ）'),
   };
   const menu = `<details class="tilemenu"><summary aria-label="メニュー（全体のトークン設定・表示する数字）" title="全体のトークン設定・表示する数字"><span></span><span></span><span></span></summary><div class="tm">${v.stance ? `${v.stance}<div class="k" style="margin-top:12px">表示する数字</div>` : '<div class="k">表示する数字</div>'}${TILES.map(([id, label]) => `<label><input type="checkbox" data-tpick="${id}"> ${esc(label)}</label>`).join('')}<div class="k" style="margin-top:12px">Claude の使用量（claude.ai の 設定 › 使用量 の週の %）</div><div class="tin"><input type="number" id="cu-pct" min="0" max="100" inputmode="numeric" placeholder="例 42"> % <button type="button" id="cu-send" style="white-space:nowrap">送る</button>${cl && cl.graph ? ' <button type="button" id="cu-gbtn" aria-expanded="false" title="送る前と送った後の見込みの線" style="white-space:nowrap">📈</button>' : ''}</div><div class="said" id="cu-said"></div>${cl && cl.graph ? '<div id="cu-graph" hidden></div>' : ''}<div class="meta">週 1 回くらい。入れなくても推定は出続ける。秘書に「Claude 使用量 42%」と言っても入る</div></div></details>`;
@@ -392,16 +434,16 @@ export function tilesHtml(v, now) {
 // ---- ダッシュボードの Token の節・案件ページのトークン設定のボタン ----
 const fmtK = (n) => `${Math.round(n / 1000)}k`;
 export function tokenSectionHtml(tk, stanceNote = '') {
-  const bar = (x, max) => `<div class="row"><div class="k">${esc(x.key)}</div><div class="t"><span class="chbar" aria-hidden="true"><i class="done" style="width:${Math.max(2, Math.round((x.cost / (max || 1)) * 100))}%"></i></span> ${x.pct !== null ? `${x.pct}%` : `${Math.round(x.share * 100)}%`}　<span class="meta">$${x.cost.toFixed(0)}</span></div></div>`;
-  if (!tk || !tk.sessions) return '<div class="row none">まだ集めていない。毎日 1 回、Haiku の定期実行が各セッションの実測を usage ブランチへ置く（tazuna/hub/ops/token-collect.md）。</div>';
-  const mx = tk.projects[0]?.cost || 1;
+  // 2026-12-12 計画シート infra_token_20261212: 先頭に地層図（インフラ／プロジェクト／案件・見込みつき）。下は多く使っている所 5 件と、太ったスレッドの件数（押すと一覧）
+  if (!tk || !tk.sessions) return '<div class="row none">まだ集めていない。毎日 1 回、朝の定期実行が各セッションの実測を usage ブランチへ置く（tazuna/hub/ops/token-collect.md）。</div>';
+  const k = tk.strata?.k || null; const amt = (x) => (k ? `${Math.round(x.cost * k * 10) / 10}%` : `$${x.cost.toFixed(0)}`);
+  const where = (x) => [x.project || '', x.infra ? 'インフラ' : '作業'].filter(Boolean).join('・');
   return [
     tk.brake ? `<div class="row warn">ペース調整中: ${esc(tk.brakeWhy || '')}。全案件を「${esc(STANCES[tk.brakeMode]?.name || 'つかうな')}」にしている（知らせるだけ。リセットの前後 1 時間で使い切る見込みに戻ると自動で解ける）。</div>` : '',
-    `<div class="meta">今週（${esc(String(tk.week_start).slice(0, 10))} から）のセッション ${tk.sessions} 件・合計 $${tk.total.toFixed(0)}。取り分は、週の % の最新の手入力があればそれに掛けた値${stanceNote ? `・${esc(stanceNote)}` : ''}</div>`,
-    `<div class="sec-title">プロジェクト別</div>${tk.projects.map((x) => bar(x, mx)).join('') || '<div class="row none">なし</div>'}`,
-    tk.cases.length ? `<div class="sec-title">案件別</div>${tk.cases.slice(0, 8).map((x) => bar(x, mx)).join('')}` : '',
-    `<div class="sec-title">使っているセッション（上位 10）</div>${tk.top.map((x) => `<div class="row"><div class="k">${esc(x.project || '—')}</div><div class="t">${esc(x.label)}　<span class="meta">$${x.cost.toFixed(0)}・${esc(x.kind)}${x.model ? `・${esc(x.model.replace(/^claude-/, ''))}` : ''}・文脈 ${fmtK(x.context)}</span></div></div>`).join('')}`,
-    `<div class="sec-title">太ったセッション（文脈 ${fmtK(tk.fat_tokens)} 超）${tk.fat.length} 件</div>${tk.fat.map((x) => `<div class="row"><div class="k">${esc(x.project || '—')}</div><div class="t">${esc(x.label)}　<span class="meta">文脈 ${fmtK(x.context)}・要点を渡して新しいスレッドへ</span></div></div>`).join('') || '<div class="row none">なし</div>'}`,
+    tk.strata ? strataHtml(tk.strata) : '',
+    `<div class="sec-title">多く使っている所（今週・上位 5）</div>${tk.top.slice(0, 5).map((x, i) => `<div class="row"><div class="k">${i + 1}</div><div class="t">${esc(x.label)}（${esc(where(x))}）　${amt(x)}${x.context > tk.fat_tokens ? `　<span class="meta" style="color:#d97706">文脈 ${fmtK(x.context)}</span>` : ''}${x.model ? `　<span class="meta">${esc(x.model.replace(/^claude-/, ''))}</span>` : ''}</div></div>`).join('') || '<div class="row none">なし</div>'}`,
+    `<details class="more"><summary>文脈が ${fmtK(tk.fat_tokens)} を超えるスレッド ${tk.fat.length} 件（要点を渡して新しいスレッドへ移る）</summary>${tk.fat.map((x) => `<div class="row"><div class="k">${esc(x.project || '—')}</div><div class="t">${esc(x.label)}　<span class="meta">文脈 ${fmtK(x.context)}</span></div></div>`).join('') || '<div class="row none">なし</div>'}</details>`,
+    `<div class="meta">今週（${esc(String(tk.week_start).slice(0, 10))} から）測ったセッション ${tk.sessions} 件${stanceNote ? `・${esc(stanceNote)}` : ''}</div>`,
   ].join('');
 }
 // 案件ページ: 今のトークン設定（決め手つき）と 3 つのボタン。押すと受け口へ { target, mode } を送る（hub 当番の token-mode-apply が token_modes.json に書く）
@@ -417,4 +459,140 @@ export function stanceButtonsHtml(theme, st) {
   const label = all ? '全体のトークン設定' : 'いまのトークン設定'; const who = all ? '全体' : theme;
   const extra = all ? `・hub 当番 ${st.mode === 'save' ? '2 時間おき' : '毎時'}・自動ブレーキ ${st.mode === 'go' ? '切' : '入'}` : '';
   return `<div class="row" id="stance" data-theme="${esc(theme)}" data-cur="${esc(st.mode)}"><div class="k">${label}</div><div class="t"><b>${esc(st.rest ? '休む' : x.name)}</b> <span class="meta">（${esc(STANCE_FROM[st.from] || '既定')}${st.from === 'ai' && st.why ? `: ${esc(st.why)}` : ''}）${esc(x.model)}・${esc(x.work)}${esc(extra)}</span><div style="margin-top:6px">${btn}</div><div class="said" id="stance-said"></div></div></div><script>(function(){var box=document.getElementById('stance');if(!box)return;box.querySelectorAll('[data-stance]').forEach(function(b){b.addEventListener('click',function(){var m=b.getAttribute('data-stance');var say=function(t){document.getElementById('stance-said').textContent=t;};if(b.getAttribute('data-now')){say('いまもう「'+b.textContent.replace(/^✓ |（いま）$/g,'')+'」。変えるときは別のボタンを押す。');return;}var d=new Date();var id='token_mode_'+d.toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';var text='# トークン設定\\n\\ntarget: '+box.getAttribute('data-theme')+'\\nmode: '+m+'\\n';if(window.lifeReply){var names=${JSON.stringify(Object.fromEntries(Object.entries(STANCES).map(([k, v]) => [k, v.name])))};var cur=box.querySelector('b');var was=cur?cur.textContent:'';box.querySelectorAll('[data-stance]').forEach(function(x){x.disabled=true;});say('送っている…');window.lifeReply.send(text,{kind:'token_mode',sheet:'token_mode',filename:id+'.md'}).then(function(){box.querySelectorAll('[data-stance]').forEach(function(x){x.disabled=false;});if(cur)cur.textContent=names[m]+'（受け付けた）';say('受け付けた（'+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+'）。各スレッドは次に起きたときから「'+names[m]+'」で動く。この画面の表示が正式に変わるのは次の配信（1 時間以内）。人の PR・マージは要らない。');},function(e){box.querySelectorAll('[data-stance]').forEach(function(x){x.disabled=false;});if(cur)cur.textContent=was;say('送れなかった（'+(e&&e.message||'通信')+'）。統括チャットに「${esc(who)} を '+names[m]+' に」と伝える。');});}else{say('この画面からは送れない。統括チャットに「${esc(who)} を '+m+' に」と伝える。');}});});})();</script>`;
+}
+
+// ---- インフラの見張りと地層図（2026-12-12 計画シート infra_token_20261212）----
+// 人の要望: インフラ（定期実行など常に回る仕組み）とそれ以外・プロジェクト別・案件別の量が分かり、見込みつきの地層図で見る。
+//   見込みは「曜日ごとの過去の実績 → 今週の見込み → 毎日、実績で補正」（人の回答）。
+export const projectOf = (r) => r?.project || ((/^p(\d+)\b/i.exec(String(r?.thread || '')) || [])[1] ? `P${/^p(\d+)/i.exec(r.thread)[1]}` : '');
+export const isInfraRow = (r, c) => !!r && (r.kind === 'infra' || r.kind === 'watcher' || (c?.infra_threads || []).includes(r.thread));
+const famOf = (m) => (/(opus|sonnet|haiku|fable)/i.exec(String(m || '')) || [])[1]?.toLowerCase() || '';
+// 定期実行の一覧（list_triggers の data）→ 集める相手。続くセッションは persistent_session_id、毎回新しい回は最後の回（回数を掛けて 1 日分にする）
+export function triggerSessions(trigs) {
+  const list = Array.isArray(trigs) ? trigs : (trigs?.data || []); const out = [];
+  for (const t of list) {
+    if (!t || t.enabled === false || !t.cron_expression) continue; // 1 回だけの予約・止めたものは数えない
+    const name = String(t.name || t.id || ''); const project = (/\bP\d+\b/.exec(name) || [''])[0];
+    const want = t.derived_state?.model || t.model || '';
+    const base = { label: name, project, case: '', thread: '', kind: 'infra', trigger: t.id || '', want_model: want, runs_per_day: Math.round(cronRunsPerDay(t.cron_expression) * 100) / 100 };
+    if (t.persist_session && t.persistent_session_id) out.push({ ...base, session: t.persistent_session_id, per_run: false });
+    else if (t.last_run?.session_id) out.push({ ...base, session: t.last_run.session_id, per_run: true });
+  }
+  return out;
+}
+// 日ごとの費用（$）を層ごとに: 同じセッションの続いた 2 行の差を、その間の時間で日に配る。
+//   最初の行（それまでの累計）は日に配らない（いつ使ったか分からない）。毎回新しい回（per_run）は 1 回分 × 1 日の回数
+//   日は今週の始まりからの番号（前の週は負）。covered はデータのある日
+export function dailyCosts(rows, c, now, keyOf) {
+  const t = Date.parse(now); const ws = weekStart(t, c); const by = {}; let first = Infinity;
+  for (const r of rows || []) { const x = Date.parse(r?.at); if (!r?.session || !Number.isFinite(x) || x > t) continue; (by[r.session] ||= []).push(r); first = Math.min(first, x); }
+  const days = {}; const covered = new Set();
+  const put = (d, k, v) => { (days[d] ||= {}); days[d][k] = (days[d][k] || 0) + v; };
+  const dayOf = (x) => Math.floor((x - ws) / DAY);
+  for (const rs of Object.values(by)) {
+    rs.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+    for (let i = 0; i < rs.length; i++) {
+      const cur = rs[i]; const xc = Date.parse(cur.at); const k = keyOf(cur);
+      if (cur.per_run) { put(dayOf(xc), k, Number(cur.cost || 0) * Math.max(1, Number(cur.runs_per_day || 1))); covered.add(dayOf(xc)); continue; }
+      if (i === 0) continue;
+      const prev = rs[i - 1]; const xp = Date.parse(prev.at); const v = Math.max(0, Number(cur.cost || 0) - Number(prev.cost || 0)); const span = xc - xp;
+      if (span <= 0) continue;
+      for (let x = xp; x < xc;) { const d = dayOf(x); const end = Math.min(xc, ws + (d + 1) * DAY); put(d, k, v * (end - x) / span); covered.add(d); x = end; }
+    }
+  }
+  return { ws, days, covered: [...covered].sort((a, b) => a - b), last: Math.max(...Object.values(by).map((rs) => Date.parse(rs[rs.length - 1].at)), ws) };
+}
+// 今週の見込み（層ごと・$）: base = 曜日ごとの過去の実績の平均（無ければ過去の日の平均 → 今週の速さ）。
+//   補正 f = 今週の実績 ÷ base で期待した量（経過が短いほど 1 に寄せる: 経過日数 /（経過日数 + 1））。残り = base × f
+export function weekForecast(daily, keys) {
+  const { days, covered, ws, last } = daily; const e = Math.max(0, Math.min(7, (last - ws) / DAY)); const fe = Math.floor(e); const frac = e - fe;
+  const past = covered.filter((d) => d < 0);
+  const out = {};
+  for (const k of keys) {
+    const v = (d) => (days[d]?.[k] || 0);
+    const slot = (d) => ((d % 7) + 7) % 7;
+    const allPast = past.length ? past.reduce((a, d) => a + v(d), 0) / past.length : null;
+    // 曜日ごとの平均は、日数が少ないうちは全体の平均へ寄せる（1 日だけ大きい日に引きずられない: (n × 曜日の平均 + 2 × 全体の平均) / (n + 2)）
+    const base = [...Array(7)].map((_, i) => { const xs = past.filter((d) => slot(d) === i); if (!xs.length) return allPast; const m = xs.reduce((a, d) => a + v(d), 0) / xs.length; return (xs.length * m + 2 * allPast) / (xs.length + 2); });
+    let A = 0; for (let d = 0; d < fe; d++) A += v(d); A += v(fe) * (frac > 0 ? 1 : 0); // 今日の分（集めた時刻まで）
+    const rateNow = e >= 0.5 ? A / e : null;
+    const b = base.map((x) => (x === null ? (rateNow ?? 0) : x));
+    let E = 0; for (let d = 0; d < fe; d++) E += b[d]; E += b[Math.min(6, fe)] * frac;
+    const w = e / (e + 1); const fRaw = E > 0 ? A / E : 1; const f = Math.max(0.3, Math.min(3, 1 + w * (fRaw - 1)));
+    const cum = [0]; for (let d = 0; d < 7; d++) { if (d < fe) cum.push(cum[d] + v(d)); else if (d === fe) cum.push(A + b[d] * (1 - frac) * f); else cum.push(cum[d] + b[d] * f); }
+    out[k] = { actual: A, projected: cum[7], factor: Math.round(f * 100) / 100, base: b, cum };
+  }
+  return { ws, elapsed: e, layers: out };
+}
+// 地層図の材料: 3 つの分け方（インフラ／プロジェクト／案件）と、$ を週の % にする倍率（人が送った % ÷ その時刻までの実測 $）
+export function strataData(rows, c, now, ref = null) {
+  const views = {
+    infra: (r) => (isInfraRow(r, c) ? 'インフラ' : (projectOf(r) || 'その他')),
+    project: (r) => projectOf(r) || 'その他',
+    case: (r) => r.case || 'その他',
+  };
+  const out = { views: {} }; let k = null;
+  for (const [name, keyOf] of Object.entries(views)) {
+    const dc = dailyCosts(rows, c, now, keyOf); const keys = [...new Set(Object.values(dc.days).flatMap((x) => Object.keys(x)))];
+    const fc = weekForecast(dc, keys);
+    if (name === 'infra') {
+      const tot = (d) => keys.reduce((a, kk) => a + (fc.layers[kk].cum[Math.max(0, Math.min(7, d))] || 0), 0);
+      if (ref && Number.isFinite(ref.pct) && ref.pct > 0) { const x = Math.min(fc.elapsed, Math.max(0, (Date.parse(ref.at) - dc.ws) / DAY)); const i = Math.floor(x); const dol = tot(i) + (tot(i + 1) - tot(i)) * (x - i); if (dol > 0) k = ref.pct / dol; }
+      out.days = Object.keys(dc.days).length; out.elapsed = fc.elapsed; out.ws = dc.ws;
+    }
+    out.views[name] = { keys: keys.sort((a, b) => (a === 'インフラ' ? -1 : b === 'インフラ' ? 1 : fc.layers[b].projected - fc.layers[a].projected)), layers: fc.layers };
+  }
+  // 分け方で見込みの合計がずれないよう、プロジェクト・案件の見込み（今より先の分）を「インフラ／作業」の合計にそろえる
+  const totOf = (v, f) => Object.values(v.layers).reduce((a, x) => a + f(x), 0); const P0 = totOf(out.views.infra, (x) => x.projected);
+  for (const n of ['project', 'case']) { const v = out.views[n]; const A = totOf(v, (x) => x.actual); const P = totOf(v, (x) => x.projected); const sc = P - A > 0 ? Math.max(0, P0 - A) / (P - A) : 1;
+    const fe = Math.floor(out.elapsed); for (const L of Object.values(v.layers)) { L.cum = L.cum.map((q, d) => (d > fe ? L.actual + (q - L.actual) * sc : q)); L.projected = L.cum[7]; } }
+  out.k = k; // $ → %（null なら $ のまま見せる）
+  const L = out.views.infra.layers; const sum = (f) => Object.values(L).reduce((a, x) => a + f(x), 0);
+  out.total = { actual: sum((x) => x.actual), projected: sum((x) => x.projected) };
+  out.infra = { actual: L['インフラ']?.actual || 0, projected: L['インフラ']?.projected || 0, budget: c.infra_budget_pct };
+  out.infra.pct = k ? Math.round(out.infra.projected * k * 10) / 10 : null;
+  out.pct = k ? Math.round(out.total.projected * k) : null;
+  return out;
+}
+// インフラの見張り: 見込みが目安を超えた・設定と実際のモデルが違う・続くセッションの文脈が太った。担当のプロジェクトつき
+export function infraIssues(rows, c, now, ref = null) {
+  const t = Date.parse(now); const out = []; const sd = strataData(rows, c, now, ref);
+  const latest = {}; for (const r of rows || []) if (isInfraRow(r, c) && Date.parse(r.at) <= t && t - Date.parse(r.at) <= 2 * DAY) { const k = r.trigger || r.session; if (!latest[k] || Date.parse(latest[k].at) < Date.parse(r.at)) latest[k] = r; }
+  const roles = Object.values(latest);
+  // 役ごとの 1 日の量（直近の差・毎回新しい回は 1 回 × 回数）
+  const perDay = (r) => { const dc = dailyCosts((rows || []).filter((x) => x.session === r.session), c, now, () => 'x'); const ds = dc.covered.filter((d) => d < Math.floor(sd.elapsed) + 1).slice(-3); return ds.length ? ds.reduce((a, d) => a + (dc.days[d]?.x || 0), 0) / ds.length : 0; };
+  if (sd.infra.pct !== null && sd.infra.pct > c.infra_budget_pct) {
+    const top = roles.map((r) => ({ r, d: perDay(r) })).sort((a, b) => b.d - a.d)[0];
+    out.push({ kind: 'budget', project: top?.r.project || 'P0', who: top?.r.label || 'インフラ', what: `インフラの今週の見込みが ${sd.infra.pct}%（目安 ${c.infra_budget_pct}%）。いちばん多いのは ${top?.r.label || '—'}（1 日 約 $${Math.round(top?.d || 0)}）。毎回まっさらなセッションで動かす・モデルを下げる・回数を減らすで直す` });
+  }
+  for (const r of roles) {
+    const used = famOf(Object.entries(r.by_model || {}).sort((a, b) => b[1] - a[1])[0]?.[0]); const want = famOf(r.want_model);
+    if (want && used && want !== used) out.push({ kind: 'model', project: r.project || 'P0', who: r.label, what: `${r.label} は設定が ${want} なのに、実際は ${used} で動いている。定期実行を作り直してモデルを効かせる` });
+    if (!r.per_run && Number(r.context || 0) > c.fat_tokens) out.push({ kind: 'context', project: r.project || 'P0', who: r.label, what: `${r.label} は続くセッションで、1 回に ${Math.round(Number(r.context) / 1000)}k トークンを読み直している。毎回まっさらなセッションで動かす` });
+  }
+  return { strata: sd, issues: out };
+}
+// 地層図（SVG）。今より右は見込み（薄く）。3 つの分け方はラジオで切り替える（JS なし）
+export function strataHtml(sd) {
+  if (!sd || !sd.days) return '';
+  const W = 440, H = 200, X0 = 34, Y0 = 10, PW = 396, PH = 160; const k = sd.k; const unit = k ? '%' : '$';
+  const pal = ['#3b6ea8', '#7f9fc4', '#a4bcd5', '#c9d6e3', '#5b8bbf', '#94b0cf', '#b7c9dc', '#dfe7f0'];
+  const top = Math.max(k ? 100 : 0, ...Object.values(sd.views).map((v) => Object.values(v.layers).reduce((a, x) => a + x.projected, 0) * (k || 1)));
+  const x = (d) => X0 + PW * d / 7; const y = (v) => Y0 + PH * (1 - v / (top || 1));
+  const dowJ = ['日', '月', '火', '水', '木', '金', '土']; const ws = new Date(sd.ws + 9 * 3600000);
+  const grid = (k ? [0, 25, 50, 75, 100] : [0, top / 2, top]).map((v) => `<line x1="${X0}" x2="${X0 + PW}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="#ddd"/><text x="${X0 - 4}" y="${(y(v) + 3).toFixed(1)}" font-size="9" text-anchor="end" fill="#666">${k ? v : Math.round(v)}${unit}</text>`).join('');
+  const lab = [...Array(8)].map((_, i) => `<text x="${x(i).toFixed(1)}" y="${Y0 + PH + 12}" font-size="9" text-anchor="middle" fill="#444">${dowJ[(ws.getUTCDay() + i) % 7]}</text>`).join('');
+  const now = x(sd.elapsed);
+  const svg = (v) => { let base = Array(8).fill(0); const polys = v.keys.map((kk, i) => { const L = v.layers[kk]; const topv = L.cum.map((c0, d) => base[d] + c0 * (k || 1)); const col = kk === 'インフラ' ? '#9aa0a6' : pal[i % pal.length];
+      const pts = topv.map((q, d) => `${x(d).toFixed(1)},${y(q).toFixed(1)}`).join(' ') + ' ' + base.map((q, d) => `${x(d).toFixed(1)},${y(q).toFixed(1)}`).reverse().join(' '); base = topv; return `<polygon points="${pts}" fill="${col}" stroke="#fff" stroke-width=".5"><title>${esc(kk)}: 今 ${(L.actual * (k || 1)).toFixed(1)}${unit}・見込み ${(L.projected * (k || 1)).toFixed(1)}${unit}</title></polygon>`; });
+    const leg = v.keys.map((kk, i) => `<span class="lg"><i style="background:${kk === 'インフラ' ? '#9aa0a6' : pal[i % pal.length]}"></i>${esc(kk)}</span>`).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="今週の使用量の地層図">${grid}${polys.join('')}<rect x="${now.toFixed(1)}" y="${Y0}" width="${Math.max(0, X0 + PW - now).toFixed(1)}" height="${PH}" fill="#fff" opacity=".45"/><line x1="${now.toFixed(1)}" x2="${now.toFixed(1)}" y1="${Y0}" y2="${Y0 + PH}" stroke="#d97706" stroke-dasharray="3 2"/><text x="${(now + 3).toFixed(1)}" y="${Y0 + 9}" font-size="9" fill="#d97706">今 → 見込み</text>${lab}</svg><div class="lgs">${leg}</div>`; };
+  const names = { infra: 'インフラ／作業', project: 'プロジェクト', case: '案件' };
+  const radios = Object.keys(names).map((n, i) => `<input type="radio" name="strata" id="st-${n}"${i ? '' : ' checked'}><label for="st-${n}">${names[n]}</label>`).join('');
+  const panes = Object.keys(names).map((n) => `<div class="st-pane st-${n}">${svg(sd.views[n])}</div>`).join('');
+  const f = (v) => (k ? `${Math.round(v * k * 10) / 10}%` : `$${Math.round(v)}`);
+  const over = sd.infra.pct !== null && sd.infra.pct > sd.infra.budget;
+  return `<style>.strata .st-pane{display:none}#st-infra:checked~.st-infra,#st-project:checked~.st-project,#st-case:checked~.st-case{display:block}.strata input{display:none}.strata label{display:inline-block;border:1px solid #bbb;border-radius:12px;padding:1px 8px;margin:0 4px 6px 0;font-size:12px;cursor:pointer}.strata input:checked+label{border-color:#222;font-weight:bold}.strata .lgs{font-size:11px;margin-top:2px}.strata .lg{margin-right:8px;white-space:nowrap}.strata .lg i{display:inline-block;width:9px;height:9px;margin-right:3px;vertical-align:middle}</style>`
+    + `<div class="strata">${radios}${panes}<div class="meta">今週ここまで ${f(sd.total.actual)}・リセット時の見込み ${f(sd.total.projected)}／インフラ ${f(sd.infra.actual)} → 見込み ${f(sd.infra.projected)}（目安 ${sd.infra.budget}%）${over ? '・<b>目安を超える見込み</b>' : ''}</div>`
+    + `<div class="meta">見込みは曜日ごとの過去の実績に、今週の実績で補正を掛けて毎日出し直す。${k ? '% は送った週の % で $ を換算（測れていないセッションの分は比例で配る）' : '週の % がまだ無いので $ で出す'}</div></div>`;
 }

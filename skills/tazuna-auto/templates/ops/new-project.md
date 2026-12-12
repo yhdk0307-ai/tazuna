@@ -11,7 +11,8 @@
 
 1. **番号を確かめる**: `git fetch origin main && git checkout --detach origin/main`。`<hub>/registry.json` に `<P>` が無いこと、人の 1 文・プロジェクト名と番号が合うことを確かめる。既にあれば 2 を飛ばし、無い手順だけ行う（途中からやり直せる）。
 2. **登録**: `auto.mjs add-project <P> --name <name> --label <label> --purpose "<中身 1 行>" --paths "<持ち場の glob をカンマで>"`。書くのは registry（統括 `<P>-00`・rules は空）・`room.json` の持ち場・秘書向けの表（`secretary_primer.md`）・`mail/<P>/.keep`。`origin/main` から新しいブランチでこの変更だけの PR を出し、`auto.mjs add-project --check` が 0 なら人に聞かずにマージする（権限移譲 `merge-add-project`）。持ち場が他の P と重なるときは、その P の行を変える PR を別に出す（人の承認）。
-3. **受け取り箱**: `create_trigger` で「[Scheduled] <P> inbox」を作る。`create_new_session_on_fire: true`・`cron_expression: "CRON_TZ=Asia/Tokyo 40 7,18 * * *"`・指示文は「<hub>/ops/inbox.md を読んで、そのとおりに 1 回行う。<P> は <P>。」。モデルは Haiku（作った後に人がモデルを選ぶ画面がある環境では手順 4 のカードに入れる）。できた id を `auto.mjs add-project <P> --trigger trig_…` で `fire.json` に書き、2 と同じ検査でマージする。自分のセッション id（`get_session`）を `<hub>/threads/<P>-00.json` の `session` に書く（ステータスだけの PR）。
+3. **受け取り箱**: 今動いている受け取り箱と同じ形で作る。`<hub>/fire.json` の別の P の id を `get_trigger` で読み、指示文の P 番号だけを `<P>` に置き換えて、**このスレッドから** `create_trigger` で「[Scheduled] <P> inbox」を作る（結び付け先はこのスレッドのセッション＝既定。`cron_expression` は同じ `CRON_TZ=Asia/Tokyo 40 7,18 * * *`。指示文を一から書かない: 取り込み方・渡し方の直しが積み重なっているため）。モデルは Haiku（作る道具で選べなければ手順 4 のカードに入れる）。できた id を `auto.mjs add-project <P> --trigger trig_…` で `fire.json` に書き、2 と同じ検査でマージする。自分のセッション id（`get_session`）を `<hub>/threads/<P>-00.json` の `session` に書く（ステータスだけの PR）。
+   - 3 と 4 が済むまで、この P への連絡（返事の mail など）は起動用 URL で起こせず朝夕の回まで読まれない。`auto.mjs audit` が System Issues に「受け取り箱を起こせない」（id が無い／鍵が無い）を出し、`ring` も理由を出す。3 は待たずにその場で済ませる。
 4. **鍵のカード**（人の作業はここだけ）: ダッシュボードのカード（`<hub>/approvals/<p>-key.json`）と判断カードを 1 回で出す。中身は次の 1 枚:
    - 定期実行「[Scheduled] <P> inbox」の Edit 画面を開く（リンクを添える）
    - リポジトリにこのリポジトリを付ける（モデルが Haiku でなければ Haiku にする）

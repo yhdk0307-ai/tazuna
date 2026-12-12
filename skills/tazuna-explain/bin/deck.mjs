@@ -82,10 +82,11 @@ export async function reportToDeck(script, { base = '.', root = '.', engineDir, 
     cards.forEach((c, i) => {
       n += 1; const k = `${ch.sec.slice(0, 1)}${i + 1}`; const sid = `s_${k}`; const pid = `p_${k}`;
       contains('claim', node(pid, c.title, { kind: 'pillar' }));
-      const pts = arr(c.points);
+      const unlink = (t) => String(t ?? '').replace(/\[([^\]\n]+)\]\([^)\s]+\)/g, '$1');
+      const pts = [...arr(c.show), ...arr(c.points)].map(unlink);
       const figOk = c.figure && ctx.render;
       const sp = { kind: 'slide', layout: figOk ? 'figure_text' : ch.sec === 'results' ? 'summary' : 'message', minutes: 1 };
-      if (pts[0]) sp.lead = plain(pts[0]);
+      if (c.lead) sp.lead = plain(unlink(c.lead)); else if (pts[0]) sp.lead = plain(pts[0]);
       const notes = [...(chapter === 'paper' ? [] : arr(c.anim).map((a) => plain(a.say))), ...arr(c.path).map((p) => `実物: ${p}`), c.text ? plain(c.text) : ''].filter(Boolean);
       if (notes.length) sp.notes = notes.join('\n');
       contains(ch.id, node(sid, c.title, sp));

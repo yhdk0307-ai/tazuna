@@ -56,7 +56,7 @@
 | 文の箱の幅・図の大きさ | slide | `figure_ratio: 0.8`（0.2〜0.9） | 図＋説明の図の幅の割合。文の箱は残り（既定は設定の `figure_text_ratio`） |
 | 文を小さく | slide | `body_size: "caption"` | 図＋説明・図のみ・まとめの本体の文をキャプションの大きさに（小さな図を大きく見せるとき `figure_ratio` と一緒に） |
 | 部品を消す | text / figure | `hidden: true` | 正本には残し、どこにも描かない（`plan()` が外す） |
-| 注釈の差し替え・削除 | figure | `caption: "出典: …"`（`""` で出さない） | 図の下の注釈。無ければ図の名前（何を描く図か）を出す。赤ペンの `part: caption` で直せる |
+| 注釈の差し替え・削除 | figure | `caption: "出典: …"`（`""` で出さない） | 図の下の注釈。無ければ図の名前（何を描く図か）を出す。直接編集の `part: caption` で直せる |
 | 図の下の画像 | figure | `below_image: "figures/x.png"` | 図の下に画像（図の箱の下 4 割弱）→ その下に注釈 |
 | 小さな図を重ねる | figure | `inset: {image, corner: "br", size: 0.3}` | 図の箱の角（br / bl / tr / tl）に、箱の幅の size 倍の画像を枠つきで重ねる |
 | クリックで重ねる画像 | figure | `reveal: ["figures/a.png", …]` | 図の箱に重ね、送るたびに 1 枚ずつ出す（発表ビューは → で 1 枚ずつ・全部出たら次へ。PPTX は「クリックで表示」の動き） |
@@ -138,7 +138,7 @@
 | 優先度 | 意味 | 警告 |
 |---|---|---|
 | **要対応** | 出す前に必ず直す | `W_TODO`（未確定の印が残っている）`W_TITLE_MISSING` `W_COLUMNS`（列見出しの数が列の数と違う・空の見出し・無い列を指す文）`W_TIME`（時間の合計 ≠ 持ち時間）`W_SCRIPT_TIME`（原稿の字数から出した時間が持ち時間を超えた。1 分 `notes_chars_per_minute` 字・既定 300。印だけの行・「メモ:」の行は数えない） |
-| **確認** | 直すか、あえて崩すか決める | `W_TITLE_LONG` `W_LEAD_LONG`（結論の行の字数）`W_BODY_COUNT` `W_BODY_LONG` `W_COLUMN_HEAD_LONG`（列見出しの字数）`W_NOTES_LONG` `W_NO_FIGURE`（図＋説明・図のみで図が無い）`W_EMPTY_CHAPTER` `W_SECTION`（章立ての型に無い位置）`W_NO_FROM`（根拠がつながっていない）`W_TREE_DRIFT`（段 2 以降。スライドの題・本文・ノートのどれにも、つながった根拠の言葉がほとんど無い＝ツリーかスライドが古い。根拠 3 本以上を束ねるスライドは見ない）`W_CAPTION_DUP`（図の注釈が本文や図の中の文をほぼそのまま繰り返す。注釈は出典・注意書きだけ）`W_EMPTY_BULLET`（空の項目）`W_WORDING`（言い換え表 tazuna-wording の左の語。題・本文・結論・ノート・注・列見出し）。型の `rules` に挙げたときだけ: `W_TITLE_PAREN`（`no_paren_title`・題の括弧の注釈）`W_CAPTION_LONG`（`caption_two_lines`・図の下の注が 2 行超）`W_MATH_INLINE`（`math_typeset`・添え字やべき乗を地の文で書いた疑い。式は `props.math`）`W_MARK_MIX`（`one_mark_system`・❶ の印と ①・(1) などの別の番号が 1 ページに混在）。型 research は 4 つとも有効 |
+| **確認** | 直すか、あえて崩すか決める | `W_TITLE_LONG` `W_LEAD_LONG`（結論の行の字数）`W_BODY_COUNT` `W_BODY_LONG` `W_COLUMN_HEAD_LONG`（列見出しの字数）`W_NOTES_LONG` `W_NO_FIGURE`（図＋説明・図のみで図が無い）`W_EMPTY_CHAPTER` `W_SECTION`（章立ての型に無い位置）`W_SECTION_MISSING`（章立ての型の欠かせない章 `required` が無い）`W_NO_FROM`（根拠がつながっていない）`W_TREE_DRIFT`（段 2 以降。スライドの題・本文・ノートのどれにも、つながった根拠の言葉がほとんど無い＝ツリーかスライドが古い。根拠 3 本以上を束ねるスライドは見ない）`W_CAPTION_DUP`（図の注釈が本文や図の中の文をほぼそのまま繰り返す。注釈は出典・注意書きだけ）`W_EMPTY_BULLET`（空の項目）`W_WORDING`（言い換え表 tazuna-wording の左の語。題・本文・結論・ノート・注・列見出し）。型の `rules` に挙げたときだけ: `W_TITLE_PAREN`（`no_paren_title`・題の括弧の注釈）`W_CAPTION_LONG`（`caption_two_lines`・図の下の注が 2 行超）`W_MATH_INLINE`（`math_typeset`・添え字やべき乗を地の文で書いた疑い。式は `props.math`）`W_MARK_MIX`（`one_mark_system`・❶ の印と ①・(1) などの別の番号が 1 ページに混在）。型 research は 4 つとも有効 |
 | **参考** | 知っておけばよい | `W_UNUSED_EVIDENCE`（その根拠・要素も、その下の要素も、どのスライドからも使われていない。枝の根元にだけ出す）`W_TREE_DEEP`（構成ツリーが 8 段を超えた。主張が 0 段目）`W_STAGE_MISSING`（`project.tazuna.stage` が無い） |
 
 - `W_NO_FROM` は根拠を求めない所では**出さない**: レイアウトの `expects_from: false`（表紙・章扉・まとめ）、章立ての型の `no_from_sections`（例: 表紙・自己紹介・行動喚起の章）、
@@ -167,28 +167,47 @@
 描いた要素はすべて `data-id` = ノードの id を持つ。スライドのタイトル・ノートはスライドの id ＋ `data-part="title|notes"`、
 予備スライドは元のスライドの id ＋ `data-appendix="A1"`。列見出しはスライドの id ＋ `data-part="column-N"`、3 列の列全体は `data-part="col-N"`（指摘だけ）。
 図は画像があれば同じ画像（`figures/`）、無ければ種類とキャプションの枠を描く。**❶❷❸ は画像の無い枠にだけ描き、画像には重ねない**（印は画像の中にある。PPTX も同じ）。
-文言ではない要素（発表者・警告・提案・目次の見出し `data-part="header"` など）は `data-part` で分ける（赤ペンでは指摘だけ。下の「見ながら直す」）。
+文言ではない要素（発表者・警告・提案・目次の見出し `data-part="header"` など）は `data-part` で分ける（直接編集では付箋だけ。下の「見ながら直す」）。
 
-## 見ながら直す（段 4）— 赤ペンと --apply
+## 見ながら直す（段 4）— ページの直接編集と --apply
 
-確認ビュー `review.html`（既定で入）と発表ビュー `present.html`（右下の ✎ で入・切）に赤ペンが入っている。
+発表ビュー `present.html` と確認ビュー `review.html` は、開いたその場で PowerPoint と同じ手つきで直せる（部品は `page_edit.js`・`page_edit.css`。説明ページ・技術レポートと共通）。
 
 ```
-要素をタップ（スライド・タイトル・箇条書き 1 行・図・章名・ノート）→ 下に板
-  ├ 指摘を書く        … どこが・なぜ気になるか（kind: comment）
-  ├ 書き換える        … 文言をその場で書き換え（kind: edit。文言を持つ要素だけ）
-  └ スライド全体に指摘 … part: slide
-→ 指摘リスト（端末の localStorage に deck ごとに残る・1 件ずつ取り消し・全部消す）
-→ 🤖 AI に渡す: 依頼文をコピー。コピーできない所では選んでコピーできる欄を出す（ダウンロードには頼らない）
+クリック          … 箱を選ぶ（枠と角のつまみ）。スライドは送らない
+ドラッグ          … 動かす。角のつまみで大きさ。他の箱の端・中心とスライドの端・中心にそろう線（Alt で切る）。Shift＋矢印で 0.5% ずつ
+ダブルクリック    … その場で文字を直す（スマホは長押し・選んで Enter / F2 でも）。Enter で確定・Esc で取り消し（ノートは Ctrl+Enter）
+💬 付箋 → 箱を押す … その箱への付箋。箱の外（余白）を押すとスライド全体への付箋。「AI へ」か「メモ（自分用・送らない）」
+右上の「直し N」  … 一覧（未送信 → 送信済み 時刻 → 反映済み）。「AI に送る」でまだの分をまとめて 1 回で送る
+Ctrl+Z            … 最後の未送信の直しを戻す
+発表ビューだけ    … 端に寄せると ◁ ▷・← → で送る・「▶ 発表」で掴む・書くを止めて、どこを押しても次へ（Esc で戻る）
 ```
 
-指摘リスト（どの環境でも同じ形。🤖 の依頼文の ```json の中身）:
+直しは端末の localStorage に deck ごとに残る。受け口（`window.lifeReply`）があれば「AI に送る」で届き（記録の種類 `page-edit`）、無い所では依頼文をコピーして AI に貼る。届いた記録は、受け取り箱の道具が正本の場所から担当（プロジェクトとスレッド）を決めてその箱へ置き、担当を起こす（数分）。担当が正本へ入れて作り直すと一覧に「反映済み」と出る。
+作り直したページを開くと、正本がもうその値になった直しは「反映済み」になる（付箋は、送った後に正本が変わったら反映済み）。
+
+送る直しの形（どの環境でも同じ。依頼文の ```json の中身。前の形の `{"deck", items: [{kind: "comment"|"regen"}]}` も読む）:
 
 ```jsonc
-{"deck": "<deck.json のパス（リポジトリ直下から）>", "items": [
-  {"id": "t04a", "part": "name",  "kind": "edit",    "before": "旧", "after": "新", "where": "4 枚目"},
-  {"id": "s05",  "part": "slide", "kind": "comment", "before": "…", "comment": "…",   "where": "5 枚目"}]}
+{"page": "<deck.json のパス（リポジトリ直下から）>", "items": [
+  {"kind": "edit",  "id": "t04a", "part": "name", "before": "旧", "after": "新", "where": "4 枚目"},
+  {"kind": "place", "id": "f_flow", "part": "name", "slide": "s04", "place": {"x": 8.9, "y": 24.5, "w": 40, "h": 50}},
+  {"kind": "ask",   "id": "t04b", "part": "name", "slide": "s04", "text": "体裁の手間を数字で"},
+  {"kind": "ask",   "part": "slide", "slide": "s04", "text": "結論を先に"}]}
 ```
+
+### 人が動かした位置（スライドの `props.place`）
+
+```jsonc
+"props": { "kind": "slide", …,
+  "place": { "f_flow": {"x": 8.9, "y": 24.5, "w": 40, "h": 50},     // "<id>"（part が name）か "<id>#<part>"（例 "s04#title"）
+             "s04#title": {"x": 10, "y": 5, "w": 60, "h": 12} } }   // 値はスライドの幅・高さに対する %
+```
+
+- スライドごとに持つ（同じ章名を別のスライドで動かしても、ほかのスライドは変わらない）。無ければ今どおり自動で置く
+- HTML: その要素を `position:absolute` でその位置に置き、元の場所には見えない写し（`tz-spacer`）を残す（ほかの箱がずれない）
+- PPTX: 名前が `<id>:<part>` の図形をその箱へ。`<id>` なら名前が `<id>` か `<id>:…` の図形をまとめて縦横の比を保ったまま箱の中へ。箇条書きの 1 行なら、その段落だけを同じ形の枠に写して箱へ置き、元の枠から外す
+- 動かせるのはスライドの直下の箱（章名・タイトル・結論 1 行・箇条書きの 1 行・図）。列（比較・3 列）や図の中の箱は動かさない
 
 | part | 指すもの | 書き換え |
 |---|---|---|
@@ -197,16 +216,17 @@
 | `notes` | スライドの `props.notes` | ○ |
 | `lead` | スライドの `props.lead`（結論 1 行） | ○ |
 | `column-0` / `column-1` / `column-2` | 比較・3 列の列見出し（`props.columns`） | ○ |
-| `col-0` / `col-1` / `col-2` | 3 列の列全体 | 指摘だけ |
-| `slide` | スライド全体 | 指摘だけ |
-| `who` `brief` `warning` `proposal` `appendix` | 発表者・ブリーフ・警告・提案・予備の見出し | 指摘だけ |
+| `col-0` / `col-1` / `col-2` | 3 列の列全体 | 付箋だけ |
+| `slide` | スライド全体 | 付箋だけ |
+| `who` `brief` `warning` `proposal` `appendix` | 発表者・ブリーフ・警告・提案・予備の見出し | 付箋だけ |
 
-`before` は表示ではなく HTML に埋め込んだ正本の文から取る（❶ などの飾りが混ざらない）。作り直した後に開くと、正本がもう `after` になっている書き換えは反映済みとして一覧から外れ、`before` が合わなくなったものには印が付く。
+`before` は表示ではなく HTML に埋め込んだ正本の文から取る（❶ などの飾りが混ざらない）。
 
-`build.py <deck.json> --apply <file|->`（`-` は標準入力。🤖 でコピーした依頼文をそのまま渡してもよい）:
+`build.py <deck.json> --apply <file|->`（`-` は標準入力。コピーした依頼文をそのまま渡してもよい）:
 
 - `edit` を**そのまま**入れる（空白・記号も変えない）。1 件でも id が無い・`before` が今の正本と違う・part が合わないなら、**何も書かずに**終了コード 4（どれが違うかを出す）
-- `comment` は正本に入れず、一覧として出す（AI が提案にするか返答で答える）
+- `place` はそのスライドの `props.place` に書く（値の範囲を確かめる）
+- `ask`（付箋）と前の形の `comment`・`regen` は正本に入れず、一覧として出す（AI がその所を指示どおりに直す。人が直した文〔`props.human`〕は触らない）
 - 入れたら `--sync-views` 付きで作り直す（`--pptx` を付ければ PPTX も）
 - 図ツールの「正本に反映」の差分（`{"source", "changes"}`・図エンジンの GRAPH_CONTRACT.md §64）も読む。入れるのは単純なものだけ
   （`label` / `set name` → graph の `name`・`set props.*`・`move` / `resize` → 図の箱・`adopt` → `proposal` を外す・`reject` → ノードと線を消す。子を持つ提案は除く）。

@@ -7,6 +7,8 @@
 <style>
 :root{--paper:#FFFFFF;--canvas:#F7F6F3;--ink:#111111;--muted:#787774;--line:#EAEAEA;--accent:#9F2F2D;--warn-bg:#FDEBEC;--todo-bg:#FFE766;--font-head:"Yu Gothic UI","Yu Gothic","Hiragino Kaku Gothic ProN",Meiryo,"Noto Sans JP",sans-serif;--font-body:"Yu Gothic UI","Yu Gothic","Hiragino Kaku Gothic ProN",Meiryo,"Noto Sans JP",sans-serif;--font-mono:"IBM Plex Mono","SF Mono",ui-monospace,monospace;--fs-cover:4.1667cqw;--fs-heading:2.5000cqw;--fs-title:2.0833cqw;--fs-body:1.6667cqw;--fs-caption:1.2500cqw;--fs-numeral:3.7500cqw;--fig-ratio:0.7;--text-ratio:0.3}
 
+.tz-placed{position:absolute!important;margin:0!important;box-sizing:border-box;z-index:2}
+.tz-spacer{visibility:hidden!important;pointer-events:none!important}
 *{box-sizing:border-box;margin:0;padding:0}
 .frame{width:100%}
 .tz-todo{background:var(--todo-bg);color:var(--ink);border-radius:2px;box-shadow:0 0 0 .12em var(--todo-bg)}
@@ -238,6 +240,8 @@
 .views a{color:var(--muted);text-decoration:none;border-bottom:1px solid transparent}
 .views a[aria-current]{color:var(--ink);border-bottom-color:var(--ink)}
 .views [hidden]{display:none}
+.views .sep{color:var(--line)}
+.views a.off{color:var(--line);border-bottom:1px dashed var(--line)}
 .pptx-hint{font-size:11px;color:var(--muted);white-space:normal;max-width:32em}
 
 html,body{height:100%;background:var(--canvas);overflow:hidden}
@@ -257,45 +261,80 @@ html,body{height:100%;background:var(--canvas);overflow:hidden}
   .slide{border:0}
   .hud{display:none}
 }
+/* ページの直接編集（page_edit.js）の見た目。資料の発表・確認ビュー、説明ページ、技術レポートで共通。 */
+.tz-ui,.tz-ui *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+.tz-ui{font-family:var(--font-body,system-ui,sans-serif);color:var(--ink,#222);line-height:1.5;font-size:14px}
+.tz-ui button{font:inherit;font-size:13px;min-height:36px;padding:6px 12px;border:1px solid var(--line,#ccc);border-radius:6px;background:var(--paper,#fff);color:var(--ink,#222);cursor:pointer}
+.tz-ui button.pri{background:var(--ink,#222);color:var(--paper,#fff);border-color:var(--ink,#222)}
+.tz-ui button.on{background:var(--ink,#222);color:var(--paper,#fff);border-color:var(--ink,#222)}
+.tz-ui button.dan{color:var(--accent,#c33)}
+.tz-ui button:disabled{opacity:.45;cursor:default}
+/* 右上の道具 */
+.tz-tools{position:fixed;top:10px;right:10px;z-index:70;display:flex;gap:6px;align-items:center}
+.tz-tools .cnt b{font-family:var(--font-mono,monospace);font-weight:700}
+.tz-tools .cnt.unsent{border-color:var(--accent,#c33)}
+.tz-tools .cnt.unsent b{color:var(--accent,#c33)}
+.tz-show .tz-tools .edit-only{display:none}
+/* 選んだ箱・動かす */
+.tz-overlay{position:fixed;left:0;top:0;width:0;height:0;z-index:65;pointer-events:none}
+.tz-selbox{position:fixed;outline:2px solid var(--accent,#0a7);outline-offset:2px;pointer-events:none}
+.tz-handle{position:fixed;width:12px;height:12px;margin:-6px 0 0 -6px;background:var(--paper,#fff);border:2px solid var(--accent,#0a7);border-radius:2px;pointer-events:auto;touch-action:none}
+.tz-handle[data-h="nw"],.tz-handle[data-h="se"]{cursor:nwse-resize}
+.tz-handle[data-h="ne"],.tz-handle[data-h="sw"]{cursor:nesw-resize}
+.tz-guide{position:fixed;background:#e0627a;pointer-events:none}
+.tz-guide.v{width:1px}
+.tz-guide.h{height:1px}
+.tz-movable{cursor:move}
+.tz-placed{position:absolute!important;margin:0!important;box-sizing:border-box;z-index:2}
+.tz-spacer{visibility:hidden!important;pointer-events:none!important}
+.tz-dragging{opacity:.85;user-select:none;-webkit-user-select:none}
+.tz-changed{box-shadow:inset 0 -3px 0 var(--accent,#c33)}
+.tz-inl{outline:2px solid var(--accent,#0a7);outline-offset:1px;background:var(--paper,#fff);cursor:text;white-space:pre-wrap}
+.tz-show .tz-movable{cursor:default}
+/* 付箋 */
+.tz-sticky-mode,.tz-sticky-mode *{cursor:copy!important}
+.tz-pin{position:absolute;z-index:6;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50% 50% 50% 4px;background:#f5d64e;border:1px solid #c9a915;color:#5a4a00;font:700 12px/24px var(--font-mono,monospace);text-align:center;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.tz-pin.memo{background:#fff6c8}
+.tz-pin.sent{opacity:.6}
+.tz-show .tz-pin{display:none}
+.tz-note{position:fixed;z-index:80;width:min(300px,calc(100vw - 20px));background:#fff8cf;border:1px solid #d9c46a;border-radius:6px;padding:10px;box-shadow:0 4px 18px rgba(0,0,0,.18);color:#222}
+.tz-note .hd{font-size:12px;color:#6b5c10;margin-bottom:6px}
+.tz-note textarea{width:100%;min-height:84px;font:15px/1.5 var(--font-body,system-ui,sans-serif);border:1px solid #d9c46a;border-radius:4px;padding:6px 8px;background:#fffdf0;color:#222}
+.tz-note .seg{display:flex;gap:4px;margin:6px 0}
+.tz-note .seg button{flex:1;min-height:30px;padding:3px 6px;font-size:12px}
+.tz-note .row{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
+/* 直しの一覧 */
+.tz-panel{position:fixed;top:56px;right:10px;z-index:75;width:min(420px,calc(100vw - 20px));max-height:calc(100dvh - 120px);overflow:auto;background:var(--paper,#fff);border:1px solid var(--line,#ccc);border-radius:8px;padding:12px;box-shadow:0 6px 24px rgba(0,0,0,.16)}
+.tz-panel[hidden],.tz-note[hidden]{display:none}
+.tz-panel .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
+.tz-panel .hd small{color:var(--muted,#888)}
+.tz-panel ul{list-style:none;margin:0;padding:0}
+.tz-panel li{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line,#eee);font-size:13px}
+.tz-panel li .bd{flex:1;min-width:0;word-break:break-word}
+.tz-panel li .wh{color:var(--muted,#888);font-family:var(--font-mono,monospace);font-size:11px;margin-right:4px}
+.tz-panel li del{color:var(--muted,#888)}
+.tz-panel li .st{flex:none;font-size:11px;white-space:nowrap;padding-top:2px}
+.tz-panel li .st.unsent{color:var(--accent,#c33)}
+.tz-panel li .st.sent{color:var(--muted,#888)}
+.tz-panel li .st.done{color:#0a7}
+.tz-panel li .st.memo{color:var(--muted,#888)}
+.tz-panel li button{flex:none;min-height:26px;padding:2px 8px;font-size:11px}
+.tz-panel .msg{font-size:13px;margin:8px 0;padding:6px 8px;border-radius:4px;background:var(--canvas,#f6f6f6)}
+.tz-panel .msg.ng{color:var(--accent,#c33)}
+.tz-panel .row{display:flex;gap:6px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+.tz-panel textarea{width:100%;min-height:30vh;font:12px/1.5 var(--font-mono,monospace)}
+/* 発表ビューの端の ◁ ▷ */
+.tz-edge{position:fixed;top:0;bottom:40px;width:72px;z-index:40;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .15s;pointer-events:none}
+.tz-edge.l{left:0}
+.tz-edge.r{right:0}
+.tz-edge.near,.tz-edge:focus-within{opacity:1}
+.tz-edge.near button{pointer-events:auto}
+.tz-edge button{width:44px;height:64px;border-radius:8px;border:1px solid var(--line,#ccc);background:color-mix(in srgb,var(--paper,#fff) 85%,transparent);color:var(--ink,#222);font-size:22px;cursor:pointer}
+@media (hover:none){.tz-edge{display:none}}
+@media print{.tz-ui,.tz-pin,.tz-overlay,.tz-edge{display:none!important}.tz-changed{box-shadow:none!important}}
+.tz-panel textarea.tz-out{display:block;width:100%;box-sizing:border-box;min-height:8em;max-height:40vh;overflow:auto;resize:vertical;font:12px/1.5 var(--font-mono,monospace);margin:8px 0 4px}
 
-.tz-on [data-id]{cursor:pointer}
-.tz-on,.tz-on *,.tz-ui,.tz-ui *{-webkit-tap-highlight-color:transparent}
-.tz-sel{outline:2px dashed var(--accent)!important;outline-offset:2px}
-.tz-ed{outline:2px solid var(--accent);outline-offset:1px;background:var(--warn-bg)}
-.tz-cm{box-shadow:inset 0 -3px 0 var(--accent)}
-.tz-inl{outline:2px solid var(--accent);outline-offset:1px;background:var(--paper);cursor:text}
-section.slide.tz-cm,article.rv.tz-cm{box-shadow:0 0 0 2px var(--accent)}
-.tz-ui{font-family:var(--font-body);color:var(--ink);line-height:1.5;font-size:15px}
-.tz-ui button{font:inherit;font-size:14px;min-height:44px;min-width:44px;padding:8px 14px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);cursor:pointer}
-.tz-ui button.pri{background:var(--ink);color:var(--paper);border-color:var(--ink)}
-.tz-ui button.dan{color:var(--accent)}
-.tz-bar{position:fixed;right:12px;bottom:12px;z-index:50;display:flex;gap:8px;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 2px 12px rgba(0,0,0,.08)}
-.tz-bar .cnt{font-family:var(--font-mono);font-size:12px;color:var(--muted);padding:0 4px}
-.tz-off .tz-bar .on-only{display:none}
-.tz-sheet{position:fixed;left:0;right:0;bottom:0;z-index:60;max-height:72vh;overflow:auto;background:var(--paper);border-top:2px solid var(--ink);padding:14px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px rgba(0,0,0,.12)}
-.tz-sheet[hidden]{display:none}
-.tz-sheet .hd{font-size:13px;color:var(--muted);margin-bottom:6px}
-.tz-sheet .hd b{color:var(--ink)}
-.tz-sheet .q{font-size:14px;border-left:3px solid var(--line);padding:2px 10px;margin:6px 0 10px;white-space:pre-wrap;word-break:break-word;max-height:6.5em;overflow:auto}
-.tz-sheet .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.tz-sheet textarea{width:100%;min-height:96px;font:16px/1.5 var(--font-body);color:var(--ink);background:var(--paper);border:1px solid var(--muted);border-radius:6px;padding:8px 10px;box-sizing:border-box}
-.tz-sheet textarea[readonly]{font:12px/1.5 var(--font-mono);min-height:40vh;user-select:text;-webkit-user-select:text}
-.tz-sheet .msg{font-size:13px;margin:4px 0 8px}
-.tz-sheet .msg.ng{color:var(--accent)}
-.tz-list{list-style:none;margin:6px 0 0;padding:0}
-.tz-list li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
-.tz-list .no{flex:none;font-family:var(--font-mono);font-size:12px;color:var(--muted);min-width:1.8em;padding-top:2px}
-.tz-list .bd{flex:1;min-width:0;word-break:break-word}
-.tz-list .k{font-family:var(--font-mono);font-size:11px;border:1px solid var(--line);border-radius:3px;padding:0 5px;margin-right:6px;color:var(--muted)}
-.tz-list .k.edit{color:var(--accent);border-color:var(--accent)}
-.tz-list .sent{color:var(--muted);font-size:12px;margin-left:6px}
-.tz-list del{color:var(--muted)}
-.tz-list .stale{color:var(--accent);font-size:12px}
-.tz-list button{flex:none}
-body.tz-pad{padding-bottom:84px}
-@media print{.tz-ui{display:none!important}.tz-sel,.tz-ed,.tz-cm{outline:0!important;box-shadow:none!important;background:none!important}}
-
-.tz-bar{bottom:48px}
+.tz-panel{max-height:calc(100dvh - 110px)}
 
 </style>
 </head>
@@ -315,9 +354,551 @@ body.tz-pad{padding-bottom:84px}
 <div class="frame" data-label="13"><section class="slide L-summary" data-id="s11" data-no="13"><div class="in"><p class="s-sec" data-id="ch_next">結論と次の一手</p><h2 class="s-title" data-id="s11" data-part="title">来月から 2 本で本運用を始めたい</h2><div class="s-body"><ul class="pts"><li class="" data-id="t11a">作成時間は 4 分の 1 にできる</li><li class="" data-id="t11b">所見は人が書く形を残す</li><li class="r-hi" data-id="t11c">来月から 2 本で本運用し、3 か月後に報告する</li></ul></div></div></section></div>
 <div class="frame" data-label="A1"><section class="slide L-appendix L-figure_text" data-id="s07" data-appendix="A1"><div class="in"><p class="s-sec" data-id="s07" data-part="appendix">予備 A1 ・ 本編 7 枚目の補足</p><h2 class="s-title" data-id="s07" data-part="title">集計から下書きまでをスクリプトで作る</h2><div class="s-body"><ul class="pts"><li data-id="t07d"><span class="role">［別案］</span><span>表計算のマクロだけで作る案も比べた。直せる人が限られるので見送った</span></li></ul></div></div></section></div>
 <div class="frame" data-label="A2"><section class="slide L-appendix L-figure_text" data-id="s09" data-appendix="A2"><div class="in"><p class="s-sec" data-id="s09" data-part="appendix">予備 A2 ・ 本編 9 枚目の補足</p><h2 class="s-title" data-id="s09" data-part="title">試行 2 か月で作成時間は 4 分の 1 になった</h2><div class="s-body"><figure class="fig ph" data-id="f_screen"><div class="fig-box"><span class="fig-kind">写真を貼る</span></div><figcaption>下書き画面の例</figcaption></figure><ul class="pts"><li data-id="t09d"><span class="role">［補足］</span><span>試行の対象は月次レポート 2 本だけ</span></li></ul></div></div></section></div></main>
-<div class="hud"><span><nav class="views"><a href="present.html" aria-current="page">発表</a><a href="review.html">確認</a><a href="list.html">一覧</a><a href="read.html">読み上げ</a><a href="script.html">原稿</a></nav></span><span class="mid"><button id="prev" type="button" aria-label="前へ">←</button><span id="cnt"></span><button id="next" type="button" aria-label="次へ">→</button></span><span class="hint">← → / タップで送る</span></div>
-<script type="application/json" id="tz-redpen">{"deck": "tools/tazuna/docs/examples/sample_talk/deck.json", "project": "DECK-sample-talk", "title": "定型レポート作成を半自動化する提案", "on": false, "src": {"deck#name": "定型レポート作成を半自動化する提案", "claim#name": "月次の定型レポートは、半自動化で作成時間を 4 分の 1 にできる", "p1#name": "いまの作成は、転記と体裁調整に時間を取られている", "e1#name": "月 20 時間のうち 14 時間が転記と体裁調整（作業記録 3 か月分）", "e2#name": "転記ミスによる手戻りが毎月 2〜3 件ある", "p2#name": "集計と定型文はスクリプトで作れる", "e3#name": "入力は 3 つの表計算ファイルに、決まった形で揃っている", "e4#name": "定型文の 8 割は、前月の文の数字を差し替えたもの", "p3#name": "試行で効果と限界を確かめた", "e5#name": "2 か月の試行で、作成時間は 20 時間から 5 時間に減った", "e6#name": "判断を含む所見の欄は、人が書く必要が残った", "e7#name": "他の部署の週次レポートにも同じ形が使えるかを調べる", "ch_cover#name": "表紙", "ch_overview#name": "概要", "ch_background#name": "背景：いまの作り方の課題", "ch_purpose#name": "目的", "ch_method#name": "方法：半自動化の仕組み", "ch_result#name": "結果：2 か月の試行", "ch_discussion#name": "考察", "ch_next#name": "結論と次の一手", "s01#title": "定型レポート作成を半自動化する提案", "s01#notes": "業務企画グループから、月次レポートの作り方を変える提案をします。", "t01#name": "月次レポートの作成時間を 4 分の 1 に", "s02#title": "今日の話の流れ", "s02#notes": "課題、仕組み、試行の結果、次の一手の順に話します。", "s03#title": "月 20 時間の作成作業を 5 時間に減らせる", "s03#notes": "結論から言います。2 か月試した結果、作成時間は 4 分の 1 になりました。", "t03#name": "2 か月の試行で実際に測った値です", "s04#title": "作成時間の 7 割は転記と体裁調整に消えている", "s04#notes": "いまの作り方を 3 つの工程に分けて、それぞれにかかった時間を測りました。", "f_flow#name": "いまの作成手順（3 工程）", "t04a#name": "3 つの表から数字を手で写す", "t04b#name": "グラフと表の体裁を毎月整える", "t04c#name": "頭を使うのは最後の所見だけ", "t04d#name": "作業記録 3 か月分を工程ごとに集計した結果による。", "s05#title": "転記ミスの手戻りが毎月続いている", "s05#notes": "手戻りは毎月 2〜3 件。1 件あたり半日ほどかかっています。", "f_hours#name": "月別の作業時間と手戻り件数（直近 6 か月）", "t05#name": "手戻りは提出した後に見つかったものだけを数えている。", "s06#title": "人は所見を書くことだけに時間を使う", "s06#notes": "目的は時間を減らすことそのものではなく、考える仕事に時間を回すことです。", "t06#name": "転記と体裁はスクリプトに任せる", "s07#title": "集計から下書きまでをスクリプトで作る", "s07#notes": "仕組みは 3 段です。読み込み、下書き、人の仕上げ。", "f_arch#name": "半自動化の流れ（読み込み → 下書き → 人の仕上げ）", "t07a#name": "3 つの表を読み込んで集計する", "t07b#name": "前月の文の数字を差し替えて下書きにする", "t07c#name": "人は下書きを読み、所見を書き足す", "t07d#name": "表計算のマクロだけで作る案も比べた。直せる人が限られるので見送った", "s08#title": "手作業の工程は 4 つから 2 つに減る", "s08#notes": "左がいま、右が半自動化の後です。人に残るのは確認と所見だけです。", "s08#column-0": "いま", "s08#column-1": "半自動化の後", "t08a#name": "転記と集計", "t08b#name": "グラフと表の体裁調整", "t08c#name": "所見の執筆と見直し", "t08d#name": "下書きの確認", "t08e#name": "所見の執筆", "s09#title": "試行 2 か月で作成時間は 4 分の 1 になった", "s09#notes": "試行は 9 月と 10 月の 2 回。どちらも 5 時間前後で収まりました。", "f_trial#name": "試行前後の作成時間（時間 / 月）", "t09a#name": "20 時間から 5 時間に減った", "t09b#name": "転記ミスによる手戻りは 0 件", "t09c#name": "数字を写す工程がなくなったので、写し間違いが起きようがない。", "f_screen#name": "下書き画面の例", "t09d#name": "試行の対象は月次レポート 2 本だけ", "s10#title": "判断を含む所見の欄は自動化せず、人が書く部分としてはっきり残すべきだ", "s10#notes": "所見まで自動で書くと、読む人が中身を信用しなくなります。", "t10#name": "自動で書いた所見は、読み手の信頼を下げる", "s12#title": "本運用では対象・分担・確認の 3 点を先に決める", "s12#notes": "本運用に入る前に、決めておくことが 3 つあります。どれも試行の 2 か月で、決めておかないと迷った所です。", "s12#column-0": "対象を絞る", "s12#column-1": "分担を決める", "s12#column-2": "確認を残す", "t12a#name": "入力の形が決まった 2 本だけ", "t12b#name": "形が変わる表は対象にしない", "t12c#name": "数字と体裁はスクリプトが作る", "t12d#name": "所見は担当者が書く", "t12e#name": "提出前に下書きを読み合わせる", "t12f#name": "差し替えた数字を元の表と照合", "t12g#name": "決めた範囲の外は、これまでどおり手で作る", "t12h#name": "読み合わせは試行中に 2 回、数字の取り違えを見つけている。", "s13#title": "本運用は 3 か月で、始める・測る・決めるの順に進める", "s13#notes": "本運用は 3 段階で進めます。順番に意味があるので、前の段が終わってから次へ進みます。", "s13#column-0": "2 本で始める", "s13#column-1": "毎月測る", "s13#column-2": "報告して決める", "t13a#name": "来月から月次レポート 2 本で使う", "t13b#name": "作成時間と手戻りを毎月記録する", "t13c#name": "3 か月後に結果を部内で報告する", "t13d#name": "対象を広げるかはそこで決める", "t13e#name": "うまくいかなければ、手作業にいつでも戻せる", "s11#title": "来月から 2 本で本運用を始めたい", "s11#notes": "お願いは 1 つです。来月から 2 本で本運用を始めさせてください。", "t11a#name": "作成時間は 4 分の 1 にできる", "t11b#name": "所見は人が書く形を残す", "t11c#name": "来月から 2 本で本運用し、3 か月後に報告する", "t11p#name": "他の部署向けの説明会を開く"}, "kinds": {"deck": "資料", "claim": "主張", "p1": "柱", "e1": "根拠", "e2": "根拠", "p2": "柱", "e3": "根拠", "e4": "根拠", "p3": "柱", "e5": "根拠", "e6": "根拠", "e7": "根拠", "ch_cover": "章", "ch_overview": "章", "ch_background": "章", "ch_purpose": "章", "ch_method": "章", "ch_result": "章", "ch_discussion": "章", "ch_next": "章", "s01": "スライド", "t01": "文", "s02": "スライド", "s03": "スライド", "t03": "文", "s04": "スライド", "f_flow": "図", "t04a": "文", "t04b": "文", "t04c": "文", "t04d": "文", "s05": "スライド", "f_hours": "図", "t05": "文", "s06": "スライド", "t06": "文", "s07": "スライド", "f_arch": "図", "t07a": "文", "t07b": "文", "t07c": "文", "t07d": "文", "s08": "スライド", "t08a": "文", "t08b": "文", "t08c": "文", "t08d": "文", "t08e": "文", "s09": "スライド", "f_trial": "図", "t09a": "文", "t09b": "文", "t09c": "文", "f_screen": "図", "t09d": "文", "s10": "スライド", "t10": "文", "s12": "スライド", "t12a": "文", "t12b": "文", "t12c": "文", "t12d": "文", "t12e": "文", "t12f": "文", "t12g": "文", "t12h": "文", "s13": "スライド", "t13a": "文", "t13b": "文", "t13c": "文", "t13d": "文", "t13e": "文", "s11": "スライド", "t11a": "文", "t11b": "文", "t11c": "文", "t11p": "文"}}</script>
+<div class="hud"><span><nav class="views"><a href="present.html" aria-current="page">発表</a><a href="review.html">確認</a><a href="list.html">一覧</a><a href="read.html">読み上げ</a><a href="script.html">原稿</a></nav></span><span class="mid"><button id="prev" type="button" aria-label="前へ">←</button><span id="cnt"></span><button id="next" type="button" aria-label="次へ">→</button></span><span class="hint">← → / 端の ◁ ▷ で送る・▶ 発表</span></div><div class="tz-edge l"><button type="button" data-dir="prev" aria-label="前へ">◁</button></div><div class="tz-edge r"><button type="button" data-dir="next" aria-label="次へ">▷</button></div>
+<script type="application/json" id="tz-edit">{"page": "tools/tazuna/docs/examples/sample_talk/deck.json", "project": "DECK-sample-talk", "title": "定型レポート作成を半自動化する提案", "src": {"deck#name": "定型レポート作成を半自動化する提案", "claim#name": "月次の定型レポートは、半自動化で作成時間を 4 分の 1 にできる", "p1#name": "いまの作成は、転記と体裁調整に時間を取られている", "e1#name": "月 20 時間のうち 14 時間が転記と体裁調整（作業記録 3 か月分）", "e2#name": "転記ミスによる手戻りが毎月 2〜3 件ある", "p2#name": "集計と定型文はスクリプトで作れる", "e3#name": "入力は 3 つの表計算ファイルに、決まった形で揃っている", "e4#name": "定型文の 8 割は、前月の文の数字を差し替えたもの", "p3#name": "試行で効果と限界を確かめた", "e5#name": "2 か月の試行で、作成時間は 20 時間から 5 時間に減った", "e6#name": "判断を含む所見の欄は、人が書く必要が残った", "e7#name": "他の部署の週次レポートにも同じ形が使えるかを調べる", "ch_cover#name": "表紙", "ch_overview#name": "概要", "ch_background#name": "背景：いまの作り方の課題", "ch_purpose#name": "目的", "ch_method#name": "方法：半自動化の仕組み", "ch_result#name": "結果：2 か月の試行", "ch_discussion#name": "考察", "ch_next#name": "結論と次の一手", "s01#title": "定型レポート作成を半自動化する提案", "s01#notes": "業務企画グループから、月次レポートの作り方を変える提案をします。", "t01#name": "月次レポートの作成時間を 4 分の 1 に", "s02#title": "今日の話の流れ", "s02#notes": "課題、仕組み、試行の結果、次の一手の順に話します。", "s03#title": "月 20 時間の作成作業を 5 時間に減らせる", "s03#notes": "結論から言います。2 か月試した結果、作成時間は 4 分の 1 になりました。", "t03#name": "2 か月の試行で実際に測った値です", "s04#title": "作成時間の 7 割は転記と体裁調整に消えている", "s04#notes": "いまの作り方を 3 つの工程に分けて、それぞれにかかった時間を測りました。", "f_flow#name": "いまの作成手順（3 工程）", "t04a#name": "3 つの表から数字を手で写す", "t04b#name": "グラフと表の体裁を毎月整える", "t04c#name": "頭を使うのは最後の所見だけ", "t04d#name": "作業記録 3 か月分を工程ごとに集計した結果による。", "s05#title": "転記ミスの手戻りが毎月続いている", "s05#notes": "手戻りは毎月 2〜3 件。1 件あたり半日ほどかかっています。", "f_hours#name": "月別の作業時間と手戻り件数（直近 6 か月）", "t05#name": "手戻りは提出した後に見つかったものだけを数えている。", "s06#title": "人は所見を書くことだけに時間を使う", "s06#notes": "目的は時間を減らすことそのものではなく、考える仕事に時間を回すことです。", "t06#name": "転記と体裁はスクリプトに任せる", "s07#title": "集計から下書きまでをスクリプトで作る", "s07#notes": "仕組みは 3 段です。読み込み、下書き、人の仕上げ。", "f_arch#name": "半自動化の流れ（読み込み → 下書き → 人の仕上げ）", "t07a#name": "3 つの表を読み込んで集計する", "t07b#name": "前月の文の数字を差し替えて下書きにする", "t07c#name": "人は下書きを読み、所見を書き足す", "t07d#name": "表計算のマクロだけで作る案も比べた。直せる人が限られるので見送った", "s08#title": "手作業の工程は 4 つから 2 つに減る", "s08#notes": "左がいま、右が半自動化の後です。人に残るのは確認と所見だけです。", "s08#column-0": "いま", "s08#column-1": "半自動化の後", "t08a#name": "転記と集計", "t08b#name": "グラフと表の体裁調整", "t08c#name": "所見の執筆と見直し", "t08d#name": "下書きの確認", "t08e#name": "所見の執筆", "s09#title": "試行 2 か月で作成時間は 4 分の 1 になった", "s09#notes": "試行は 9 月と 10 月の 2 回。どちらも 5 時間前後で収まりました。", "f_trial#name": "試行前後の作成時間（時間 / 月）", "t09a#name": "20 時間から 5 時間に減った", "t09b#name": "転記ミスによる手戻りは 0 件", "t09c#name": "数字を写す工程がなくなったので、写し間違いが起きようがない。", "f_screen#name": "下書き画面の例", "t09d#name": "試行の対象は月次レポート 2 本だけ", "s10#title": "判断を含む所見の欄は自動化せず、人が書く部分としてはっきり残すべきだ", "s10#notes": "所見まで自動で書くと、読む人が中身を信用しなくなります。", "t10#name": "自動で書いた所見は、読み手の信頼を下げる", "s12#title": "本運用では対象・分担・確認の 3 点を先に決める", "s12#notes": "本運用に入る前に、決めておくことが 3 つあります。どれも試行の 2 か月で、決めておかないと迷った所です。", "s12#column-0": "対象を絞る", "s12#column-1": "分担を決める", "s12#column-2": "確認を残す", "t12a#name": "入力の形が決まった 2 本だけ", "t12b#name": "形が変わる表は対象にしない", "t12c#name": "数字と体裁はスクリプトが作る", "t12d#name": "所見は担当者が書く", "t12e#name": "提出前に下書きを読み合わせる", "t12f#name": "差し替えた数字を元の表と照合", "t12g#name": "決めた範囲の外は、これまでどおり手で作る", "t12h#name": "読み合わせは試行中に 2 回、数字の取り違えを見つけている。", "s13#title": "本運用は 3 か月で、始める・測る・決めるの順に進める", "s13#notes": "本運用は 3 段階で進めます。順番に意味があるので、前の段が終わってから次へ進みます。", "s13#column-0": "2 本で始める", "s13#column-1": "毎月測る", "s13#column-2": "報告して決める", "t13a#name": "来月から月次レポート 2 本で使う", "t13b#name": "作成時間と手戻りを毎月記録する", "t13c#name": "3 か月後に結果を部内で報告する", "t13d#name": "対象を広げるかはそこで決める", "t13e#name": "うまくいかなければ、手作業にいつでも戻せる", "s11#title": "来月から 2 本で本運用を始めたい", "s11#notes": "お願いは 1 つです。来月から 2 本で本運用を始めさせてください。", "t11a#name": "作成時間は 4 分の 1 にできる", "t11b#name": "所見は人が書く形を残す", "t11c#name": "来月から 2 本で本運用し、3 か月後に報告する", "t11p#name": "他の部署向けの説明会を開く"}, "kinds": {"deck": "資料", "claim": "主張", "p1": "柱", "e1": "根拠", "e2": "根拠", "p2": "柱", "e3": "根拠", "e4": "根拠", "p3": "柱", "e5": "根拠", "e6": "根拠", "e7": "根拠", "ch_cover": "章", "ch_overview": "章", "ch_background": "章", "ch_purpose": "章", "ch_method": "章", "ch_result": "章", "ch_discussion": "章", "ch_next": "章", "s01": "スライド", "t01": "文", "s02": "スライド", "s03": "スライド", "t03": "文", "s04": "スライド", "f_flow": "図", "t04a": "文", "t04b": "文", "t04c": "文", "t04d": "文", "s05": "スライド", "f_hours": "図", "t05": "文", "s06": "スライド", "t06": "文", "s07": "スライド", "f_arch": "図", "t07a": "文", "t07b": "文", "t07c": "文", "t07d": "文", "s08": "スライド", "t08a": "文", "t08b": "文", "t08c": "文", "t08d": "文", "t08e": "文", "s09": "スライド", "f_trial": "図", "t09a": "文", "t09b": "文", "t09c": "文", "f_screen": "図", "t09d": "文", "s10": "スライド", "t10": "文", "s12": "スライド", "t12a": "文", "t12b": "文", "t12c": "文", "t12d": "文", "t12e": "文", "t12f": "文", "t12g": "文", "t12h": "文", "s13": "スライド", "t13a": "文", "t13b": "文", "t13c": "文", "t13d": "文", "t13e": "文", "s11": "スライド", "t11a": "文", "t11b": "文", "t11c": "文", "t11p": "文"}, "places": {}, "frame": "section.slide", "present": true, "kind": "page-edit", "apply": ["書き換え（edit）と位置（place）は**一字も変えずに**そのまま正本へ入れる: 下の JSON を `build.py <正本> --apply -` に渡す（before が今の正本と違えば止まるので、そのときは人に聞く）", "付箋（ask）は、その id の要素（id が無ければ slide のスライド全体）を text の指示どおりに直す。ほかの文と、人が直した文（props.human）は触らない", "ほかの文は直さない。`build.py <正本> --sync-views --pptx` まで 1 回で作り直して、変えた id を短く返す（PPTX は配信が viewer に置く）"], "rev": "89d03ed1dc47"}</script>
 <script>
+// ページの直接編集 — 資料の発表・確認ビュー、説明ページ、技術レポートで共通の部品（素の JS・外部通信なし）。
+//
+//   クリック = 選ぶ ／ ドラッグ = 動かす（角のつまみで大きさ・他の箱の端と中心にそろう線）
+//   ダブルクリック（スマホは長押し）= その場で文字を直す
+//   💬 付箋 → 箱を押す = その箱への付箋 ／ 箱の外を押す = スライド（ページ）全体への付箋。付箋は「AI へ」か「メモ」（自分用）
+//   右上の「直し N」= 一覧。「AI に送る」でまだ送っていない分をまとめて 1 回で送る（受け口が無い所では依頼文をコピー）
+//   印は 未送信 → 送信済み（時刻）→ 反映済み（作り直したページで正本がその値になった）
+//
+// 設定はページの <script type="application/json" id="tz-edit">（書き出す側が埋め込む）:
+//   { page: 正本のパス, project, title, rev: 中身の指紋（作り直して正本が変われば変わる）,
+//     src: {"<id>#<part>": 今の正本の文}, kinds: {"<id>": "主張" …},
+//     places: {"<スライドの id>": {"<id>" か "<id>#<part>": {x,y,w,h}（%）}},
+//     frame: 位置の基準の要素（例 "section.slide"。無ければ動かせない）, present: 発表ビューか,
+//     kind: 送る記録の種類（例 "page-edit"）, apply: AI への手順（文の配列）,
+//     auto: 手書きの HTML（技術レポートなど）で直せる要素の選び方（例 "main p, main li"）。あれば読み込み時に順に id（a1, a2…）と今の文を付ける。動かす機能は無い }
+// 直しの形（AI に渡る JSON。メモは送らない）:
+//   {kind:"edit", id, part, before, after} ／ {kind:"place", id, part, slide, place:{x,y,w,h}} ／ {kind:"ask", id|slide, part, text}
+(function(){
+  'use strict';
+  var C;
+  try { C = JSON.parse(document.getElementById('tz-edit').textContent); } catch (e) { return; }
+  var KEY = 'tazuna-edit:' + (C.project || C.page || location.pathname);
+  if (C.auto) autoIds();
+  var FRAME = C.frame || '';
+  var items = load(), sel = null, inl = null, stickyMode = false, show = false;
+  var has = function(k){ return Object.prototype.hasOwnProperty.call(C.src || {}, k); };
+
+  // 手書きの HTML: 選び方に合う要素のうち、中に同じ選び方の要素を持たないものへ順に id を付け、今の文を正本の文とする
+  function autoIds(){
+    C.src = C.src || {}; var n = 0, all = [];
+    [].forEach.call(document.querySelectorAll(C.auto), function(el){
+      if (el.closest('.tz-ui, nav, script, style') || el.hasAttribute('data-id') || el.querySelector(C.auto)) return;
+      var t = (el.textContent || '').replace(/\s+/g, ' ').trim(); if (!t) return;
+      var id = 'a' + (++n); el.setAttribute('data-id', id); el.setAttribute('data-auto', '1'); C.src[id + '#name'] = t; all.push(t);
+    });
+    if (!C.rev) { var x = 0, s = all.join('\n'); for (var i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) | 0; C.rev = 'h' + (x >>> 0).toString(36); }
+  }
+
+  // ── 小道具 ──
+  function load(){ try { var v = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) { /* 残せない端末でもその場では使える */ } }
+  function h(tag, attrs, kids){
+    var el = document.createElement(tag);
+    for (var k in (attrs || {})) { if (k === 'text') el.textContent = attrs[k]; else if (k === 'cls') el.className = attrs[k]; else el.setAttribute(k, attrs[k]); }
+    (kids || []).forEach(function(c){ if (c != null) el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return el;
+  }
+  function btn(label, fn, cls, role){ var b = h('button', { type: 'button', cls: cls || '', text: label }); if (role) b.dataset.role = role; b.addEventListener('click', function(e){ e.stopPropagation(); fn(e); }); return b; }
+  function cssq(s){ return (window.CSS && CSS.escape) ? CSS.escape(s) : String(s).replace(/["\\]/g, '\\$&'); }
+  function r1(v){ return Math.round(v * 10) / 10; }
+  function hhmm(ms){ var d = new Date(ms); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function isUi(t){ return !!(t.closest && t.closest('.tz-ui, .tz-pin, .tz-overlay, .tz-edge, a, button, input, textarea, select, nav, .hud')); }
+
+  // ── 要素の読み取り ──
+  function partOf(el){ return el.dataset.part || 'name'; }
+  function keyOf(id, part){ return part === 'name' ? id : id + '#' + part; }
+  function frameOf(el){ return FRAME && el.closest ? el.closest(FRAME) : null; }
+  function frameId(f){ return f ? (f.dataset.id || '') : ''; }
+  function targetOf(t){
+    var el = t.closest && t.closest('[data-id]');
+    if (!el) return null;
+    if (FRAME && el.matches(FRAME)) return null;           // スライドそのものは選ばない（付箋で全体を指す）
+    if (el.closest('.tz-ui')) return null;
+    return el;
+  }
+  function textHolder(el){
+    if (el.hasAttribute('data-auto')) return el;
+    if (el.matches('figure')) return el.querySelector('figcaption');
+    var sp = [].filter.call(el.children, function(c){ return c.tagName === 'SPAN' && !c.matches('.mk-g, .role, .tag'); });
+    if (sp.length) return sp[sp.length - 1];
+    return el.children.length ? null : el;
+  }
+  function editable(el){ var k = el.dataset.id + '#' + partOf(el); return has(k) && !!textHolder(el); }
+  // 動かせるのは、位置の基準（スライド）までの間に位置を持つ親が無い箱だけ（列や図の中の箱は動かさない）
+  function movable(el){
+    var f = frameOf(el);
+    if (!f) return false;
+    for (var p = el.parentElement; p && p !== f; p = p.parentElement) {
+      var pos = getComputedStyle(p).position;
+      if (pos !== 'static' && !(p.matches('.in') && p.parentElement === f)) return false;
+    }
+    return true;
+  }
+  function where(el){
+    if (el.hasAttribute('data-auto')) { var hs = document.querySelectorAll('h1, h2, h3'), w = ''; for (var i = 0; i < hs.length; i++) { if (hs[i] === el || (hs[i].compareDocumentPosition(el) & 4)) w = hs[i].textContent.replace(/\s+/g, ' ').trim().slice(0, 30); } return w; }
+    var f = frameOf(el) || (el.closest && el.closest('article.rv') && el.closest('article.rv').querySelector('section.slide'));
+    if (!f) return '';
+    return f.dataset.appendix ? ('予備 ' + f.dataset.appendix) : (f.dataset.no ? f.dataset.no + ' 枚目' : '');
+  }
+  function what(el){
+    var part = partOf(el);
+    if (part === 'title') return 'タイトル';
+    if (part === 'notes') return 'ノート';
+    if (el.matches('li')) return '箇条書き';
+    if (el.matches('figure')) return '図';
+    if (el.hasAttribute('data-auto')) return el.matches('h1, h2, h3, h4') ? '見出し' : el.matches('figcaption') ? '図の説明' : el.matches('td, th') ? '表' : '文';
+    return (C.kinds || {})[el.dataset.id] || '要素';
+  }
+  function shownText(el){
+    var k = el.dataset.id + '#' + partOf(el);
+    return has(k) ? C.src[k] : (el.textContent || '').trim().slice(0, 80);
+  }
+  function find(id, part, fid){
+    var list = document.querySelectorAll('[data-id="' + cssq(id) + '"]');
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      if (FRAME && el.matches(FRAME)) continue;
+      if (partOf(el) !== part) continue;
+      if (fid && frameId(frameOf(el)) !== fid) continue;
+      return el;
+    }
+    return null;
+  }
+  function findAll(id, part){
+    return [].filter.call(document.querySelectorAll('[data-id="' + cssq(id) + '"]'), function(el){ return !(FRAME && el.matches(FRAME)) && partOf(el) === part; });
+  }
+  function frameById(fid){ return FRAME ? document.querySelector(FRAME + '[data-id="' + cssq(fid) + '"]') : null; }
+  function basePlace(fid, key){ var p = (C.places || {})[fid]; return p && p[key] ? p[key] : null; }
+
+  // ── 直しの出し入れ ──
+  function itemOf(t, id, part, fid){ return items.filter(function(it){ return it.t === t && it.id === id && it.part === part && (t !== 'place' || it.slide === fid); })[0]; }
+  function put(it){ it.made = Date.now(); delete it.sent; items.push(it); save(); paint(); }
+  function drop(it){ var i = items.indexOf(it); if (i >= 0) items.splice(i, 1); save(); paint(); }
+
+  // 状態: unsent / sent / done（正本がもう新しい値）/ memo（自分用）
+  function state(it){
+    if (it.t === 'ask' && !it.ai) return 'memo';
+    if (it.t === 'edit' && has(it.id + '#' + it.part) && C.src[it.id + '#' + it.part] === it.after) return 'done';
+    if (it.t === 'place') { var b = basePlace(it.slide, keyOf(it.id, it.part)); if (b && ['x', 'y', 'w', 'h'].every(function(k){ return Math.abs(b[k] - it.place[k]) < 0.15; })) return 'done'; }
+    if (it.t === 'ask' && it.sent && it.rev && C.rev && it.rev !== C.rev) return 'done';
+    return it.sent ? 'sent' : 'unsent';
+  }
+
+  // ── 画面に直しを重ねる ──
+  // 動かした箱の元の場所には、見えない写し（中身ごと・id なし）を残す。ほかの箱がずれない（PowerPoint と同じ）
+  function spacer(el){
+    var c = el.cloneNode(true);
+    [c].concat([].slice.call(c.querySelectorAll('[data-id], [id]'))).forEach(function(x){ x.removeAttribute('data-id'); x.removeAttribute('id'); });
+    c.classList.remove('tz-placed', 'tz-movable', 'tz-changed'); c.classList.add('tz-spacer'); c.removeAttribute('style'); c.setAttribute('aria-hidden', 'true');
+    c.setAttribute('data-tz-new', '1');
+    el.parentNode.insertBefore(c, el);
+  }
+  function restore(el){
+    if (el.getAttribute('data-tz-cls') === '0') { var sp = el.previousElementSibling; if (sp && sp.getAttribute('data-tz-new')) sp.remove(); }
+    if (el.hasAttribute('data-tz-style')) { var s = el.getAttribute('data-tz-style'); if (s) el.setAttribute('style', s); else el.removeAttribute('style'); el.removeAttribute('data-tz-style'); }
+    if (el.hasAttribute('data-tz-cls')) { if (el.getAttribute('data-tz-cls') !== '1') el.classList.remove('tz-placed'); el.removeAttribute('data-tz-cls'); }
+  }
+  function setPlace(el, p){
+    if (!el.hasAttribute('data-tz-style')) el.setAttribute('data-tz-style', el.getAttribute('style') || '');
+    if (!el.hasAttribute('data-tz-cls')) { el.setAttribute('data-tz-cls', el.classList.contains('tz-placed') ? '1' : '0'); if (!el.classList.contains('tz-placed')) spacer(el); }
+    el.classList.add('tz-placed');
+    el.style.left = p.x + '%'; el.style.top = p.y + '%'; el.style.width = p.w + '%'; el.style.height = p.h + '%';
+  }
+  function paint(){
+    [].forEach.call(document.querySelectorAll('.tz-changed'), function(el){ el.classList.remove('tz-changed'); });
+    [].forEach.call(document.querySelectorAll('[data-tz-orig]'), function(t){ t.innerHTML = t.getAttribute('data-tz-orig'); t.removeAttribute('data-tz-orig'); });
+    [].forEach.call(document.querySelectorAll('[data-tz-style], [data-tz-cls]'), restore);
+    [].forEach.call(document.querySelectorAll('.tz-pin'), function(p){ p.remove(); });
+    items.forEach(function(it){
+      var st = state(it);
+      if (it.t === 'edit' && st !== 'done') findAll(it.id, it.part).forEach(function(el){
+        var t = textHolder(el); if (!t) return;
+        if (!t.hasAttribute('data-tz-orig')) t.setAttribute('data-tz-orig', t.innerHTML);
+        t.textContent = it.after; el.classList.add('tz-changed');
+      });
+      if (it.t === 'place' && st !== 'done') { var el = find(it.id, it.part, it.slide); if (el) setPlace(el, it.place); }
+      if (it.t === 'ask' && st !== 'done') pin(it);
+    });
+    var unsent = items.filter(function(it){ return state(it) === 'unsent'; }).length;
+    var open = items.filter(function(it){ return state(it) !== 'done'; }).length;
+    cntB.innerHTML = '';
+    cntB.appendChild(document.createTextNode('直し '));
+    cntB.appendChild(h('b', { text: String(open) }));
+    cntB.appendChild(document.createTextNode(unsent ? ' · 未送信 ' + unsent : (open ? ' · 送信済み' : '')));
+    cntB.classList.toggle('unsent', unsent > 0);
+    if (sel) drawSel();
+    if (!panel.hidden) listPanel();
+  }
+
+  // 付箋の印: 箱への付箋は箱の右上、全体への付箋は置いた所（スライドに対する %）
+  function pin(it){
+    var host = it.slide ? frameById(it.slide) : null, x = it.at ? it.at.x : 96, y = it.at ? it.at.y : 4;
+    if (it.id) { var el = find(it.id, it.part, it.slide) || find(it.id, it.part); if (el) { var f = frameOf(el); host = f || el; if (f) { var fr = f.getBoundingClientRect(), r = el.getBoundingClientRect(); if (fr.width) { x = (r.right - fr.left) / fr.width * 100; y = (r.top - fr.top) / fr.height * 100; } } else { x = 100; y = 0; } } }
+    if (!host) host = document.querySelector('main') || document.body;
+    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+    var n = items.filter(function(x){ return x.t === 'ask'; }).indexOf(it) + 1;
+    var p = h('div', { cls: 'tz-pin' + (it.ai ? '' : ' memo') + (state(it) === 'sent' ? ' sent' : ''), text: String(n), title: (it.ai ? 'AI へ: ' : 'メモ: ') + it.text });
+    p.style.left = Math.max(2, Math.min(98, x)) + '%'; p.style.top = Math.max(3, Math.min(97, y)) + '%';
+    p.addEventListener('click', function(e){ e.stopPropagation(); e.preventDefault(); noteBox(it, p.getBoundingClientRect()); });
+    host.appendChild(p);
+  }
+
+  // ── 選ぶ・動かす ──
+  var overlay = h('div', { cls: 'tz-overlay' });
+  function select(el){
+    if (sel && sel.el === el) return;
+    sel = { el: el, mov: movable(el) };
+    drawSel();
+  }
+  function unselect(){ sel = null; overlay.innerHTML = ''; }
+  function drawSel(){
+    overlay.innerHTML = '';
+    if (!sel || !document.contains(sel.el) || show) { if (sel && !document.contains(sel.el)) sel = null; return; }
+    var r = sel.el.getBoundingClientRect();
+    if (!r.width && !r.height) return;
+    var b = h('div', { cls: 'tz-selbox' }); b.style.cssText = 'left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px';
+    overlay.appendChild(b);
+    if (sel.mov) [['nw', r.left, r.top], ['ne', r.right, r.top], ['sw', r.left, r.bottom], ['se', r.right, r.bottom]].forEach(function(c){
+      var k = h('div', { cls: 'tz-handle tz-ui' }); k.dataset.h = c[0]; k.style.left = c[1] + 'px'; k.style.top = c[2] + 'px';
+      k.addEventListener('pointerdown', function(e){ startDrag(e, c[0]); });
+      overlay.appendChild(k);
+    });
+  }
+  window.addEventListener('resize', function(){ if (sel) drawSel(); });
+  window.addEventListener('scroll', function(){ if (sel) drawSel(); }, true);
+
+  // そろう線の候補: 同じスライドの動かせる箱の端と中心、スライドの端と中心（画面の px）
+  function snapLines(f, me){
+    var fr = f.getBoundingClientRect(), xs = [fr.left, fr.left + fr.width / 2, fr.right], ys = [fr.top, fr.top + fr.height / 2, fr.bottom];
+    [].forEach.call(f.querySelectorAll('[data-id]'), function(o){
+      if (o === me || o.contains(me) || me.contains(o) || !o.offsetParent) return;
+      var r = o.getBoundingClientRect(); if (!r.width || !r.height) return;
+      xs.push(r.left, r.left + r.width / 2, r.right); ys.push(r.top, r.top + r.height / 2, r.bottom);
+    });
+    return { xs: xs, ys: ys };
+  }
+  function nearest(cands, vals, tol){
+    var best = null;
+    vals.forEach(function(v, i){ cands.forEach(function(c){ var d = c - v; if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d: d, at: c, i: i }; }); });
+    return best;
+  }
+  var drag = null;
+  function startDrag(e, handle){
+    if (!sel || !sel.mov || show) return;
+    var el = sel.el, f = frameOf(el); if (!f) return;
+    e.preventDefault(); e.stopPropagation();
+    var fr = f.getBoundingClientRect(), r = el.getBoundingClientRect();
+    drag = { el: el, f: f, fr: fr, handle: handle || null, sx: e.clientX, sy: e.clientY, r0: { l: r.left, t: r.top, w: r.width, h: r.height }, moved: false, lines: snapLines(f, el), pid: e.pointerId };
+    try { (e.target.setPointerCapture && e.target.setPointerCapture(e.pointerId)); } catch (x) { /* 取れなくても動く */ }
+  }
+  function onMove(e){
+    if (!drag) return;
+    var dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    if (!drag.moved && Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+    if (!drag.moved) { drag.moved = true; drag.el.classList.add('tz-dragging'); cancelPress(); }
+    var r = drag.r0, l = r.l, t = r.t, w = r.w, hh = r.h, tol = 6, guides = [];
+    if (!drag.handle) {
+      l += dx; t += dy;
+      if (!e.altKey) {
+        var sx = nearest(drag.lines.xs, [l, l + w / 2, l + w], tol), sy = nearest(drag.lines.ys, [t, t + hh / 2, t + hh], tol);
+        if (sx) { l += sx.d; guides.push(['v', sx.at]); }
+        if (sy) { t += sy.d; guides.push(['h', sy.at]); }
+      }
+    } else {
+      var hd = drag.handle;
+      if (hd.indexOf('e') >= 0) w += dx; if (hd.indexOf('w') >= 0) { l += dx; w -= dx; }
+      if (hd.indexOf('s') >= 0) hh += dy; if (hd.indexOf('n') >= 0) { t += dy; hh -= dy; }
+      if (!e.altKey) {
+        var ex = hd.indexOf('e') >= 0 ? l + w : l, ey = hd.indexOf('s') >= 0 ? t + hh : t;
+        var gx = nearest(drag.lines.xs, [ex], tol), gy = nearest(drag.lines.ys, [ey], tol);
+        if (gx) { if (hd.indexOf('e') >= 0) w += gx.d; else { l += gx.d; w -= gx.d; } guides.push(['v', gx.at]); }
+        if (gy) { if (hd.indexOf('s') >= 0) hh += gy.d; else { t += gy.d; hh -= gy.d; } guides.push(['h', gy.at]); }
+      }
+      w = Math.max(w, 16); hh = Math.max(hh, 12);
+    }
+    var fr = drag.fr;
+    drag.place = { x: r1((l - fr.left) / fr.width * 100), y: r1((t - fr.top) / fr.height * 100), w: r1(w / fr.width * 100), h: r1(hh / fr.height * 100) };
+    setPlace(drag.el, drag.place);
+    drawSel();
+    guides.forEach(function(g){
+      var d = h('div', { cls: 'tz-guide ' + g[0] });
+      if (g[0] === 'v') d.style.cssText = 'left:' + g[1] + 'px;top:' + fr.top + 'px;height:' + fr.height + 'px';
+      else d.style.cssText = 'top:' + g[1] + 'px;left:' + fr.left + 'px;width:' + fr.width + 'px';
+      overlay.appendChild(d);
+    });
+  }
+  function onUp(){
+    if (!drag) return;
+    var d = drag; drag = null;
+    d.el.classList.remove('tz-dragging');
+    if (!d.moved || !d.place) { drawSel(); return; }
+    var id = d.el.dataset.id, part = partOf(d.el), fid = frameId(d.f), prev = itemOf('place', id, part, fid);
+    if (prev) { prev.place = d.place; prev.made = Date.now(); delete prev.sent; save(); paint(); }
+    else put({ t: 'place', id: id, part: part, slide: fid, place: d.place, where: where(d.el), what: what(d.el) });
+    justDragged = Date.now();
+  }
+  var justDragged = 0;
+  document.addEventListener('pointermove', onMove);
+  document.addEventListener('pointerup', onUp);
+  document.addEventListener('pointercancel', onUp);
+
+  // ── その場で文字を直す ──
+  function inline(el){
+    if (inl) inl.done(true);
+    unselect();
+    var id = el.dataset.id, part = partOf(el), holder = textHolder(el), key = id + '#' + part, before = C.src[key];
+    var prev = itemOf('edit', id, part), multi = part === 'notes', shown = holder.innerHTML;
+    holder.textContent = prev && state(prev) !== 'done' ? prev.after : before;
+    holder.classList.add('tz-inl');
+    holder.contentEditable = 'plaintext-only'; if (holder.contentEditable !== 'plaintext-only') holder.contentEditable = 'true';
+    holder.focus();
+    try { var rg = document.createRange(); rg.selectNodeContents(holder); var sl = getSelection(); sl.removeAllRanges(); sl.addRange(rg); } catch (x) { /* 選べなくても直せる */ }
+    function done(keep){
+      holder.removeEventListener('blur', onBlur); holder.removeEventListener('keydown', onKey);
+      var v = multi ? holder.innerText.replace(/\s+$/, '') : holder.textContent.replace(/\s+/g, ' ').trim();
+      holder.contentEditable = 'false'; holder.classList.remove('tz-inl'); holder.innerHTML = shown; inl = null;
+      if (keep && v) {
+        if (prev) { if (v === before) drop(prev); else if (v !== prev.after) { prev.after = v; prev.made = Date.now(); delete prev.sent; save(); } }
+        else if (v !== before) { put({ t: 'edit', id: id, part: part, before: before, after: v, slide: frameId(frameOf(el)), where: where(el), what: what(el) }); return; }
+      }
+      paint();
+    }
+    function onBlur(){ done(true); }
+    function onKey(e){
+      e.stopPropagation();
+      if (e.key === 'Escape') { e.preventDefault(); done(false); }
+      else if (e.key === 'Enter' && (!multi || e.ctrlKey || e.metaKey)) { e.preventDefault(); holder.blur(); }
+    }
+    holder.addEventListener('blur', onBlur); holder.addEventListener('keydown', onKey);
+    inl = { done: done, el: el };
+  }
+
+  // ── 付箋 ──
+  var note = h('div', { cls: 'tz-ui tz-note', role: 'dialog', 'aria-label': '付箋' }); note.hidden = true;
+  function noteBox(it, rect){
+    var ta = h('textarea', { placeholder: it.id ? 'この箱をどう直したいか（AI へ）／自分用のメモ' : 'スライド全体への指摘（AI へ）／自分用のメモ' });
+    ta.value = it.text || ''; ta.dataset.role = 'note-text';
+    var ai = it.ai !== false;
+    var bAi = btn('AI へ', function(){ ai = true; bAi.classList.add('on'); bMemo.classList.remove('on'); }, ai ? 'on' : '', 'note-ai');
+    var bMemo = btn('メモ（自分用）', function(){ ai = false; bMemo.classList.add('on'); bAi.classList.remove('on'); }, ai ? '' : 'on', 'note-memo');
+    note.innerHTML = '';
+    note.appendChild(h('div', { cls: 'hd', text: (it.where ? it.where + ' ・ ' : '') + (it.id ? (it.what || '要素') + 'への付箋' : 'スライド全体への付箋') }));
+    note.appendChild(h('div', { cls: 'seg' }, [bAi, bMemo]));
+    note.appendChild(ta);
+    var isNew = items.indexOf(it) < 0;
+    note.appendChild(h('div', { cls: 'row' }, [
+      isNew ? null : btn('消す', function(){ drop(it); closeNote(); }, 'dan', 'note-del'),
+      btn('閉じる', closeNote, '', 'note-close'),
+      btn('残す', function(){
+        var v = ta.value.trim(); if (!v) { ta.focus(); return; }
+        var changed = v !== it.text || ai !== it.ai;
+        it.text = v; it.ai = ai;
+        if (isNew) put(it); else if (changed) { it.made = Date.now(); delete it.sent; save(); paint(); }
+        closeNote();
+      }, 'pri', 'note-save'),
+    ]));
+    note.hidden = false;
+    var x = Math.min(window.innerWidth - note.offsetWidth - 10, Math.max(10, rect.right + 8)), y = Math.min(window.innerHeight - note.offsetHeight - 10, Math.max(10, rect.top));
+    note.style.left = x + 'px'; note.style.top = y + 'px';
+    ta.focus();
+  }
+  function closeNote(){ note.hidden = true; note.innerHTML = ''; }
+  function setSticky(v){ stickyMode = v; document.body.classList.toggle('tz-sticky-mode', v); stickyB.classList.toggle('on', v); if (v) unselect(); }
+  function placeNote(e){
+    var el = targetOf(e.target), f = el ? frameOf(el) : null;
+    if (!el && FRAME) { f = e.target.closest && e.target.closest(FRAME); if (!f) f = currentFrame(e); }
+    var it = { t: 'ask', text: '', ai: true, part: el ? partOf(el) : 'slide' };
+    if (el) { it.id = el.dataset.id; it.what = what(el); it.where = where(el); it.before = shownText(el); }
+    if (f) {
+      it.slide = frameId(f); it.where = it.where || where(f);
+      var fr = f.getBoundingClientRect();
+      if (!el) it.at = { x: r1(Math.max(0, Math.min(100, (e.clientX - fr.left) / fr.width * 100))), y: r1(Math.max(0, Math.min(100, (e.clientY - fr.top) / fr.height * 100))) };
+    }
+    setSticky(false);
+    noteBox(it, { right: e.clientX, top: e.clientY });
+  }
+  // 発表ビューは見えている 1 枚、それ以外はいちばん近いスライド
+  function currentFrame(e){
+    var fs = FRAME ? [].slice.call(document.querySelectorAll(FRAME)) : [], best = null, bd = Infinity;
+    fs.forEach(function(f){ var r = f.getBoundingClientRect(); if (!r.width) return; var d = Math.abs((r.top + r.bottom) / 2 - e.clientY); if (d < bd) { bd = d; best = f; } });
+    return best;
+  }
+
+  // ── 直しの一覧と送る ──
+  var panel = h('div', { cls: 'tz-ui tz-panel', role: 'dialog', 'aria-label': '直しの一覧' }); panel.hidden = true;
+  var ST = { unsent: '未送信', sent: '送信済み', done: '反映済み', memo: '自分用' };
+  function label(it){
+    if (it.t === 'edit') return [h('del', { text: it.before }), ' → ', h('span', { text: it.after })];
+    if (it.t === 'place') return ['位置・大きさを変えた（' + (it.what || '要素') + '）'];
+    return ['💬 ' + (it.ai ? 'AI へ「' : 'メモ「') + it.text + '」' + (it.id ? '' : '（全体）')];
+  }
+  function listPanel(msg, ng){
+    panel.innerHTML = '';
+    var unsent = items.filter(function(it){ return state(it) === 'unsent'; });
+    panel.appendChild(h('div', { cls: 'hd' }, [h('b', { text: '直し ' + items.length + ' 件' }), h('small', { text: 'この端末に残ります' })]));
+    if (msg) panel.appendChild(h('div', { cls: 'msg' + (ng ? ' ng' : ''), text: msg }));
+    else if (!canSend() && items.length) panel.appendChild(h('div', { cls: 'msg ng', text: 'この場所からは AI へ直接送れません。「依頼文をコピー」で写して、AI とのチャットに貼ってください。' }));
+    var ul = h('ul');
+    if (!items.length) ul.appendChild(h('li', {}, [h('span', { cls: 'bd', text: 'まだありません。文字はダブルクリック（スマホは長押し）で直し、箱は掴んで動かします。💬 で付箋を付けます。' })]));
+    items.forEach(function(it){
+      var st = state(it);
+      var li = h('li', {}, [
+        h('span', { cls: 'bd' }, [h('span', { cls: 'wh', text: it.where || '' })].concat(label(it))),
+        h('span', { cls: 'st ' + st, text: st === 'sent' ? ST.sent + ' ' + hhmm(it.sent) : ST[st] }),
+        btn(st === 'done' ? '片づける' : '取り消す', function(){ drop(it); }, st === 'done' ? '' : 'dan', 'undo'),
+      ]);
+      li.dataset.id = it.id || ''; li.dataset.state = st;
+      li.addEventListener('click', function(){ go(it); });
+      ul.appendChild(li);
+    });
+    panel.appendChild(ul);
+    var done = items.filter(function(it){ return state(it) === 'done'; });
+    panel.appendChild(h('div', { cls: 'row' }, [
+      done.length ? btn('反映済みを片づける（' + done.length + '）', function(){ items = items.filter(function(it){ return state(it) !== 'done'; }); save(); paint(); }, '', 'clear-done') : null,
+      btn('閉じる', function(){ panel.hidden = true; }, '', 'close'),
+      btn((canSend() ? 'AI に送る' : '依頼文をコピー') + (unsent.length ? '（' + unsent.length + ' 件）' : ''), send, 'pri', 'send'),
+    ]));
+    panel.hidden = false;
+    if (!unsent.length) panel.querySelector('[data-role="send"]').disabled = true;
+  }
+  function go(it){
+    if (C.present && it.slide && window.tzShowSlide) window.tzShowSlide(it.slide);
+    var el = it.id ? (find(it.id, it.part, it.slide) || find(it.id, it.part)) : frameById(it.slide);
+    if (el && el.scrollIntoView && !C.present) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+  function payload(list){
+    return { page: C.page, items: list.map(function(it){
+      var o = { kind: it.t, id: it.id || null, part: it.part };
+      if (it.slide) o.slide = it.slide;
+      if (it.where) o.where = it.where;
+      if (it.t === 'edit') { o.before = it.before; o.after = it.after; }
+      else if (it.t === 'place') o.place = it.place;
+      else { o.text = it.text; if (it.before) o.before = it.before; if (!it.id) delete o.id; }
+      return o;
+    }) };
+  }
+  function requestText(list){
+    var p = payload(list), n = function(k){ return p.items.filter(function(x){ return x.kind === k; }).length; };
+    // 人の書き込みを先頭に（2026-12-12 別 PC の報告: 写す文の一番下にあって読めなかった）
+    var human = list.map(function(it){
+      var w = it.where ? '[' + it.where + '] ' : '';
+      if (it.t === 'edit') return '- ' + w + (it.what || '') + ': 「' + it.before + '」→「' + it.after + '」';
+      if (it.t === 'place') return '- ' + w + (it.what || '') + ' を動かした';
+      return '- ' + w + '付箋' + (it.id ? '（' + (it.what || '') + '）' : '（全体）') + ': ' + it.text;
+    });
+    return ['# ページへの直し（' + (C.title || '') + '）', '', '## 人の書き込み'].concat(human).concat(['',
+      '正本: `' + C.page + '`',
+      'ページを見ながら人が付けた直しです（書き換え ' + n('edit') + ' 件・位置 ' + n('place') + ' 件・付箋 ' + n('ask') + ' 件）。', '',
+      '## やること']).concat((C.apply || []).map(function(s, i){ return (i + 1) + '. ' + s; })).concat(['',
+      '```json', '{"page": ' + JSON.stringify(p.page) + ', "items": [',
+      p.items.map(function(x){ return ' ' + JSON.stringify(x); }).join(',\n'), ']}', '```']).join('\n');
+  }
+  function canSend(){ return !!(window.lifeReply && window.lifeReply.send); }
+  // 送れない所: 写す文を枠に出す。枠の中は上下に送れ、「全部コピー」1 回で写せる（2026-12-12 別 PC の報告: 枠が画面より長いと頭が切れて全部を選べなかった）
+  function copy(text, msg){
+    var ta = h('textarea', { readonly: 'readonly', cls: 'tz-out' }); ta.value = text; ta.dataset.role = 'out';
+    var again = btn('全部コピー', function(){
+      ta.focus(); ta.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text); ok = true; } catch (e) { /* execCommand の結果を使う */ }
+      again.textContent = ok ? 'コピーしました' : '選んだので Ctrl+C で写す';
+    }, 'pri', 'copy-all');
+    var fin = function(ok){
+      var where = canSend() ? '' : 'この場所からは AI へ直接送れません。';
+      listPanel((msg || '') + where + (ok ? '依頼文をコピーしました。AI とのチャットに貼ってください。' : '下の「全部コピー」で写し、AI とのチャットに貼ってください。'), !ok || !canSend());
+      panel.insertBefore(ta, panel.lastChild); panel.insertBefore(h('div', { cls: 'row' }, [again]), panel.lastChild);
+      if (!ok) { ta.focus(); ta.select(); } ta.scrollTop = 0;
+    };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(function(){ fin(true); }, function(){ fin(false); }); return; } } catch (e) { /* 下へ */ }
+    fin(false);
+  }
+  function send(){
+    var todo = items.filter(function(it){ return state(it) === 'unsent'; });
+    if (!todo.length) return;
+    var text = requestText(todo);
+    if (!(window.lifeReply && window.lifeReply.send)) { copy(text); return; }
+    var b = panel.querySelector('[data-role="send"]'); if (b) { b.disabled = true; b.textContent = '送っています…'; }
+    window.lifeReply.send(text, { kind: C.kind || 'page-edit', filename: (C.kind || 'page-edit') + '_' + (C.project || 'page') + '.md', done: '送りました' }).then(function(){
+      var now = Date.now();
+      todo.forEach(function(it){ it.sent = now; it.rev = C.rev; });
+      save(); paint();
+      listPanel('送りました（' + todo.length + ' 件・' + hhmm(now) + '）。担当の AI が正本に入れて作り直すと、ここに「反映済み」と出ます。');
+    }, function(e){ copy(text, '送れませんでした（' + String((e && e.message) || '通信') + '）。'); });
+  }
+
+  // ── 右上の道具 ──
+  var stickyB = btn('💬 付箋', function(){ setSticky(!stickyMode); }, 'edit-only', 'sticky');
+  var cntB = btn('直し 0', function(){ if (panel.hidden) listPanel(); else panel.hidden = true; }, 'cnt', 'list');
+  var tools = h('div', { cls: 'tz-ui tz-tools' }, [stickyB, cntB]);
+  if (C.present) tools.appendChild(btn('▶ 発表', function(){ setShow(true); }, 'edit-only', 'show'));
+  function setShow(v){
+    show = v; document.body.classList.toggle('tz-show', v);
+    if (v) { unselect(); setSticky(false); closeNote(); panel.hidden = true; if (inl) inl.done(true); }
+  }
+  document.body.appendChild(tools); document.body.appendChild(overlay); document.body.appendChild(panel); document.body.appendChild(note);
+  [].forEach.call(document.querySelectorAll('[data-id]'), function(el){ if (!(FRAME && el.matches(FRAME)) && movable(el)) el.classList.add('tz-movable'); });
+
+  // ── 操作 ──
+  var press = null;
+  function cancelPress(){ if (press) { clearTimeout(press.timer); press = null; } }
+  document.addEventListener('pointerdown', function(e){
+    if (show || isUi(e.target) || (inl && inl.el.contains(e.target))) return;
+    if (!note.hidden && !note.contains(e.target)) closeNote();
+    if (!panel.hidden && !panel.contains(e.target) && !cntB.contains(e.target)) panel.hidden = true;
+    if (stickyMode) return;   // click で置く
+    var el = targetOf(e.target);
+    if (!el) { if (e.target.closest && (e.target.closest(FRAME || 'main') || e.target.closest('.stage'))) unselect(); return; }
+    var touch = e.pointerType === 'touch' || e.pointerType === 'pen';
+    var wasSel = sel && sel.el === el;
+    select(el);
+    if (touch && editable(el)) press = { el: el, timer: setTimeout(function(){ press = null; drag = null; inline(el); }, 550) };
+    if (sel.mov && (!touch || wasSel)) startDrag(e, null);   // スマホは選んでいる箱だけ動かす（それ以外は画面を送る・動かす）
+  }, true);
+  document.addEventListener('pointermove', function(e){ if (press && (Math.abs(e.movementX) > 3 || Math.abs(e.movementY) > 3)) cancelPress(); });
+  document.addEventListener('pointerup', cancelPress);
+  document.addEventListener('click', function(e){
+    if (show || isUi(e.target)) return;
+    if (stickyMode) { e.preventDefault(); e.stopPropagation(); placeNote(e); return; }
+    if (targetOf(e.target)) { e.preventDefault(); e.stopPropagation(); }   // 箱を押しても送らない・リンクにしない
+    if (Date.now() - justDragged < 300) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  document.addEventListener('dblclick', function(e){
+    if (show || isUi(e.target)) return;
+    var el = targetOf(e.target); if (!el || !editable(el)) return;
+    e.preventDefault(); e.stopPropagation(); inline(el);
+  }, true);
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'Escape') {
+      if (show) { setShow(false); e.preventDefault(); return; }
+      if (stickyMode) setSticky(false); else if (!note.hidden) closeNote(); else if (!panel.hidden) panel.hidden = true; else unselect();
+      return;
+    }
+    if (show || inl || (e.target.closest && e.target.closest('textarea, input, [contenteditable="true"], [contenteditable="plaintext-only"]'))) return;
+    if ((e.key === 'Enter' || e.key === 'F2') && sel && editable(sel.el)) { e.preventDefault(); e.stopPropagation(); inline(sel.el); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'z' && items.length) { e.preventDefault(); var last = items.slice().sort(function(a, b){ return (b.made || 0) - (a.made || 0); }).filter(function(it){ return state(it) === 'unsent'; })[0]; if (last) drop(last); return; }
+    if (sel && sel.mov && /^Arrow/.test(e.key) && e.shiftKey) {   // Shift＋矢印で 0.5% ずつ動かす（矢印だけはスライドを送る）
+      e.preventDefault(); e.stopPropagation();
+      var f = frameOf(sel.el), fr = f.getBoundingClientRect(), r = sel.el.getBoundingClientRect();
+      var p = { x: r1((r.left - fr.left) / fr.width * 100), y: r1((r.top - fr.top) / fr.height * 100), w: r1(r.width / fr.width * 100), h: r1(r.height / fr.height * 100) };
+      var step = 0.5; if (e.key === 'ArrowLeft') p.x -= step; if (e.key === 'ArrowRight') p.x += step; if (e.key === 'ArrowUp') p.y -= step; if (e.key === 'ArrowDown') p.y += step;
+      p.x = r1(p.x); p.y = r1(p.y);
+      var id = sel.el.dataset.id, part = partOf(sel.el), fid = frameId(f), prev = itemOf('place', id, part, fid);
+      if (prev) { prev.place = p; prev.made = Date.now(); delete prev.sent; save(); paint(); } else put({ t: 'place', id: id, part: part, slide: fid, place: p, where: where(sel.el), what: what(sel.el) });
+    }
+  }, true);
+
+  paint();
+  window.tzEdit = {
+    items: function(){ return items.slice(); }, text: function(){ return requestText(items.filter(function(it){ return state(it) !== 'memo'; })); },
+    state: state, get show(){ return show; }, setShow: setShow, unselect: unselect, get selected(){ return sel ? sel.el : null; },
+  };
+})();
 
 (function(){
   var frames=[].slice.call(document.querySelectorAll('.stage > .frame'));
@@ -327,392 +908,42 @@ body.tz-pad{padding-bottom:84px}
     frames.forEach(function(f,k){f.hidden=k!==i;});
     cnt.textContent=frames[i].getAttribute('data-label')+' / '+frames.length;
     if(location.hash!=='#'+(i+1))history.replaceState(null,'','#'+(i+1));
+    if(window.tzEdit)window.tzEdit.unselect();
   }
   function fromHash(){var n=parseInt(location.hash.slice(1),10);show(isNaN(n)?0:n-1);}
   // クリックで重ねる画像（figure の reveal）: 送るたびに 1 枚ずつ重ね、全部出たら次のスライドへ。戻すと 1 枚ずつ外す
   function fwd(){var r=frames[i].querySelector('.fig-reveal:not(.on)');if(r){r.classList.add('on');return;}show(i+1);}
   function back(){var on=frames[i].querySelectorAll('.fig-reveal.on');if(on.length){on[on.length-1].classList.remove('on');return;}show(i-1);}
-  var redpenOn=function(){return document.body.classList.contains('tz-on');};
+  var showing=function(){return !window.tzEdit||window.tzEdit.show;};   // 発表中（編集の部品が無いページも同じ扱い）
+  window.tzShowSlide=function(id){frames.forEach(function(f,k){if(f.querySelector('section.slide[data-id="'+id+'"]'))show(k);});};
   document.addEventListener('keydown',function(e){
-    if(e.metaKey||e.ctrlKey||e.altKey)return;
-    if(e.target.closest&&e.target.closest('textarea,input,.tz-ui'))return;
+    if(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return;
+    if(e.target.closest&&e.target.closest('textarea,input,.tz-ui,[contenteditable="true"],[contenteditable="plaintext-only"]'))return;
     var k=e.key;
-    if(k==='ArrowRight'||k==='PageDown'||k===' '||k==='Enter'){fwd();e.preventDefault();}
-    else if(k==='ArrowLeft'||k==='PageUp'||k==='Backspace'){back();e.preventDefault();}
+    if(k==='ArrowRight'||k==='PageDown'||(showing()&&(k===' '||k==='Enter'))){fwd();e.preventDefault();}
+    else if(k==='ArrowLeft'||k==='PageUp'||(showing()&&k==='Backspace')){back();e.preventDefault();}
     else if(k==='Home'){show(0);}
     else if(k==='End'){show(frames.length-1);}
   });
+  // 発表中: どこを押しても次へ（左 3 分の 1 は前へ）。直している間: 押すのは選ぶため。スワイプ（40px 以上）はどちらでも送る
   var stage=document.querySelector('.stage'), sx=null;
-  stage.addEventListener('pointerdown',function(e){sx=e.clientX;});
+  stage.addEventListener('pointerdown',function(e){sx=(e.pointerType==='mouse'&&!showing())?null:e.clientX;});
   stage.addEventListener('pointerup',function(e){
     if(sx===null)return;var dx=e.clientX-sx;sx=null;
-    if(redpenOn()&&Math.abs(dx)<=40)return;  // 赤ペン中のタップは要素を選ぶ（スワイプでは送る）
+    if(window.tzEdit&&window.tzEdit.selected&&!showing())return;
     if(Math.abs(dx)>40){if(dx<0)fwd();else back();return;}
+    if(!showing())return;
     if(e.clientX<window.innerWidth/3)back();else fwd();
   });
   document.getElementById('prev').addEventListener('click',back);
   document.getElementById('next').addEventListener('click',fwd);
+  // 端に寄せたときだけ ◁ ▷ を出す（押せるのも出ている間だけ。スライドの右端の箱を押す邪魔をしない）
+  var edges=[].slice.call(document.querySelectorAll('.tz-edge'));
+  document.addEventListener('mousemove',function(e){var w=window.innerWidth,sh=document.body.classList.contains('tz-show');
+    edges.forEach(function(g){var l=g.classList.contains('l');g.classList.toggle('near',!sh&&(l?e.clientX<90:e.clientX>w-90)&&e.clientY<window.innerHeight-40);});});
+  [].forEach.call(document.querySelectorAll('.tz-edge button'),function(b){b.addEventListener('click',function(e){e.stopPropagation();if(b.dataset.dir==='prev')back();else fwd();});});
   window.addEventListener('hashchange',fromHash);
   fromHash();
-})();
-
-(function(){
-  var D;
-  try { D = JSON.parse(document.getElementById('tz-redpen').textContent); } catch (e) { return; }
-  var KEY = 'tazuna-redpen:' + (D.project || D.deck);
-  var items = load(), on = !!D.on, cur = null;
-  var has = function(k){ return Object.prototype.hasOwnProperty.call(D.src, k); };
-
-  function load(){ try { var v = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
-  function save(){ try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) { /* 残せない端末でもその場では使える */ } }
-  function h(tag, attrs, kids){
-    var el = document.createElement(tag);
-    for (var k in (attrs || {})) { if (k === 'text') el.textContent = attrs[k]; else if (k === 'cls') el.className = attrs[k]; else el.setAttribute(k, attrs[k]); }
-    (kids || []).forEach(function(c){ if (c) el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
-    return el;
-  }
-  function btn(label, fn, cls, role){ var b = h('button', { type: 'button', cls: cls || '', text: label }); if (role) b.dataset.role = role; b.addEventListener('click', fn); return b; }
-  function cssq(s){ return (window.CSS && CSS.escape) ? CSS.escape(s) : String(s).replace(/["\\]/g, '\\$&'); }
-
-  // ── 要素の読み取り ──
-  function partOf(el){
-    if (el.dataset.part) return el.dataset.part;
-    if (el.matches('section.slide, article.rv')) return 'slide';
-    return 'name';
-  }
-  function textHolder(el){
-    if (el.matches('figure')) return el.querySelector('figcaption');
-    var sp = [].filter.call(el.children, function(c){ return c.tagName === 'SPAN' && !c.matches('.mk-g, .role, .tag'); });
-    if (sp.length) return sp[sp.length - 1];
-    return el.children.length ? null : el;
-  }
-  function editable(el, id, part){
-    return part !== 'slide' && has(id + '#' + part) && !!el.closest('section.slide, .notes, h1') && !!textHolder(el);
-  }
-  function slideOf(el){
-    var s = el.closest('section.slide');
-    if (!s) { var a = el.closest('article.rv'); s = a && a.querySelector('section.slide'); }
-    return s;
-  }
-  function where(el){
-    var s = slideOf(el);
-    if (!s) return '';
-    return s.dataset.appendix ? ('予備 ' + s.dataset.appendix) : (s.dataset.no + ' 枚目');
-  }
-  function what(el, id, part){
-    if (part === 'slide') return 'スライド全体';
-    if (part === 'title') return 'タイトル';
-    if (part === 'notes') return 'ノート';
-    if (/^column-/.test(part)) return '列見出し';
-    if (/^col-/.test(part)) return (+part.slice(4) + 1) + ' 列目';
-    if (el.matches('.slide li')) return '箇条書き';
-    if (el.matches('figure')) return '図';
-    if (el.matches('.s-sec')) return '章名';
-    if (el.closest('.notes')) return 'ノートの文';
-    return D.kinds[id] || '要素';
-  }
-  function shownText(el, id, part){
-    if (has(id + '#' + part)) return D.src[id + '#' + part];
-    if (part === 'slide') { var s = slideOf(el), t = s && s.querySelector('[data-part="title"]'); return t ? t.textContent : ''; }
-    return (el.textContent || '').trim();
-  }
-  function targets(id, part){
-    return [].filter.call(document.querySelectorAll('[data-id="' + cssq(id) + '"]'), function(el){ return partOf(el) === part; });
-  }
-
-  // ── 画面への反映（書き換えはその場の文を差し替え、指摘は印だけ） ──
-  function paint(){
-    [].forEach.call(document.querySelectorAll('.tz-ed, .tz-cm'), function(el){ el.classList.remove('tz-ed', 'tz-cm'); });
-    [].forEach.call(document.querySelectorAll('[data-tz-orig]'), function(t){ t.textContent = t.getAttribute('data-tz-orig'); t.removeAttribute('data-tz-orig'); });
-    items.forEach(function(it){
-      targets(it.id, it.part).forEach(function(el){
-        if (it.kind === 'edit' && editable(el, it.id, it.part)) {
-          var t = textHolder(el);
-          if (!t.hasAttribute('data-tz-orig')) t.setAttribute('data-tz-orig', t.textContent);
-          t.textContent = it.after;
-          el.classList.add('tz-ed');
-        } else if (it.kind === 'comment' || it.kind === 'regen') el.classList.add('tz-cm');
-      });
-    });
-    var n = items.length;
-    cnt.textContent = '指摘 ' + n + ' 件';
-    listB.textContent = '一覧（' + n + '）';
-  }
-
-  // 作り直した後: 正本がもう after になっている書き換えは反映済みとして外す。before が合わないものは印を付ける
-  function reconcile(){
-    var gone = 0;
-    items = items.filter(function(it){
-      if (it.kind !== 'edit' || !has(it.id + '#' + it.part)) return true;
-      var now = D.src[it.id + '#' + it.part];
-      if (now === it.after) { gone++; return false; }
-      it.stale = now !== it.before;
-      return true;
-    });
-    if (gone) save();
-    return gone;
-  }
-
-  // ── 下の板 ──
-  var sheet = h('div', { cls: 'tz-ui tz-sheet', role: 'dialog', 'aria-label': '赤ペン' });
-  sheet.hidden = true;
-  function closeSheet(){
-    sheet.hidden = true; sheet.innerHTML = ''; sheet.removeAttribute('data-id'); sheet.removeAttribute('data-part');
-    if (cur) cur.el.classList.remove('tz-sel');
-    cur = null;
-  }
-  function openSheet(nodes, target){
-    sheet.innerHTML = '';
-    // 選んでいる要素の id を板にも持たせる（板の上に付いたコメントからでも要素が分かる）
-    if (target) { sheet.dataset.id = target.id; sheet.dataset.part = target.part; }
-    else { sheet.removeAttribute('data-id'); sheet.removeAttribute('data-part'); }
-    nodes.forEach(function(n){ sheet.appendChild(n); });
-    sheet.hidden = false;
-  }
-  function head(t){
-    return h('div', { cls: 'hd' }, [h('b', { text: (t.where ? t.where + ' ・ ' : '') + t.what }), ' ', h('span', { text: t.id + (t.part !== 'name' ? ' / ' + t.part : '') })]);
-  }
-  function existing(t, kind){ return items.filter(function(it){ return it.id === t.id && it.part === t.part && it.kind === kind; })[0]; }
-
-  function select(el){
-    if (cur) cur.el.classList.remove('tz-sel');
-    var id = el.dataset.id, part = partOf(el);
-    cur = { el: el, id: id, part: part, where: where(el), what: what(el, id, part), editable: editable(el, id, part) };
-    el.classList.add('tz-sel');
-    menu();
-  }
-  function menu(){
-    var t = cur, ed = existing(t, 'edit');
-    var row = h('div', { cls: 'row' }, [
-      btn('指摘を書く', function(){ commentForm(t); }, 'pri', 'rp-comment'),
-      btn('AI に作り直させる', function(){ regenForm(t); }, '', 'rp-regen'),
-      t.editable ? btn(ed ? '書き換えを直す' : '書き換える', function(){ editForm(t); }, '', 'rp-edit') : null,
-      (t.part !== 'slide' && slideOf(t.el)) ? btn('スライド全体に指摘', function(){
-        var s = slideOf(t.el); cur.el.classList.remove('tz-sel'); select(s); commentForm(cur);
-      }, '', 'rp-slide') : null,
-      // 板が右下の帯（🤖）を隠すので、付けた指摘があれば板からも渡せるようにする
-      items.length ? btn('🤖 AI に渡す（' + items.length + '）', handoff, '', 'rp-ai-menu') : null,
-      btn('閉じる', closeSheet, '', 'rp-close'),
-    ]);
-    openSheet([head(t), h('div', { cls: 'q', text: ed ? ed.after : shownText(t.el, t.id, t.part) }), row].concat(t.editable ? [h('div', { cls: 'hd', text: '文はダブルクリックでも、その場で直せます' })] : []), t);
-  }
-  function commentForm(t){
-    var ta = h('textarea', { placeholder: 'どこが・なぜ気になるか（AI は案を出すだけで、決めるのは人です）' });
-    ta.dataset.role = 'rp-text';
-    var prev = existing(t, 'comment'); if (prev) ta.value = prev.comment;
-    openSheet([head(t), h('div', { cls: 'q', text: shownText(t.el, t.id, t.part) }), ta, h('div', { cls: 'row' }, [
-      btn('指摘を残す', function(){
-        var v = ta.value.trim(); if (!v) { ta.focus(); return; }
-        if (prev) prev.comment = v;
-        else items.push({ id: t.id, part: t.part, kind: 'comment', before: shownText(t.el, t.id, t.part), comment: v, where: t.where, what: t.what });
-        save(); paint(); closeSheet();
-      }, 'pri', 'rp-save'),
-      btn('戻る', menu, '', 'rp-back'),
-    ])], t);
-    ta.focus();
-  }
-  // 「この部分だけ AI に作り直させる」: 指示を付けて送る。AI はその id の文だけを指示どおりに直す
-  function regenForm(t){
-    var ta = h('textarea', { placeholder: 'どう作り直すか（例: もっと短く・数字を足して・やさしい言葉で）' });
-    ta.dataset.role = 'rp-text';
-    var prev = existing(t, 'regen'); if (prev) ta.value = prev.instruction;
-    openSheet([head(t), h('div', { cls: 'q', text: shownText(t.el, t.id, t.part) }), ta, h('div', { cls: 'row' }, [
-      btn('作り直しを頼む', function(){
-        var v = ta.value.trim(); if (!v) { ta.focus(); return; }
-        if (prev) { prev.instruction = v; prev.sent = 0; }
-        else items.push({ id: t.id, part: t.part, kind: 'regen', before: shownText(t.el, t.id, t.part), instruction: v, where: t.where, what: t.what });
-        save(); paint(); closeSheet();
-      }, 'pri', 'rp-save'),
-      btn('戻る', menu, '', 'rp-back'),
-    ])], t);
-    ta.focus();
-  }
-  function editForm(t){
-    var before = D.src[t.id + '#' + t.part], prev = existing(t, 'edit');
-    var ta = h('textarea'); ta.dataset.role = 'rp-text';
-    ta.value = prev ? prev.after : before;
-    openSheet([head(t), h('div', { cls: 'q' }, [h('span', { text: '元の文: ' }), h('span', { text: before })]), ta, h('div', { cls: 'row' }, [
-      btn('書き換えを残す', function(){
-        var v = ta.value.replace(/\s+$/, '');
-        if (prev) { if (v === before) items.splice(items.indexOf(prev), 1); else prev.after = v; }
-        else if (v !== before) items.push({ id: t.id, part: t.part, kind: 'edit', before: before, after: v, where: t.where, what: t.what });
-        save(); paint(); closeSheet();
-      }, 'pri', 'rp-save'),
-      btn('戻る', menu, '', 'rp-back'),
-    ])], t);
-    ta.focus();
-  }
-
-  function listSheet(){
-    if (cur) { cur.el.classList.remove('tz-sel'); cur = null; }
-    var ul = h('ul', { cls: 'tz-list' });
-    if (!items.length) ul.appendChild(h('li', {}, [h('span', { cls: 'bd', text: 'まだ指摘はありません。スライドの要素をタップして付けます' })]));
-    items.forEach(function(it, i){
-      var bd = h('span', { cls: 'bd' }, [
-        h('span', { cls: 'k ' + it.kind, text: it.kind === 'edit' ? '書き換え' : it.kind === 'regen' ? '作り直し' : '指摘' }),
-        h('b', { text: (it.where ? it.where + ' ・ ' : '') + (it.what || it.part) }), ' ',
-        h('span', { cls: 'id', text: it.id }), h('br'),
-      ]);
-      if (it.kind === 'edit') { bd.appendChild(h('del', { text: it.before })); bd.appendChild(document.createTextNode(' → ')); bd.appendChild(h('span', { text: it.after })); }
-      else bd.appendChild(h('span', { text: it.kind === 'regen' ? it.instruction : it.comment }));
-      if (it.sent) bd.appendChild(h('span', { cls: 'sent', text: '送信済み（作り直すと消えます）' }));
-      if (it.stale) bd.appendChild(h('div', { cls: 'stale', text: '正本の文が変わっています（作り直した後なら、取り消して付け直してください）' }));
-      var li = h('li', {}, [h('span', { cls: 'no', text: String(i + 1) }), bd, btn('取り消し', function(){ items.splice(i, 1); save(); paint(); listSheet(); }, 'dan', 'rp-undo')]);
-      li.dataset.id = it.id; li.dataset.part = it.part;
-      ul.appendChild(li);
-    });
-    openSheet([h('div', { cls: 'hd' }, [h('b', { text: '指摘リスト ' + items.length + ' 件' }), '（この端末に残ります）']), ul, h('div', { cls: 'row' }, [
-      btn(window.lifeReply && window.lifeReply.send ? '🤖 AI に送る' : '🤖 AI に渡す', handoff, 'pri', 'rp-ai'),
-      items.length ? btn('全部消す', function(){ items = []; save(); paint(); listSheet(); }, 'dan', 'rp-clear') : null,
-      btn('閉じる', closeSheet, '', 'rp-close'),
-    ])], null);
-  }
-
-  // ── 🤖 依頼文 ──
-  function payload(list){
-    return { deck: D.deck, items: (list || items).map(function(it){
-      var o = { id: it.id, part: it.part, kind: it.kind, before: it.before };
-      if (it.kind === 'edit') o.after = it.after; else if (it.kind === 'regen') o.instruction = it.instruction; else o.comment = it.comment;
-      if (it.where) o.where = it.where;
-      return o;
-    }) };
-  }
-  function requestText(list){
-    var p = payload(list), ne = p.items.filter(function(x){ return x.kind === 'edit'; }).length, nr = p.items.filter(function(x){ return x.kind === 'regen'; }).length, nc = p.items.length - ne - nr;
-    return [
-      '# 資料への指摘（' + D.title + '）',
-      '',
-      '正本: `' + D.deck + '`',
-      'スライドを見ながら人が付けた指摘リストです（書き換え ' + ne + ' 件・作り直し ' + nr + ' 件・指摘 ' + nc + ' 件）。',
-      '',
-      '## やること',
-      '1. 書き換え（kind: "edit"）は**一字も変えずに**そのまま正本へ入れる: 下の JSON を `build.py <正本> --apply -` に渡す（before が今の正本と違えば止まるので、そのときは人に聞く）',
-      '2. 指摘（kind: "comment"）は正本に黙って入れない。直す案は提案（props.proposal）として足すか返答で出し、決めるのは人',
-      '3. 作り直し（kind: "regen"）は、その id の要素だけを instruction どおりに直す（ほかの文と、人が直した文〔props.human〕は触らない）。直しは `--apply` と同じ要領で deck.json に入れる',
-      '4. ほかの文は直さない。`build.py <正本> --sync-views --pptx` まで 1 回で作り直して、変えた id を短く返す（PPTX は配信が viewer に置く）',
-      '',
-      '```json',
-      '{"deck": ' + JSON.stringify(p.deck) + ', "items": [',
-      p.items.map(function(x){ return ' ' + JSON.stringify(x); }).join(',\n'),
-      ']}',
-      '```',
-    ].join('\n');
-  }
-  function copyHandoff(note){
-    if (!items.length) { listSheet(); return; }
-    var text = requestText();
-    var show = function(ok){
-      var ta = h('textarea', { readonly: 'readonly' }); ta.value = text; ta.dataset.role = 'rp-out';
-      openSheet([
-        h('div', { cls: 'hd' }, [h('b', { text: '🤖 AI への依頼文' })]),
-        h('p', { cls: 'msg' + (ok ? '' : ' ng'), text: (note || '') + (ok ? 'コピーしました。AI のチャットに貼ってください。' : 'コピーできませんでした。下の文を全部選んでコピーし、AI のチャットに貼ってください。') }),
-        ta,
-        h('div', { cls: 'row' }, [
-          btn('全部選ぶ', function(){ ta.focus(); ta.select(); try { ta.setSelectionRange(0, ta.value.length); } catch (e) {} }, '', 'rp-selectall'),
-          btn('一覧へ', listSheet, '', 'rp-list'),
-          btn('閉じる', closeSheet, '', 'rp-close'),
-        ]),
-      ], null);
-      sheet.dataset.copied = ok ? 'yes' : 'no';
-      if (!ok) { ta.focus(); ta.select(); }
-    };
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(function(){ show(true); }, function(){ show(false); });
-        return;
-      }
-    } catch (e) { /* 下へ */ }
-    show(false);
-  }
-
-  // 受け口（window.lifeReply）があれば送る。送れたら、作り直しと指摘は渡し済みなので一覧から外し、書き換えは「送信済み」にして残す
-  // （作り直した後に reconcile が外す）。受け口が無い所・送れなかったときはコピー
-  function notice(msg, ok){
-    openSheet([h('div', { cls: 'hd' }, [h('b', { text: '🤖 AI に送る' })]), h('p', { cls: 'msg' + (ok ? '' : ' ng'), text: msg }), h('div', { cls: 'row' }, [btn('一覧へ', listSheet, '', 'rp-list'), btn('閉じる', closeSheet, '', 'rp-close')])], null);
-    sheet.dataset.sent = ok ? 'yes' : 'no';
-  }
-  function handoff(){
-    if (!items.length) { listSheet(); return; }
-    var todo = items.filter(function(it){ return !it.sent; });
-    if (!(window.lifeReply && window.lifeReply.send)) { copyHandoff(); return; }
-    if (!todo.length) { notice('送信済みです。作り直しが終わると、一覧から消えます。', true); return; }
-    var text = requestText(todo);
-    window.lifeReply.send(text, { kind: 'deck-edit', filename: 'deck-edit_' + (D.project || 'deck') + '.md', done: '送りました' }).then(function(){
-      var now = Date.now();
-      todo.forEach(function(it){ it.sent = now; });
-      items = items.filter(function(it){ return it.kind === 'edit'; });
-      save(); paint();
-      notice('送りました。数分で担当の AI に届き、正本に入れて作り直します（PPTX も一緒に）。', true);
-    }, function(e){ copyHandoff('送れませんでした（' + String((e && e.message) || '通信') + '）。'); });
-  }
-
-  // ── その場で直す（赤ペン 入 のとき、文をダブルクリック。notes は長いので板で）──
-  var inl = null;
-  function inline(el, id, part){
-    closeSheet();
-    if (inl) inl.done(true);
-    var holder = textHolder(el), key = id + '#' + part, before = D.src[key], prev = existing({ id: id, part: part }, 'edit'), shown = holder.textContent;
-    holder.textContent = prev ? prev.after : before;
-    holder.classList.add('tz-inl'); holder.contentEditable = 'plaintext-only'; if (holder.contentEditable !== 'plaintext-only') holder.contentEditable = 'true';
-    holder.focus();
-    try { var r = document.createRange(); r.selectNodeContents(holder); var sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); } catch (x) { /* 選べなくても直せる */ }
-    function done(keep){
-      holder.removeEventListener('blur', onBlur); holder.removeEventListener('keydown', onKey);
-      var v = holder.textContent.replace(/\s+/g, ' ').trim();
-      holder.contentEditable = 'false'; holder.classList.remove('tz-inl'); holder.textContent = shown; inl = null;
-      if (keep && v) {
-        if (prev) { if (v === before) items.splice(items.indexOf(prev), 1); else if (v !== prev.after) { prev.after = v; prev.sent = 0; } }
-        else if (v !== before) items.push({ id: id, part: part, kind: 'edit', before: before, after: v, where: where(el), what: what(el, id, part) });
-        save();
-      }
-      paint();
-    }
-    function onBlur(){ done(true); }
-    function onKey(e){ if (e.key === 'Enter') { e.preventDefault(); holder.blur(); } else if (e.key === 'Escape') { e.preventDefault(); done(false); } }
-    holder.addEventListener('blur', onBlur); holder.addEventListener('keydown', onKey);
-    inl = { done: done };
-  }
-  document.addEventListener('dblclick', function(e){
-    if (!on) return;
-    var t = e.target;
-    if (t.closest('.tz-ui') || t.closest('a, button, input, textarea, nav, .hud')) return;
-    var el = t.closest('[data-id]');
-    if (!el) return;
-    var id = el.dataset.id, part = partOf(el);
-    if (part === 'notes' || !editable(el, id, part)) return;
-    e.preventDefault(); e.stopPropagation();
-    inline(el, id, part);
-  }, true);
-
-  // ── 下の帯 ──
-  var cnt = h('span', { cls: 'cnt on-only' });
-  var toggle = btn('', function(){ setOn(!on); }, '', 'rp-toggle');
-  var listB = btn('一覧', listSheet, 'on-only', 'rp-open-list');
-  var bar = h('div', { cls: 'tz-ui tz-bar' }, [toggle, cnt, listB, btn('🤖', handoff, 'pri on-only', 'rp-ai-bar')]);
-  function setOn(v){
-    on = v;
-    document.body.classList.toggle('tz-on', on); document.body.classList.toggle('tz-off', !on);
-    toggle.textContent = on ? '✎ 赤ペン 入' : '✎ 赤ペン';
-    toggle.setAttribute('aria-pressed', on ? 'true' : 'false');
-    if (!on) closeSheet();
-  }
-  document.body.appendChild(bar); document.body.appendChild(sheet);
-  document.body.classList.add('tz-pad');
-
-  document.addEventListener('click', function(e){
-    if (!on) return;
-    var t = e.target;
-    if (t.closest('.tz-ui') || t.closest('.tz-inl') || t.closest('a, button, input, textarea, nav, .hud')) return;
-    var el = t.closest('[data-id]');
-    if (!el) return;
-    e.preventDefault(); e.stopPropagation();
-    select(el);
-  }, true);
-  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
-
-  var gone = reconcile();
-  setOn(on); paint();
-  window.tzRedpen = { get on(){ return on; }, items: function(){ return items.slice(); }, text: requestText, reconciled: gone };
 })();
 
 </script>

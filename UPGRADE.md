@@ -18,7 +18,7 @@ git add tools/tazuna .claude/skills tazuna/hub CLAUDE.md && git commit -m "tazun
 |---|---|---|
 | 1 | 入っている部品を `tools/tazuna/.installed.json` から見つけ、全部と新しい部品を入れる | なし |
 | 2 | 手で変えたファイルは止まらずに `tools/tazuna/.upgrade-backup/<版>/` へよけてから置き換える | よけたファイルの一覧が出る。要る変更は `tazuna.config.json`・`tazuna/` へ移す |
-| 3 | `tazuna/hub/setup.json` があれば立ち上げを書き直す（今の答えは引き継ぎ、新しい問いは ★。hub の決まり `ops/*.md` なども、手で変えていてもよけてから新しくする） | ★ で入れた問いが出る。変えるなら `setup --answer <問い>=<値> --write` |
+| 3 | `tazuna/hub/setup.json` があれば立ち上げを書き直す（今の答えは引き継ぎ、新しい問いは ★。hub の決まり `ops/*.md` なども、手で変えていてもよけてから新しくする。手順書は運用の型で選ぶ（ローカル型は GitHub・PR・起動用 URL を使わない手順書）。手で直した手順書を残したいときは `--upgrade --keep-edited`: 置き換えず、新しいひな形を `<名前>.new` に置いて差分の行数を出す。一度付けると次からも残す・戻すのは `--no-keep-edited`） | ★ で入れた問いが出る。変えるなら `setup --answer <問い>=<値> --write` |
 | 4 | 上げた後の点検 `upgrade-check`（無くなったコマンドの呼び出し・同じ節の重なり・セッションの名前の重なり・運用の型）とダッシュボードの組み立て | ✗ の行が出たら人に見せる |
 | 5 | 版が上がったかを確かめる | なし |
 

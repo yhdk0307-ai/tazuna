@@ -8,8 +8,8 @@ import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cardThin, inboxText, askGate, settleReplies, cardSignal, cardTrack, ANSWERED_DAYS, stanceMailOf, tokenGate, globalMode, tokenSessions, tokenStanceOf, tokenBrakeStep, applyTokenModes, charterOf, charterHtml, answersOf, stepOf, EXPLAIN_WAKES, cardOfSheet, mailCloseCheck, namesOf, isNamed, fromThread, statusOfThread, autonomyLog, explainerOf, BASIS_SINCE, crossChannel, leadChannel, ringOf, nudgeFiles, loadOps, opsStatus, cronText, triggerCheck, bootstrapText, dutyRun, ownerOf, inboxOf, loadMail, mailBoard, mailHtml, explainLine, loadIdeas, wakePlan, noticeAt, loadDelegation, loadDiagrams, overAsks, lintRules, threadCanMerge, sheetBlock, sheetName, sheetPlaces, answeredFromGit, openLapses, threadState, lintGrade, loadGrades, gradeSteps, gradeSummary, conditionsHtml, secretaryText, pausedOf, voiceText, loadSkills, markPackaged, skillSections, renderSkillRedpen, caseItems, answeredOf, mergedFromGit, audit, auditText, groupByPlace, handPatrol, markLedger, openMailOf, sameSha, ledgerNote, loadPatrol, mergePatrol, bellOf, mailWithFront, mailIsOpen, mailAdd, ringFire, ringTargets, mailReply, importIdeas, syncHubTemplates, mailRing, markMailRead, seenOf, secretaryMailOf, placeOf, recordAt, recordCard, buildReports, foldApprovals, mdToHtml, threadWaits, withCases, builtStamp, summaryDiff, roomSummary, applyApproval, pendingRecords, signReply, canMerge, decide, decisionsOf, findEngine, globToRe, graphSvg, lint, lintApproval, lintThread, loadApprovals, loadLive, loadRegistry, loadThreads, briefToYaml, main, nextSteps, parseBrief, planGraph, procGraph, questionState, renderCase, renderRoom, roleStats, roomData, answeredFor, arMissing, humanTurns, e2eStart, e2eEval, e2eAnsweredShown, tohubCopy, e2eKick, e2eCheck, e2eRunId, e2eCard, e2eText, mailHand, answerMail, recordChose, HAND_MIN, mailSteps, mailStalled, MAIL_STALL_H, setAiStance, tokenPlan, syncRefs, needsHand, handKind, byLedger, leadStalled, mailConfirm, needsConfirm , baseFig, FOCUS_STYLE, liveSession, sessionKeys, liveTargets, liveWaitText, liveMark, suggestSources, suggestCard, lintApproval as lintApprovalS } from '../bin/auto.mjs';
-import { weekStart, claudeEstimate, cuModel, dayRates, cuGraphJs, claudePoints, cronRunsPerDay, tokenBreakdown, tokenBrake, effectiveStance, mergeRows, parseTokenMode, stanceButtonsHtml, tokenSectionHtml, STANCES, minutesFromBilling, minutesFromRuns, parseUsageInput, projectMonth, sessionsFromLog, tilesHtml, usageConfig, tokenPillHtml } from '../bin/usage.mjs';
+import { cardThin, inboxText, askGate, settleReplies, cardSignal, cardTrack, ANSWERED_DAYS, stanceMailOf, tokenGate, globalMode, tokenSessions, tokenStanceOf, tokenBrakeStep, applyTokenModes, charterOf, charterHtml, answersOf, stepOf, EXPLAIN_WAKES, cardOfSheet, mailCloseCheck, namesOf, isNamed, fromThread, statusOfThread, autonomyLog, explainerOf, BASIS_SINCE, crossChannel, leadChannel, ringOf, nudgeFiles, loadOps, opsStatus, cronText, triggerCheck, bootstrapText, dutyRun, ownerOf, inboxOf, loadMail, mailBoard, mailHtml, explainLine, loadIdeas, wakePlan, noticeAt, loadDelegation, loadDiagrams, overAsks, lintRules, threadCanMerge, sheetBlock, sheetName, sheetPlaces, answeredFromGit, openLapses, threadState, lintGrade, loadGrades, gradeSteps, gradeSummary, conditionsHtml, secretaryText, pausedOf, voiceText, loadSkills, markPackaged, skillSections, renderSkillRedpen, caseItems, answeredOf, mergedFromGit, audit, auditText, groupByPlace, handPatrol, markLedger, openMailOf, sameSha, ledgerNote, loadPatrol, mergePatrol, bellOf, mailWithFront, mailIsOpen, mailAdd, ringFire, ringTargets, mailReply, importIdeas, syncHubTemplates, mailRing, markMailRead, seenOf, secretaryMailOf, placeOf, recordAt, recordCard, buildReports, foldApprovals, mdToHtml, threadWaits, withCases, builtStamp, summaryDiff, roomSummary, applyApproval, pendingRecords, signReply, canMerge, decide, decisionsOf, findEngine, globToRe, graphSvg, lint, lintApproval, lintThread, loadApprovals, loadLive, loadRegistry, loadThreads, briefToYaml, main, nextSteps, parseBrief, planGraph, procGraph, questionState, renderCase, renderRoom, roleStats, roomData, answeredFor, arMissing, humanTurns, e2eStart, e2eEval, e2eAnsweredShown, tohubCopy, e2eKick, e2eCheck, e2eRunId, e2eCard, e2eText, mailHand, answerMail, recordChose, HAND_MIN, mailSteps, mailStalled, MAIL_STALL_H, setAiStance, tokenPlan, syncRefs, needsHand, handKind, byLedger, leadStalled, mailConfirm, needsConfirm , baseFig, FOCUS_STYLE, liveSession, sessionKeys, liveTargets, liveDue, liveWaitText, liveMark, suggestSources, suggestCard, fireStateOf, lintApproval as lintApprovalS } from '../bin/auto.mjs';
+import { weekLevel, learnErrors, weekStart, claudeEstimate, cuModel, dayRates, cuGraphJs, claudePoints, cronRunsPerDay, tokenBreakdown, tokenBrake, effectiveStance, mergeRows, parseTokenMode, stanceButtonsHtml, tokenSectionHtml, STANCES, minutesFromBilling, minutesFromRuns, parseUsageInput, projectMonth, sessionsFromLog, tilesHtml, usageConfig, tokenPillHtml } from '../bin/usage.mjs';
 import { activeStates as suActive, allowed as suAllowed, answer as suAnswer, loadFlow, loadSetup, localReplies, nextState, placeGraph, placesFor, placeStatus, replyPath, serve as suServe, withDefaults, writeSetup } from '../bin/setup.mjs';
 
 const results = [];
@@ -804,7 +804,7 @@ rmSync(TMP, { recursive: true, force: true });
 }
 
 
-// スキルの見える化（ROLES）: frontmatter の role と room.json の role_skills・節ごとの要点・赤ペンのページ
+// スキルの見える化（ROLES）: frontmatter の role と room.json の role_skills・節ごとの要点・指摘のページ
 {
   const root = mkdtempSync(join(tmpdir(), 'skills-'));
   const mk = (n, fm, body) => { mkdirSync(join(root, n)); writeFileSync(join(root, n, 'SKILL.md'), `---\nname: ${n}\n${fm}description: ${n} の説明\n---\n${body}`); };
@@ -815,7 +815,7 @@ rmSync(TMP, { recursive: true, force: true });
   ok('スキル: role と role_skills の両方から役が付く', sk.length === 2 && sk[0].roles[0] === 'res' && sk[1].roles[0] === 'exp', JSON.stringify(sk.map((x) => [x.name, x.roles])));
   ok('スキル: 節ごとの要点（コードを飛ばし、記号を外す）', sk[0].sections.length === 2 && sk[0].sections[0].line === 'モデルは 1 つ' && sk[0].sections[1].line === '途中で実測値を入れない', JSON.stringify(sk[0].sections));
   const h = renderSkillRedpen(sk[0], { reply_script: '/_reply/reply.js' });
-  ok('スキル: 赤ペンのページは原文をブロックに分け、受け口を読む', h.includes('data-label="skill-a-model"') && (h.match(/class="blk /g) || []).length === 6 && h.includes('src="/_reply/reply.js"'));
+  ok('スキル: 指摘のページは原文をブロックに分け、受け口を読む', h.includes('data-label="skill-a-model"') && (h.match(/class="blk /g) || []).length === 6 && h.includes('src="/_reply/reply.js"'));
   const html = renderRoom([], {}, { skills: sk, skillPages: true });
   ok('スキル: ROLES に研究の役とスキルが出る', html.includes('研究') && html.includes('a-model') && html.includes('skills/a-model.html'));
   rmSync(root, { recursive: true, force: true });
@@ -910,6 +910,8 @@ rmSync(TMP, { recursive: true, force: true });
   ok('予告のカード: 時刻を過ぎたら畳む・前は人の番に出る', f.stale.length === 1 && /予告/.test(f.stale[0].why) && g.active.length === 1 && noticeAt(n.notice_until) === '11/22 13:00');
   const data = [{ theme: 't', enabled: true, state: 'go', keepGoing: kg, wakes: ['2026-11-22T00:00:00Z'] }];
   ok('起きていない: 2 時間を超えたら System Issues', audit({ now: '2026-11-22T03:00:00Z', data, patrol: { last_run: '2026-11-22T03:00:00Z', records: [] } }).some((x) => x.kind === 'asleep') && !audit({ now: '2026-11-22T01:30:00Z', data, patrol: { last_run: '2026-11-22T01:30:00Z', records: [] } }).some((x) => x.kind === 'asleep'));
+  const held = [{ ...data[0], wakeHold: { until: '2026-11-23T00:00:00Z', why: '数字が明朝まで来ない' } }];
+  ok('起きていない: wake_hold の間は出さない・過ぎて起きなければ出す', !audit({ now: '2026-11-22T03:00:00Z', data: held, patrol: { last_run: '2026-11-22T03:00:00Z', records: [] } }).some((x) => x.kind === 'asleep') && audit({ now: '2026-11-23T03:00:00Z', data: held, patrol: { last_run: '2026-11-23T03:00:00Z', records: [] } }).some((x) => x.kind === 'asleep'));
 }
 
 // IDEA（2026-11-22 hub_20261122）
@@ -927,7 +929,7 @@ rmSync(TMP, { recursive: true, force: true });
 {
   const none = explainLine({ packs: [], ratings: [] });
   const some = explainLine({ packs: [{ id: 'a', check: { errors: 0 } }, { id: 'b', check: { errors: 2 } }], ratings: [{ rating: 'good', pens: 1 }, { rating: 'unclear', stage: 'concrete', pens: 2 }] });
-  ok('ROLES 説明者: 説明ページの数・検査合格・分かった率・分かりにくかった段・赤ペン', /まだ無い/.test(none) && /説明ページ 2 件（検査合格 1）/.test(some) && /分かった 1 \/ 2 回/.test(some) && /具体 1/.test(some) && /赤ペン 3 件/.test(some), some);
+  ok('ROLES 説明者: 説明ページの数・検査合格・分かった率・分かりにくかった段・指摘', /まだ無い/.test(none) && /説明ページ 2 件（検査合格 1）/.test(some) && /分かった 1 \/ 2 回/.test(some) && /具体 1/.test(some) && /指摘 3 件/.test(some), some);
 }
 
 // 統括の宿題（2026-11-23 hub_duty_20261123）
@@ -1284,6 +1286,17 @@ enabled: true
     const wk = cuModel([{ t: fri, p: 0 }, { t: sat, p: 10 }], { ...o, rd: 0.3, re: 2 });
     ok('見積もり: 平日の直近の傾きと、土日の実測の速さを別々に積む（倍率を掛けない）', Math.abs(wk.rd - 1) < 1e-9 && wk.re === 2 && Math.abs(wk.at(sat + 10 * H) - 30) < 1e-9);
     const wk2 = cuModel([{ t: sat, p: 10 }, { t: sat + 10 * H, p: 40 }], { ...o, rd: 0.5, re: 1 });
+    { // 2026-12-10 人「74% なのに 100%」「回を重ねるごとに賢く」「週によって頑張る時と頑張らない時がある」
+      const cR = usageConfig({ usage: { reset: { dow: 5, hour: 1, tz: 9 } } }); const w0 = weekStart(Date.parse('2026-12-04T16:00:00Z'), cR);
+      const old = [{ t: w0 - 6 * 864e5, p: 10 }, { t: w0 - 3 * 864e5, p: 40 }]; // 先週: 0.5%/時くらい
+      const busy = [...old, { t: w0 + 24 * H, p: 30 }, { t: w0 + 48 * H, p: 60 }]; // 今週: 1.25%/時
+      const wl = weekLevel(busy, cR, w0 + 48 * H);
+      ok('見積もり: 週の調子は過去の週の平均と比べ、観測が短いほど 1 に寄せて掛ける', wl.weeks === 1 && wl.factor > 1.3 && wl.factor < 2.5 && weekLevel(old, cR, w0 + 2 * H).factor === 1);
+      const sent = [{ t: w0 + 10 * H, p: 10 }, { t: w0 + 20 * H, p: 30 }, { t: w0 + 27 * H, p: 43 }];
+      const e = claudeEstimate({ sessions: [], duties: [], inputs: sent.map((x) => ({ at: new Date(x.t).toISOString(), pct: x.p })), now: new Date(w0 + 80 * H).toISOString(), c: cR });
+      ok('見積もり: 推定は 99% まで（100% は送ったときだけ）・送ってから 6 時間で ≈ を付ける', e.pct <= 99 && e.stale_h === 53 && tilesHtml({ ar: 0, projects: 1, threads: 1, research: 0, claude: e, github: null }, new Date(w0 + 80 * H).toISOString()).includes('≈'));
+      const lr = learnErrors([{ t: w0 + 1 * H, p: 1 }, { t: w0 + 11 * H, p: 11 }, { t: w0 + 21 * H, p: 21 }, { t: w0 + 31 * H, p: 41 }, { t: w0 + 41 * H, p: 51 }], cR);
+      ok('見積もり: 送るたびに、その前までで当てたときの外れを数え、幅を決める', lr.n === 3 && lr.miss !== null && lr.band >= 0.15 && lr.band <= 0.8); }
     ok('見積もり: 直近の傾きが土日なら土日の速さ、平日は実測の平均', wk2.re === 3 && wk2.rd === 0.5);
     const asc = []; let p = 0; for (let h = 0; h < 7 * 24; h += 6) { const t = ws + h * H; const day = new Date(t + 9 * H).getUTCDay(); asc.push({ t, p }); p += (day === 0 || day === 6 ? 0.2 : 0.1) * 6; }
     const f = dayRates(asc, usageConfig({ usage: { reset: { dow: 5, hour: 1, tz: 9 } } }));
@@ -1559,6 +1572,12 @@ ok('トークン: brake_pct が null ならブレーキは切れたまま', !tok
     { const A2 = await import('../bin/auto.mjs'); const handed = { file: 'mail/P3/y.md', title: '返事: 直して', from: 'P2', kind: 'reply', thread: 'cmsg_x', status: 'read', read_at: '2026-12-06T07:20:00Z', handed: '2026-12-06T07:21:00Z cmsg_x' }; const e2e = { file: 'mail/P3/x_re-E2E.md', title: '返事: E2E e2e-1', from: 'P1', kind: 'reply', status: 'read', read_at: '2026-12-06T07:20:00Z' };
       const txt = inboxText({ project: 'P3', now: '2026-12-06T08:00:00Z', answers: [], mail: [handed, e2e], ideas: [], turn: [] });
       ok('受け取り箱の一覧: 渡した印のある mail に「今すぐ渡す」を出さない・読み済みですることの無い返事は 1 行にまとめる（2026-12-09）', !/今すぐ message_thread/.test(txt) && /することの無い返事 1 件は省いた/.test(txt) && !/E2E e2e-1/.test(txt) && A2.inboxQuiet(e2e) && !A2.inboxQuiet({ ...e2e, status: 'open' }) && !A2.inboxQuiet({ ...e2e, kind: 'ask' }), txt); }
+    { const A3 = await import('../bin/auto.mjs'); const dq = mkdtempSync(join(tmpdir(), 'qan-'));
+      const fq = mailAdd(dq, 'P3', { from: 'P0', title: 'QA: 見える不具合 1 件', body: 'b', kind: 'notice', now: '2026-12-09T10:58:00Z', extra: { see: 'abc' } }); const fn = mailAdd(dq, 'P3', { from: 'P0', title: 'ただの知らせ', body: 'b', kind: 'notice', now: '2026-12-09T10:58:00Z' });
+      const left = markMailRead(dq, 'P3', '2026-12-09T11:00:00Z', { noHand: true }); const st0 = loadMail(dq, 'P3').map((m) => [m.title, m.status]);
+      markMailRead(dq, 'P3', '2026-12-09T11:05:00Z'); const ms2 = loadMail(dq, 'P3'); const q = ms2.find((m) => /QA/.test(m.title)); const n = ms2.find((m) => /ただ/.test(m.title));
+      mailHand(dq, q.file, 'lead', '2026-12-09T11:06:00Z'); const q2 = loadMail(dq, 'P3').find((m) => /QA/.test(m.title));
+      ok('品質担当あての知らせ（see）: 渡す道具の無い回は open のまま・読んだ回は read で「必ず渡す」・渡した印で静かになる。ただの知らせは今までどおり done（2026-12-09）', st0.find((x) => /QA/.test(x[0]))[1] === 'open' && n.status === 'done' && q.status === 'read' && needsHand(q) && !needsHand(n) && !!q2.handed && !needsHand(q2) && A3.inboxQuiet(q2) && fq && fn && left, JSON.stringify([st0, q, q2])); }
   ok('E2E start: 試しのカードの since は日付（読めないカードにしない）', JSON.parse(readFileSync(join(d, 'approvals/test-e2e-t1.json'), 'utf8')).since === '2026-12-06');
   ok('E2E: 番号は日本時間・カードは test- で始まる（畳まれて Action Required に出ない）', e2eRunId('2026-12-06T04:15:00Z') === 'e2e-12061315' && e2eCard('e2e-t1') === 'test-e2e-t1');
   const marked = markMailRead(d, 'P1', '2026-12-06T04:01:00Z');
@@ -1788,6 +1807,36 @@ ok('トークン: brake_pct が null ならブレーキは切れたまま', !tok
   const t1 = m1 ? readFileSync(join(dir, m1), 'utf8') : '';
   ok('質問: 担当の P の箱へ kind ask・qkey・thread・record つきで置く', /^mail\/P3\//.test(m1) && t1.includes('qkey: p3-card') && t1.includes('thread: cmsg_docs1') && t1.includes(`record: ${rec}`) && t1.includes('qa'), m1);
   ok('質問: 同じ記録は二度拾わない・古い記録は拾わない', A.pendingQuestions(dir, [rec, 'replies/questions/20261207T020000Z_p3-card.md', 'replies/questions/20261101T000000Z_old.md'], '2026-12-07T03:00:00Z').join() === 'replies/questions/20261207T020000Z_p3-card.md');
+  { // ページの直し（2026-12-12 計画シート deck_direct_edit_20261212）: 正本の場所から担当の P とスレッドを決めて箱へ置く
+    const rg = JSON.parse(JSON.stringify(reg)); rg.projects[1].threads[1].rules = { merge_without_asking: ['docs/talks/demo/**'] };
+    const pr = [{ project: 'P3', paths: ['docs/talks/**'] }];
+    const per = 'docs/reviews/replies/page-edit_demo/20261212T050000Z_page-edit.md';
+    const txt = `---\nsheet: page-edit_demo\nkind: page-edit\n---\n\n# ページへの直し（見本）\n\n正本: \`docs/talks/demo/deck.json\`\n\n## やること\n1. そのまま入れる\n\n\`\`\`json\n{"page": "docs/talks/demo/deck.json", "items": [\n {"kind":"edit","id":"t1","part":"text","before":"a","after":"b"},\n {"kind":"ask","slide":"s2","text":"短く"}]}\n\`\`\`\n`;
+    ok('ページの直し: 記録の名前で拾い、古いもの・ほかの記録は拾わない', A.pendingPageEdits(dir, [per, 'docs/reviews/replies/x/20261212T050000Z_reply.md', 'docs/reviews/replies/page-edit_demo/20261101T000000Z_page-edit.md'], '2026-12-12T06:00:00Z').join() === per);
+    const pm1 = A.pageEditMail(dir, per, txt, { now: '2026-12-12T05:01:00Z', registry: rg, rules: pr }); const pt = pm1 ? readFileSync(join(dir, pm1), 'utf8') : '';
+    ok('ページの直し: 正本を持つ P の箱へ、正本を受け持つスレッドと記録つきで、件数と JSON を写して置く', /^mail\/P3\//.test(pm1) && pt.includes('thread: cmsg_docs1') && pt.includes(`record: ${per}`) && pt.includes('書き換え 1 件・位置 0 件・付箋 1 件') && pt.includes('"after":"b"'), pm1);
+    ok('ページの直し: 置いた記録は二度拾わない', A.pendingPageEdits(dir, [per], '2026-12-12T06:00:00Z').length === 0);
+    const pm2 = A.pageEditMail(dir, 'r/page-edit_x/20261212T050000Z_page-edit.md', txt.replace(/docs\/talks\/demo/g, 'zz/q'), { now: '2026-12-12T05:01:00Z', registry: rg, rules: pr });
+    ok('ページの直し: 担当が分からない正本は P0 の統括へ（スレッドなし）', /^mail\/P0\//.test(pm2) && !readFileSync(join(dir, pm2), 'utf8').includes('thread:'));
+    ok('ページの直し: リポジトリの外を指す正本は置かない', A.pageEditMail(dir, 'r/p/20261212T050000Z_page-edit.md', txt.replace(/docs\/talks\/demo\/deck.json/g, '../x.json'), { registry: rg, rules: pr }) === ''); }
+  { // 別 PC の報告（2026-12-12）: 前の版の資料ビューの記録（deck-edit・JSON の deck）も担当へ／見回りは統括へ回さない／手元の受け口でも置く
+    const rg = JSON.parse(JSON.stringify(reg)); rg.projects[1].threads[1].rules = { merge_without_asking: ['docs/talks/demo/**'] };
+    const old = 'r/deck-edit_demo/20261212T060000Z_deck-edit.md';
+    ok('古い資料の直し: deck-edit の記録も拾う', A.pendingPageEdits(dir, [old], '2026-12-12T06:30:00Z').join() === old);
+    const om = A.pageEditMail(dir, old, `---\nsheet: deck-edit_demo\n---\n\n# 資料への直し\n\n\`\`\`json\n{"deck": "docs/talks/demo/deck.json", "items": [{"kind":"edit","id":"t1","before":"a","after":"b"}]}\n\`\`\`\n`, { now: '2026-12-12T06:01:00Z', registry: rg, rules: [{ project: 'P3', paths: ['docs/talks/**'] }] });
+    ok('古い資料の直し: JSON の deck から資料の担当スレッドへ', /^mail\/P3\//.test(om) && readFileSync(join(dir, om), 'utf8').includes('thread: cmsg_docs1'), om);
+    const dr = A.dutyRun({ records: [], last_run: '2026-12-12T05:00:00Z' }, [{ path: 'docs/reviews/replies/page-edit_x/20261212T060000Z_page-edit.md' }], { now: '2026-12-12T06:10:00Z', approvals: { waiting: [], decided: [] }, registry: rg });
+    ok('見回り: ページの直しは統括へ回さない（受け取り箱が担当へ置く）', dr.handed.length === 0);
+    const d3 = mkdtempSync(join(tmpdir(), 'pe-local-')); const rp = join(d3, '.local', 'replies', 'page-edit_demo'); mkdirSync(rp, { recursive: true });
+    writeFileSync(join(d3, 'registry.json'), JSON.stringify(rg)); writeFileSync(join(d3, 'room.json'), JSON.stringify({ pr_owners: [{ project: 'P3', paths: ['docs/talks/**'] }] }));
+    writeFileSync(join(rp, '20261212T060000Z_page-edit.md'), `---\nsheet: page-edit_demo\n---\n\n# ページへの直し\n\n\`\`\`json\n{"page": "docs/talks/demo/deck.json", "items": []}\n\`\`\`\n`);
+    const dp = A.deliverPending(d3, { now: '2026-12-12T06:01:00Z', run: () => '', env: {} });
+    ok('手元の受け口: ページの直しを担当の箱へ置き、二度は置かない', dp.length === 1 && /^mail\/P3\//.test(dp[0].mail || '') && A.deliverPending(d3, { now: '2026-12-12T06:02:00Z', run: () => '', env: {} }).length === 0, JSON.stringify(dp));
+    const S = await import('../bin/setup.mjs'); const d4 = mkdtempSync(join(tmpdir(), 'pages-'));
+    mkdirSync(join(d4, 'docs', 'explain', 'interactive'), { recursive: true }); mkdirSync(join(d4, 'docs', 'talks'), { recursive: true });
+    const pg = S.servePages(d4, { explain_paths: ['docs/explain/**'] });
+    ok('手元のサーバー: 説明ページと資料を /pub/ で配る（ある所だけ・資料は id の下の interactive）', pg.length === 2 && pg[0].url === '/pub/explain/' && pg[1].url === '/pub/talks/' && pg[1].sub === 'interactive', JSON.stringify(pg));
+    ok('手元のサーバー: server.pages があればそれを使う', S.servePages(d4, {}, { pages: [{ url: '/x', dir: 'docs' }] })[0].url === '/x/'); }
   const pm = A.prExplainMail(dir, { number: 77, title: 'hook', files: ['CLAUDE.md'] }, { now: '2026-12-07T01:00:00Z', registry: reg, rules });
   ok('カードの無い PR: 推定した担当へ説明つきのカードを頼み、二度は頼まない', /^mail\/P3\//.test(pm) && readFileSync(join(dir, pm), 'utf8').includes('qkey: pr-77') && A.prExplainMail(dir, { number: 77, title: 'hook', files: ['CLAUDE.md'] }, { now: '2026-12-07T02:00:00Z', registry: reg, rules }) === '' && A.prExplainMail(dir, { number: 78, title: 'x', files: ['zz'] }, { registry: reg, rules }) === '');
   const ths = { list: [{ id: 'p3-10', role: 'docs', updated: '2026-12-07', now: 'x', waiting: '', live: {}, answered: [], answers: {}, url: '', qa: { 'p3-card': '困るのは図の再配信だけ' } }], errors: [] };
@@ -1894,6 +1943,29 @@ ok('トークン: brake_pct が null ならブレーキは切れたまま', !tok
     ok('直送: 担当は、人待ちにカードの id を書いたスレッド・カードの owner からも引ける（読み込んでも owner が残る）', A.directOf(m1, 'P4', { approvals: apW, threads: thW, registry: reg }).to?.session === 'session_WAIT0001' && A.directOf(m2, 'P4', { approvals: apW, threads: thW, registry: reg }).to?.session === 'session_SIM00001' && (la.waiting[0] || {}).owner === 'p4-c21', JSON.stringify(la));
   }
   ok('渡し先: 答えの mail には担当の名前だけを出し、受け取り箱は ★ の 1 行で統括へ知らせる（直送の値は出さない）', t.includes('◆ 渡す先（mail/P4/a.md）: 担当 p4-c21') && t.includes('★') && !t.includes('create_trigger') && !t.includes('persistent_session_id'), t);
+  { // 統括へ知らせる 1 行（v1.48.0）: 渡す先のスレッドと「そのまま渡す」まで書く
+    { const mF = { file: 'mail/P4/f.md', status: 'read', kind: 'ask', from: 'P3', title: '依頼 f', read_at: '2026-12-08T00:59:00Z', handed: '', thread: 'cmsg_P3QA', for: 'P4-C21' }; const dF = A.directOf(mF, 'P4', { approvals: ap, threads: th([]), registry: reg }); const lF = A.leadLine('P4', [{ ...mF, direct: dF }]);
+      ok('統括へ: 依頼の頭に担当（for）があれば、その担当のスレッドを渡す先に書く（送り主側の thread は書かない）', dF.to?.id === 'p4-c21' && lF.includes('（渡す先 cmsg_AAA）') && !lF.includes('cmsg_P3QA'), JSON.stringify(dF) + lF); }
+    const l2 = A.leadLine('P2', [{ from: 'P3', kind: 'ask', title: '依頼 w', thread: 'cmsg_P3QA', direct: { dest: 'cmsg_P3QA' } }]);
+    ok('統括へ: ほかの P からの依頼の thread（送り主側のスレッド）は渡す先に書かない', !l2.includes('cmsg_P3QA') && !l2.includes('渡す先'), l2);
+    const l1 = A.leadLine('P3', [{ from: 'P1', kind: 'reply', title: '返事: x', thread: 'cmsg_QA1' }, { from: 'secretary', title: 'y', direct: { dest: 'cmsg_BBB' } }]); const l0 = A.leadLine('P3', [{ from: 'P0', title: 'z' }]);
+    ok('統括へ: 1 行に渡す先のスレッドと「そのまま渡す・返事も渡す」が入る（渡す先が分からない mail だけなら今までの 1 行）', l1.startsWith('統括へ（人の作業なし）: P3 に P1から「返事: x」（渡す先 cmsg_QA1）、秘書から「y」（渡す先 cmsg_BBB） が届きました。') && l1.includes('そのまま渡してください') && l1.includes('返事・知らせも渡す') && l0.startsWith('統括へ（人の作業なし）: P3 に P0から「z」 が届きました。') && !l0.includes('渡す先') && l0.includes('人の判断を待つスレッドは別に') && l1.includes('人の判断を待つスレッドは別に'), l1 + l0);
+    ok('統括へ: 答えの mail は、担当のステータスの URL から渡す先のスレッドを引いて 1 行に書く', t.includes('（渡す先 cmsg_AAA）'), t);
+  }
+  { // 渡す道具の無い回の中継（v1.47.0）: 起動用 URL で起きた回は渡さず、続きの受け取り箱を 1 回だけの予約で起こす
+    const bR = A.inboxOf('P4', { now, approvals: ap, threads: th([]), registry: reg, mail: mail('') }); bR.relay = true; const tR = inboxText(bR);
+    ok('中継: 渡す道具の無い回の一覧には「必ず渡す」「★」「渡す先」を出さない', !tR.includes('必ず渡す') && !tR.includes('★') && !tR.includes('◆ 渡す先'), tR);
+    const rt = A.relayText('P4', 2, 'session_INBOX001'); const rt0 = A.relayText('P4', 1, '');
+    ok('中継: 予約の手順に続きの受け取り箱のセッション・1 回だけ・--no-relay が入る（分からなければ list_triggers で引く）', rt.includes('create_trigger') && rt.includes('session_INBOX001') && rt.includes('run_once_at') && rt.includes('--no-relay') && rt0.includes('list_triggers で、名前に「P4 inbox」'), rt + rt0);
+    ok('中継: 中継に入るのは --relay を付けた回だけ（置き場所の有無では見分けない。起こされた回は予約の道具も持たないため・--no-relay が勝つ）', A.relayMode({ argv: ['--mark', '--relay'], env: { TAZUNA_NO_GH: '1' }, mounts: [true] }) && !A.relayMode({ argv: ['--mark'], env: {}, mounts: [false, false] }) && !A.relayMode({ argv: ['--mark', '--no-relay', '--relay'] }) && !A.relayMode({ argv: ['--relay'] }) && !A.relayMode({ argv: [] }));
+    const t0 = '2026-12-10T02:00:00Z'; const pend = A.relayPending([{ status: 'open', kind: 'ask', title: 'a' }, { status: 'open', kind: 'e2e', title: 'E2E e2e-1' }, { status: 'read', kind: 'ask', title: 'b', read_at: '2026-12-10T01:00:00Z' }, { status: 'read', kind: 'ask', title: 'c', read_at: '2026-12-10T01:00:00Z', handed: '2026-12-10T01:30:00Z lead', direct: { card: 'x', got: false } }, { status: 'read', kind: 'ask', title: 'd', read_at: '2026-12-10T01:00:00Z', handed: '2026-12-10T01:55:00Z lead', direct: { card: 'y', got: false } }, { status: 'read', kind: 'ask', title: 'e', read_at: '2026-12-10T01:00:00Z', handed: '2026-12-10T01:00:00Z lead', direct: { card: 'z', got: true } }], t0).map((m) => m.title).join('');
+    ok('中継: 起こす理由になるのは、読んでいない依頼・読んだまま渡していない依頼・渡して 20 分たっても担当が受け取っていない答え（試験・受け取り済みは数えない）', pend === 'abc', pend);
+    ok('中継: 同じ箱を起こすのは 10 分に 1 回まで', A.relayDue('', t0) && A.relayDue('2026-12-10T01:49:00Z', t0) && !A.relayDue('2026-12-10T01:55:00Z', t0));
+    const dR = mkdtempSync(join(tmpdir(), 'relay-')); mkdirSync(join(dR, 'mail', 'P4'), { recursive: true });
+    writeFileSync(join(dR, 'mail', 'P4', 'q.md'), '---\nto: P4\nfrom: P3\nkind: ask\nstatus: open\nat: 2026-12-10T01:00:00Z\n---\n# 頼み\n\n本文\n');
+    const mk = A.markMailRead(dR, 'P4', t0, { noHand: true, relay: t0 }); const seenR = JSON.parse(readFileSync(join(dR, 'mail', 'P4', '_seen.json'), 'utf8')); const left = readFileSync(join(dR, 'mail', 'P4', 'q.md'), 'utf8'); rmSync(dR, { recursive: true, force: true });
+    ok('中継: 渡す道具の無い回は依頼に読んだ印を付けず、起こした時刻を起きた記録に残す', mk.length === 0 && seenR.relay === t0 && /^status: open$/m.test(left), JSON.stringify([mk, seenR]));
+  }
   const b2 = A.inboxOf('P4', { now, approvals: ap, threads: th([]), registry: reg, mail: mail('2026-12-08T00:59:30Z p4-c21') }); const t2 = inboxText(b2);
   const b3 = A.inboxOf('P4', { now, approvals: ap, threads: th(['p4-c21-x']), registry: reg, mail: mail('2026-12-08T00:59:30Z p4-c21') });
   ok('渡し先: 渡したのに担当が answered を書いていなければ送り直しと出し、書いたら出さない', t2.includes('送り直し') && !inboxText(b3).includes('◆'), t2);
@@ -1923,6 +1995,9 @@ ok('トークン: brake_pct が null ならブレーキは切れたまま', !tok
   const wide = JSON.parse(r.out.registry); wide.projects[1].threads[0].rules.merge_without_asking = ['**'];
   ok('add-project --check: 任せる範囲を広げたら止める', addProjectCheck(base, { registry: JSON.stringify(wide) }, [['registry', 'r']]).length > 0);
   ok('add-project --check: 既にある持ち場を変えたら止める', addProjectCheck(base, { registry: r.out.registry, room: r.out.room.replace('a/**', 'b/**') }, [['registry', 'r'], ['room', 'o']]).length > 0);
+  ok('add-project --check: 登録済みの P の受け取り箱の id だけを後から足すのは通す', addProjectCheck({ ...base, registry: r.out.registry }, { fire: r.out.fire }, [['fire', 'f']]).length === 0);
+  ok('add-project --check: registry に無い P の id は止める', addProjectCheck(base, { fire: '{"P0":"trig_a","P9":"trig_z"}' }, [['fire', 'f']]).length > 0);
+  ok('add-project --check: 既にある id を替えたら止める', addProjectCheck({ ...base, registry: r.out.registry }, { fire: '{"P0":"trig_x","P5":"trig_b"}' }, [['fire', 'f']]).length > 0);
   ok('add-project --check: 置き場所でないファイルは止める', addProjectCheck(base, { registry: r.out.registry }, [['registry', 'r'], ['other', 'x.md']]).length > 0);
 }
 
@@ -2006,7 +2081,7 @@ ok('トークン: brake_pct が null ならブレーキは切れたまま', !tok
   ok('身元: アプリのセッションの id（UUID）を受け、宛先はセッションの名前（ステータスの session_name）', L.sessionKind(app) === 'app' && L.sessionKind('session_01Abc') === 'cloud' && L.leadAppName(d, 'P2') === 'P2-00 b-lead' && L.leadAppName(d, 'P1') === '');
   const calls = []; const run = (bin, args) => { calls.push([bin, ...args]); return ''; };
   const rr = L.ringFire(d, 'P2', { run, why: 'x' });
-  ok('起こし方: 起動用 URL が無ければ、使い捨ての claude --bg（Haiku）が統括のセッションへ名前で送る（--resume は使わない・写しができるだけ）', rr.result === 'ok' && rr.via === 'send' && calls[0][0] === 'claude' && calls[0].includes('--bg') && !calls[0].includes('--resume') && calls[0].includes('--model') && calls[0].includes('haiku') && calls[0].includes('--allowedTools=SendMessage') && calls[0].some((x) => /宛先のセッション名「P2-00 b-lead」/.test(x)), JSON.stringify([rr, calls]));
+  ok('起こし方: 起動用 URL が無ければ、使い捨ての claude --bg（Haiku）が統括のセッションへ名前で送る（--resume は使わない・写しができるだけ）', rr.result === 'ok' && rr.via === 'send' && calls[0][0] === L.claudeBin() && calls[0].includes('--bg') && !calls[0].includes('--resume') && calls[0].includes('--model') && calls[0].includes('haiku') && calls[0].includes('--allowedTools=SendMessage') && calls[0].some((x) => /宛先のセッション名「P2-00 b-lead」/.test(x)), JSON.stringify([rr, calls]));
   ok('起こし方: claude が「信頼していないフォルダ」と断ったら ok にしない（終わりの番号は 0 でも）', L.ringLocal('P2-00 b-lead', { run: () => 'Workspace not trusted. Run `claude` in /x once and accept the trust prompt, then retry.\n' }).result.startsWith('untrusted'));
   ok('起こし方: 名前の無い宛先には送らない', L.ringLocal('', { run }).result === 'noname');
   { const st = L.lintThread({ role: 'x', updated: '2026-12-08', now: 'y', session_name: 'P2-00 b-lead' }, 'p2-00'); ok('ステータス: session_name を書ける', !(st || []).some((x) => /session_name/.test(x)), JSON.stringify(st)); }
@@ -2220,6 +2295,120 @@ ok('トークン: brake_pct が null ならブレーキは切れたまま', !tok
 }
 
 const failed = results.filter((x) => !x.pass);
+{
+  const A = await import('../bin/auto.mjs');
+  const base = { project: 'P4', status: 'read', kind: 'ask', from: 'P3', read_at: '2026-01-10T00:00:00Z', since: '2026-01-10T00:00:00Z' };
+  const mm = [{ ...base, file: 'mail/P4/w.md', title: '取り下げ: 古い依頼', withdraws: 'mail/P4/old.md' }, { ...base, project: 'P3', from: 'secretary', file: 'mail/P3/e.md', title: 'to-hub_P3_E2E e2e-01100000' }, { ...base, file: 'mail/P4/a.md', title: '本当の依頼' }];
+  const it = A.audit({ mail: mm, seen: {}, now: '2026-01-14T00:00:00Z', patrol: { last_run: '2026-01-14T00:00:00Z', records: [] }, approvals: { waiting: [], decided: [] } }).filter((x) => x.kind === 'mailslow');
+  ok('返事なし: 取り下げ（withdraws）と通し試験の mail は 3 日たっても数えない・本当の依頼だけ数える', it.length === 1 && /a\.md/.test(it[0].what), JSON.stringify(it.map((x) => x.what)));
+}
+{
+  const A = await import('../bin/auto.mjs');
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs'); const { tmpdir } = await import('node:os'); const { join } = await import('node:path');
+  const d = mkdtempSync(join(tmpdir(), 'sess-')); mkdirSync(join(d, 'threads'));
+  const w = (f, o) => writeFileSync(join(d, 'threads', f), JSON.stringify(o));
+  w('a.json', { role: 'A', updated: '2026-12-12', now: 'x' }); w('b.json', { role: 'B', updated: '2026-12-12', now: 'x', session: 'cmsg_0123456789' });
+  w('c.json', { role: 'C', updated: '2026-12-12', now: 'x', session: 'session_0123456789' }); w('d.json', { role: 'D', updated: '2026-12-01', now: 'x' }); w('hub-live.json', { role: 'L', updated: '2026-12-12', now: 'x' });
+  const e = A.threadSessionErrors(d);
+  const d2 = mkdtempSync(join(tmpdir(), 'sess2-')); mkdirSync(join(d2, 'threads'));
+  writeFileSync(join(d2, 'threads', 'x.json'), JSON.stringify({ role: 'X', updated: '2026-12-12', now: 'x' })); writeFileSync(join(d2, 'threads', 'y.json'), JSON.stringify({ role: 'Y', updated: '2026-12-12', now: 'x', url: 'https://claude.ai/code/x' }));
+  const e2 = A.threadSessionErrors(d2);
+  ok('ステータスの検査: 手元だけの型（写しも claude.ai の URL も無い）は session を求めず、claude.ai のスレッドだけ求める', e2.length === 1 && /y\.json/.test(e2[0]), JSON.stringify(e2));
+  ok('ステータスの検査: session が無い・cmsg を書いたものは ✗（12/9 より前と hub-live と正しい id は通す）', e.length === 2 && /a\.json/.test(e[0]) && /b\.json/.test(e[1]), JSON.stringify(e));
+  const now = Date.parse('2026-12-12T13:00:00Z');
+  ok('E2E: 流している最中（2 時間以内・結果なし）の試験を拾い、古いものと結果の出たものは拾わない', A.e2eLive([{ state: 'ok', at: '2026-12-12T12:50:00Z' }, { state: 'started', at: '2026-12-12T12:30:00Z' }], now)?.at === '2026-12-12T12:30:00Z' && A.e2eLive([{ state: 'started', at: '2026-12-12T10:00:00Z' }], now) === null && A.e2eLive([{ state: 'ok', at: '2026-12-12T12:30:00Z' }], now) === null);
+}
+{ const A = await import('../bin/auto.mjs');
+  // 別 PC（Windows・ローカル型）の報告 2026-12-12: 型に合う手順書・手で直した手順書を残す・claude.exe・使い捨てのセッションを終わらせる
+  const t = mkdtempSync(join(tmpdir(), 'tplk-')); mkdirSync(join(t, 'ops'), { recursive: true }); mkdirSync(join(t, 'ops-local'), { recursive: true });
+  writeFileSync(join(t, 'ops', 'inbox.md'), 'cloud inbox\nPR を作る\n'); writeFileSync(join(t, 'ops', 'drive-key.md'), 'cloud only\n'); writeFileSync(join(t, 'ops', 'P0.md'), 'same\n');
+  writeFileSync(join(t, 'ops-local', 'inbox.md'), 'local inbox\nland で入れる\n'); writeFileSync(join(t, 'ops-local', '_skip.txt'), '# x\ndrive-key.md\n');
+  const dl = mkdtempSync(join(tmpdir(), 'hubl-')); A.syncHubTemplates(dl, t, { kind: 'local', env: {} });
+  ok('手順書: ローカル型には ops-local の手順書を置き、クラウドだけの手順書は置かない（同じものはそのまま）', readFileSync(join(dl, 'ops', 'inbox.md'), 'utf8').startsWith('local') && !existsSync(join(dl, 'ops', 'drive-key.md')) && existsSync(join(dl, 'ops', 'P0.md')));
+  const dc = mkdtempSync(join(tmpdir(), 'hubc-')); A.syncHubTemplates(dc, t, { kind: 'cloud', env: {} }); A.syncHubTemplates(dc, t, { kind: 'local', env: {} });
+  ok('手順書: クラウド型で置いた手で変えていない手順書は、型がローカルに変わると置き換わる', readFileSync(join(dc, 'ops', 'inbox.md'), 'utf8').startsWith('local'));
+  writeFileSync(join(dl, 'ops', 'inbox.md'), 'local inbox\n自分の足し\n'); writeFileSync(join(t, 'ops-local', 'inbox.md'), 'local inbox v2\nland で入れる\n');
+  const k1 = A.syncHubTemplates(dl, t, { kind: 'local', env: { TAZUNA_KEEP_EDITED: '1', TAZUNA_UPGRADE_BACKUP: join(dl, 'bk') } });
+  ok('手順書: 手で変えたものを残す設定では置き換えず、新しいひな形を .new に置いて差分の行数を出す（上げるときのよけも効かない）', readFileSync(join(dl, 'ops', 'inbox.md'), 'utf8').includes('自分の足し') && readFileSync(join(dl, 'ops', 'inbox.md.new'), 'utf8').includes('v2') && k1.some((x) => /残した.*ひな形だけの行 2・こちらだけの行 2/.test(x)), JSON.stringify(k1));
+  const k2 = A.syncHubTemplates(dl, t, { kind: 'local', env: {} });
+  ok('手順書: 残す設定は .templates.json に残り、次の立ち上げでも残す', JSON.parse(readFileSync(join(dl, 'ops', '.templates.json'), 'utf8'))._keep_edited === true && readFileSync(join(dl, 'ops', 'inbox.md'), 'utf8').includes('自分の足し') && k2.some((x) => /残した/.test(x)));
+  ok('claude: Windows は PATH と .local\\bin から claude.exe を探す・指定があればそれ・ほかは claude', A.claudeBin({ PATH: 'C:\\a;C:\\b\\', USERPROFILE: 'C:\\Users\\u' }, 'win32', (x) => x === 'C:\\b\\claude.exe') === 'C:\\b\\claude.exe' && A.claudeBin({ PATH: 'C:\\a', USERPROFILE: 'C:\\Users\\u' }, 'win32', (x) => x === 'C:\\Users\\u\\.local\\bin\\claude.exe') === 'C:\\Users\\u\\.local\\bin\\claude.exe' && A.claudeBin({ PATH: '' }, 'win32', () => false) === 'claude.exe' && A.claudeBin({ TAZUNA_CLAUDE_BIN: 'D:\\c.exe' }, 'win32') === 'D:\\c.exe' && A.claudeBin({}, 'linux') === 'claude');
+  ok('使い捨て: --bg の出力から id を読む', A.bgSessionId('Started background session 1b2c3d4e-0000-4000-8000-0123456789ab\n') === '1b2c3d4e-0000-4000-8000-0123456789ab' && A.bgSessionId('started. `claude attach bg_7x2k9` to watch') === 'bg_7x2k9' && A.bgSessionId('') === '');
+  const rec = join(mkdtempSync(join(tmpdir(), 'bg-')), 'bg.json'); const calls = []; const spawned = [];
+  writeFileSync(rec, JSON.stringify([{ id: 'old1', at: '2026-12-12T00:00:00Z' }, { id: 'new1', at: '2026-12-12T00:09:00Z' }]));
+  const r = A.ringLocal('P2-00 x', { run: (b, a) => { calls.push([b, ...a]); return a[0] === '--bg' ? 'id 1b2c3d4e-0000-4000-8000-0123456789ab' : ''; }, env: { TAZUNA_CLAUDE_BIN: 'cl' }, rec, now: Date.parse('2026-12-12T00:10:00Z'), spawnClean: (id, bin) => spawned.push([id, bin]) });
+  const left = JSON.parse(readFileSync(rec, 'utf8')).map((x) => x.id);
+  ok('使い捨て: 送ったら裏で片づけを起こし（stop → rm）、3 分より古い残りはその場で終わらせる', r.result === 'ok' && r.id && spawned.length === 1 && spawned[0][1] === 'cl' && calls.some((c) => c[1] === 'stop' && c[2] === 'old1') && calls.some((c) => c[1] === 'rm' && c[2] === 'old1') && !calls.some((c) => c[2] === 'new1') && JSON.stringify(left) === JSON.stringify(['new1', '1b2c3d4e-0000-4000-8000-0123456789ab']), JSON.stringify([r, calls, left]));
+  const nf = A.ringLocal('P2-00 x', { run: () => { const e = new Error('spawn claude.exe ENOENT'); e.code = 'ENOENT'; throw e; }, env: { TAZUNA_CLAUDE_BIN: 'claude.exe' }, rec, spawnClean: () => 0 });
+  ok('使い捨て: claude が見つからなければ noclaude と、置き場所の書き方を出す', nf.result.startsWith('noclaude') && /TAZUNA_CLAUDE_BIN/.test(nf.result));
+}
 for (const x of results) console.log(`${x.pass ? '✓' : '✗'} ${x.name}${x.pass || !x.extra ? '' : `\n    ${x.extra}`}`);
+{ // hub 当番の次の手（v1.50.1）
+  const reg = { projects: [{ code: 'P0' }] }; const now = '2026-12-10T15:00:00Z';
+  ok('hub 当番: 写し（手順 2d）が 1 時間より古い・無いと duty の todo に出る。新しければ出ない。使っていない環境では出ない',
+    /手順 2d.*723 分前/.test(liveDue({ stamps: { 'hub-live': '2026-12-10T02:57' } }, { list: [] }, reg, now)) && liveDue({ stamps: { 'hub-live': '2026-12-10T14:40' } }, { list: [] }, reg, now) === '' && /53 分前/.test(liveDue({ stamps: { 'hub-live': '2026-12-10T14:07' } }, { list: [] }, reg, now)) && /まだ無い/.test(liveDue({ stamps: {} }, { list: [{ id: 'a', session: 'session_x' }] }, reg, now)) && liveDue({ stamps: {} }, { list: [{ id: 'a' }] }, reg, now) === '');
+}
+{ // 統括への 1 行: cmsg を引けない担当は番号と役の名前で書く（v1.50.2）
+  const A = await import('../bin/auto.mjs');
+  const l = A.leadLine('P2', [{ from: 'P0', title: 'ダッシュボードの答え x', kind: 'ask', direct: { to: { id: 'p2-50', role: 'SEO', cmsg: '' }, dest: '' } }]);
+  const l2 = A.leadLine('P2', [{ from: 'P0', title: 'y', kind: 'ask', direct: { to: { id: 'p2-50', role: 'SEO', cmsg: 'cmsg_abc' }, dest: 'cmsg_abc' } }]);
+  ok('統括へ: 担当は分かるが cmsg を引けないとき、1 行に番号と役の名前で渡す先が出る（cmsg があればそちら）', l.includes('渡す先 スレッド「P2-50 SEO」') && l.includes('そのまま渡してください') && l2.includes('渡す先 cmsg_abc') && !l2.includes('題名で探す'), l);
+}
+{ // 台帳の確かめの知らせと、見える不具合の記録（see）を落とさない（v1.50.4）
+  const A = await import('../bin/auto.mjs'); const now = '2026-12-11T17:20:00Z';
+  const pt = { last_run: now, records: [], mail: { rung: {} }, see: { at: now, n: 0, green_since: now, done_at: '' }, ledgers: { assets: { source: 'a7448b8', copied: 'a7448b8', checked: '2026-12-11T14:02:00Z', label: '資産台帳' }, secretary: { source: '1ed2681', copied: '1ed2681', checked: '2026-12-11T17:04:00Z' } } };
+  const d = A.ledgerDue(pt, now);
+  ok('hub 当番: 確かめが 30 分より古い台帳だけ duty の todo に出る', d.length === 1 && d[0].includes('資産台帳') && d[0].includes('198 分前') && d[0].includes('--name assets'), d.join('|'));
+  const m = A.markLedger(pt, 'assets', 'a7448b8', 'a7448b8', now, {}).patrol; const g = A.mergePatrol(pt, [], now).patrol;
+  ok('見回り: 台帳の印・見回りの記録を書いても、見える不具合の記録（see）が消えない', !!m.see && m.see.green_since === now && !!g.see && A.ledgerDue(m, now).length === 0, JSON.stringify(m.see));
+}
+
+// インフラの見張りと地層図（2026-12-12 計画シート infra_token_20261212）
+{
+  const U = await import('../bin/usage.mjs');
+  const c = { ...usageConfig({ usage: { reset: { dow: 5, hour: 1, tz: 9 } } }), infra_threads: ['P0-30'] };
+  const ts = U.triggerSessions({ data: [
+    { id: 't1', name: '[Scheduled] P0 hub-duty', enabled: true, cron_expression: '56 * * * *', persist_session: true, persistent_session_id: 'session_h', derived_state: { model: 'claude-sonnet-5-5' } },
+    { id: 't2', name: '[Scheduled] P0 morning', enabled: true, cron_expression: 'CRON_TZ=Asia/Tokyo 30 6 * * *', persist_session: false, last_run: { session_id: 'cse_m' }, derived_state: { model: 'claude-haiku-5-5' } },
+    { id: 't3', name: 'Thread reminder', enabled: true, cron_expression: '', run_once_at: '2026-12-15T00:00:00Z' },
+  ] });
+  ok('インフラ: 定期実行の一覧から集める相手（続くセッション・毎回新しい回は回数つき・1 回だけの予約は外す）', ts.length === 2 && ts[0].session === 'session_h' && ts[0].runs_per_day === 24 && ts[0].project === 'P0' && ts[1].per_run && ts[1].runs_per_day === 1 && ts.every((x) => x.kind === 'infra'), JSON.stringify(ts));
+  // 2 週分: 前の週の金〜木に毎日 インフラ $10・P3 $20（土日は P3 $5）。今週は金の 1 日だけ インフラ $20・P3 $20
+  const ws = U.weekStart(Date.parse('2026-12-12T03:00:00Z'), c); const D = 86400000; const rows = [];
+  let h = 0; let p = 0;
+  for (let d = -8; d <= 1; d++) { const at = new Date(ws + d * D + 3600000).toISOString(); const dow = new Date(ws + d * D + 9 * 3600000).getUTCDay();
+    rows.push({ at, session: 'session_h', label: '[Scheduled] P0 hub-duty', project: 'P0', kind: 'infra', cost: h, by_model: { 'claude-opus-5-5': h }, context: 400000, want_model: 'claude-sonnet-5-5' });
+    rows.push({ at, session: 'w', label: '作業', project: '', thread: 'p3-qa', kind: 'thread', cost: p, by_model: { 'claude-opus-5-5': p }, context: 1000 });
+    h += d >= 0 ? 20 : 10; p += dow === 0 || dow === 6 ? 5 : 20; }
+  const now = new Date(ws + 1 * D + 3600000).toISOString();
+  const sd = U.strataData(rows, c, now, { pct: 10, at: now });
+  const inf = sd.views.infra.layers['インフラ']; const p3 = sd.views.infra.layers.P3;
+  ok('地層図: スレッドの code からプロジェクトを決め、インフラと作業に分ける', !!inf && !!p3 && sd.views.infra.keys[0] === 'インフラ', JSON.stringify(sd.views.infra.keys));
+  ok('見込み: 曜日ごとの過去の実績 × 今週の補正（実績が過去の 2 倍なら見込みも増える）', inf.factor > 1.3 && inf.projected > 7 * 10 && inf.projected < 7 * 20 + 1, JSON.stringify({ f: inf.factor, p: inf.projected, a: inf.actual }));
+  ok('見込み: 3 つの分け方で合計がそろう', ['project', 'case'].every((n) => Math.abs(Object.values(sd.views[n].layers).reduce((a, x) => a + x.projected, 0) - sd.total.projected) < 0.01));
+  ok('見込み: 送った週の % で $ を % にする', sd.k && Math.abs(sd.total.actual * sd.k - 10) < 0.6, JSON.stringify({ k: sd.k, a: sd.total.actual }));
+  const r = U.infraIssues(rows, c, now, { pct: 10, at: now });
+  ok('見張り: 目安超え・設定と違うモデル・太った続くセッションを担当のプロジェクトつきで出す', ['budget', 'model', 'context'].every((k) => r.issues.some((x) => x.kind === k && x.project === 'P0')), JSON.stringify(r.issues.map((x) => x.kind)));
+  ok('見張り: 目安の内なら出さない', !U.infraIssues(rows, { ...c, infra_budget_pct: 100 }, now, { pct: 10, at: now }).issues.some((x) => x.kind === 'budget'));
+  const html = tokenSectionHtml({ ...tokenBreakdown(rows, c, now, 10), strata: sd });
+  ok('Token 欄: 先頭に地層図（3 つの分け方）・上位 5 件・太ったスレッドは畳む', html.indexOf('class="strata"') < html.indexOf('多く使っている所') && html.includes('st-project') && html.includes('st-case') && /<details class="more"><summary>文脈が/.test(html));
+  const d0 = mkdtempSync(join(tmpdir(), 'infra-'));
+  const ss = tokenSessions(d0, { data: [{ id: 't1', name: '[Scheduled] P2 inbox', enabled: true, cron_expression: '40 7 * * *', persist_session: true, persistent_session_id: 'cse_x' }] });
+  ok('集める相手: 定期実行を先に・cse_ と session_ は同じセッション', ss.length === 1 && ss[0].kind === 'infra' && ss[0].project === 'P2');
+  rmSync(d0, { recursive: true, force: true });
+}
+{ // 起こせない受け取り箱（2026-12-12 P5 立ち上げ: fire.json に id が無く返事が届かなかった）
+  const reg = { projects: [{ code: 'P0' }, { code: 'P5' }] };
+  const w = (fire) => audit({ now: '2026-12-12T07:00:00Z', registry: reg, fire }).filter((x) => x.kind === 'wakeid');
+  const a = w({ ids: { P0: 'trig_01A' }, keys: null });
+  ok('起こせない: fire.json に id の無い P だけ出す（鍵が見えない所では鍵を見ない）', a.length === 1 && a[0].project === 'P5' && /fire\.json/.test(a[0].what));
+  const b = w({ ids: { P0: 'trig_01A', P5: 'trig_01B' }, keys: ['P0'] });
+  ok('起こせない: 鍵の無い P を出す', b.length === 1 && /TAZUNA_FIRE_P5/.test(b[0].what));
+  ok('起こせない: fire.json の無い環境は見ない', w(null).length === 0 && w({ ids: null }).length === 0);
+  const d = mkdtempSync(join(tmpdir(), 'fire-')); writeFileSync(join(d, 'fire.json'), JSON.stringify({ P0: 'trig_01A', P5: 'trig_01B' }));
+  const s1 = fireStateOf(d, {}); const s2 = fireStateOf(d, { TAZUNA_FIRE_P0: 'x', TAZUNA_FIRE: 'P5=y' });
+  ok('fireStateOf: 鍵が 1 つも無ければ null・TAZUNA_FIRE の並べ書きも数える', s1.keys === null && s2.keys.join() === 'P0,P5');
+  rmSync(d, { recursive: true, force: true });
+}
 console.log(`\n${results.length - failed.length}/${results.length} 件`);
 process.exit(failed.length ? 1 : 0);

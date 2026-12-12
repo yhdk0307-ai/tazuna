@@ -4,14 +4,14 @@
 // 図はブラウザなしで SVG にして埋める（図エンジンの render_svg）。カードは角丸で、左右 2 段以上に並ぶ。
 // 読み上げ・ツアーはまだ載せない（2026-11-23 人の指示: まず静的に説明できるものを作る）。
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSync, copyFileSync } from 'node:fs';
-import { resolve, join, basename } from 'node:path';
+import { resolve, join, basename, dirname, relative } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { craftWarnings } from './craft.mjs';
 import { inlineMath, MATH_CSS } from './math.mjs';
 const IMG_EXT = /\.(png|jpe?g|webp|svg|gif)$/i;
 
-// ページの中で動く部分（並べ替え・メモ・赤ペン・AI に送る）。組み立て時にページへ埋め込む
+// ページの中で動く部分（直す・付箋・並べ替え・直しの一覧と AI に送る）。組み立て時にページへ埋め込む
 const CLIENT = readFileSync(fileURLToPath(new URL('./report_client.js', import.meta.url)), 'utf8').replace(/<\/script/gi, '<\\/script');
 
 export const SECTIONS = [
@@ -31,9 +31,19 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 // 直せる文（2026-12-04 計画シート report_edit_20261204）: data-p は台本（explain.json）の中の場所、data-src は元の文（**…** つき）。
 // ページでダブルクリックして直した文は「元の文 → 直した文」として AI に送られ、`explain.mjs apply-edits` が台本へ入れる。人の文（script.human）は鉛筆印
 export const textHash = (t) => createHash('sha1').update(String(t)).digest('hex').slice(0, 12);
-const ed = (script, tag, p, src) => `<${tag} class="ee" data-p="${esc(p)}" data-src="${esc(src)}"${script?.human && p in script.human ? ' data-human' : ''}>${inl(src)}</${tag}>`;
-const REGEN = '<button class="regen" type="button" title="この部分だけ AI に直させる">✦ AI に直させる</button><textarea class="regennote" placeholder="AI への指示（例: もっと短く・数字を足して）" hidden></textarea>';
-const inl = (t) => inlineMath(esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')); // $…$ は式として組む（math.mjs）
+const ed = (script, tag, p, src, cls = '') => `<${tag} class="ee${cls ? ` ${cls}` : ''}" data-p="${esc(p)}" data-src="${esc(src)}"${script?.human && p in script.human ? ' data-human' : ''}>${inl(src)}</${tag}>`;
+const inl1 = (t) => inlineMath(esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')); // $…$ は式として組む（math.mjs）
+// 文の中のリンク [文字](URL)（2026-12-12）。通すのは http(s) と相対の場所だけ。javascript: や data: などは、リンクにせず文字のまま出す
+export const LINK_RE = /\[([^\]\n]+)\]\(([^)\s]+)\)/g;
+export const safeHref = (u) => { const x = String(u); if (/^https?:\/\/\S+$/i.test(x)) return x; if (/^[a-z][a-z0-9+.-]*:/i.test(x) || /^[\\/][\\/]|^\\/.test(x) || /[\s\u0000-\u001f]/.test(x)) return null; return x; };
+const inl = (t) => {
+  const s = String(t ?? ''); let out = ''; let last = 0;
+  for (const m of s.matchAll(LINK_RE)) {
+    out += inl1(s.slice(last, m.index)); const h = safeHref(m[2]);
+    out += h ? `<a href="${esc(h)}" target="_blank" rel="noopener">${inl1(m[1])}</a>` : inl1(m[0]); last = m.index + m[0].length;
+  }
+  return out + inl1(s.slice(last));
+};
 
 // ---- 検査 ----
 export function checkReport(script, { base = '.', root = '.' } = {}) {
@@ -63,6 +73,11 @@ export function checkReport(script, { base = '.', root = '.' } = {}) {
   const ids = (o) => { const s = new Set(); for (const n of o?.graph?.nodes || []) s.add(String(n.id)); for (const d of o?.diagrams || (o?.meta ? [o] : [])) for (const n of d?.nodes || []) s.add(String(n.id)); return s; };
   const card = (c, at) => {
     if (!c?.title) errors.push(`${at}: title が無い`);
+    if (c?.lead != null && typeof c.lead !== 'string') errors.push(`${at}: lead（題の下の結論 1〜2 行）は文字で書く`);
+    else if (c?.lead && plain(c.lead).length > REPORT_LIMITS.point * 2) warnings.push(`${at}: lead が長い（${plain(c.lead).length} 字）。1〜2 行にする`);
+    if (c?.show != null && (!Array.isArray(c.show) || c.show.some((x) => typeof x !== 'string'))) errors.push(`${at}: show（見せる要点）は文字の配列で書く`);
+    else if (arr(c?.show).length > REPORT_LIMITS.points) warnings.push(`${at}: show が ${arr(c.show).length} 行ある。見せる点は ${REPORT_LIMITS.points} 行まで（詳しくは points へ）`);
+    if (c?.fold != null && typeof c.fold !== 'boolean') errors.push(`${at}: fold は true か false`);
     for (const p of arr(c?.points)) if (plain(p).length > REPORT_LIMITS.point * 2) warnings.push(`${at}: 長い行がある（${plain(p).length} 字）。分けると読みやすい`);
     const fg = c?.figure;
     if (fg) {
@@ -105,7 +120,7 @@ export function checkReport(script, { base = '.', root = '.' } = {}) {
       arr(ch.marks).forEach((mk) => { if (!xs.some((x) => String(x) === String(mk?.x))) errors.push(`${at}: chart の印 ${circled(mk?.n)} の x「${mk?.x}」が x に無い`); });
     }
     // 印（❶❷）は説明文で引く: グラフ・画像に付けた番号が、points・text・caption のどこにも無いと不合格
-    const said = [...arr(c?.points), c?.text || '', ch?.caption || '', ...arr(c?.images).map((im) => im?.caption || '')].join(' ');
+    const said = [c?.lead || '', ...arr(c?.show), ...arr(c?.points), c?.text || '', ch?.caption || '', ...arr(c?.images).map((im) => im?.caption || '')].join(' ');
     for (const mk of [...arr(ch?.marks), ...arr(c?.images).flatMap((im) => arr(im?.marks))]) if (!said.includes(circled(mk?.n))) errors.push(`${at}: 印 ${circled(mk?.n)} を説明文（points・text・caption）で引いていない`);
   };
   for (const s of SECTIONS.slice(1)) {
@@ -120,8 +135,7 @@ export function checkReport(script, { base = '.', root = '.' } = {}) {
   if (!fd.some((c) => c?.figure)) errors.push('③-1 研究内容に抽象の図（figure）が 1 枚も無い');
   fd.forEach((c, i) => { if (c?.figure && !c.path && !fd.slice(i + 1).some((x) => x?.path)) errors.push(`③-1 研究内容 ${i + 1} 枚目: 抽象の図の後に、実物の path を持つ具体のカードを置く`); });
   if (!fd.some((c) => c?.path)) errors.push('③-1 研究内容に具体（実物の path）が 1 つも無い');
-  // ③ は図か画像で見せる（2026-11-30 計画シート explain_feedback_20261130 で「検査で必須」）: 研究内容・成果物のカードはどれも figure か images を 1 つ以上持つ
-  for (const [sec, name] of [['findings', '③-1 研究内容'], ['results', '③-2 成果物']]) arr(script?.[sec]).forEach((c, i) => { if (!c?.figure && !c?.chart && !arr(c?.images).length) errors.push(`${name} ${i + 1} 枚目「${plain(c?.title || '')}」: 図（figure）・グラフ（chart）・画像（images）のどれも無い。文だけのカードにしない（形・画面は images で、できた所と止まった所を並べる。数のデータがあれば chart に ❶❷ を付ける）`); });
+  // 図のないカードはどの段にも置ける（2026-12-12 別 PC の指摘: 言葉の表・早見表を置けなかった）。形・画面・グラフで見せられる成果は、文より図か画像にする（下の警告）
   if (!SECTIONS.slice(1).some((sec) => arr(script?.[sec.id]).some((c) => arr(c?.images).length))) warnings.push('画像（images）のカードが 1 枚も無い。形・画面・グラフなど目で見て分かる成果は、文より画像で見せる（できた所と、止まった所を並べる）');
   // 文の作法（tazuna-docs/RESEARCH.md §10。資料と同じ W_* の規則。警告だけ）
   warnings.push(...craftWarnings([
@@ -248,6 +262,41 @@ export function chartSvg(ch) {
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ch.ylabel || 'グラフ')}" font-family="inherit">${g.join('')}</svg>`;
 }
 
+// ページの中身の指紋（台本のカードの文・並び）。作り直して台本が変わると変わる。ページの「反映済み」の判定に使う（時刻は入れない）
+export const pageRev = (script) => textHash(JSON.stringify(['overview', 'premise', 'findings', 'results'].map((k) => script[k] ?? null)));
+
+// 直す操作の見た目（資料のページの page_edit.css と同じ作り。説明レポートは別の道具なので小さく写してある）
+const EDIT_CSS = `.tz-ui,.tz-ui *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+.tz-ui{--paper:var(--bg);--accent:#c0392b;font-family:inherit;color:var(--ink);line-height:1.5;font-size:14px}
+.tz-ui button{font:inherit;font-size:13px;min-height:36px;padding:6px 12px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);cursor:pointer}
+.tz-ui button.pri,.tz-ui button.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.tz-ui button.dan{color:var(--accent)}.tz-ui button:disabled{opacity:.45;cursor:default}
+.tz-tools{position:fixed;top:10px;right:10px;z-index:70;display:flex;gap:6px;align-items:center}
+.tz-tools .cnt b{font-weight:700}.tz-tools .cnt.unsent{border-color:var(--accent)}.tz-tools .cnt.unsent b{color:var(--accent)}
+.grid{position:relative}.ee{-webkit-touch-callout:none}
+.tz-sticky-mode,.tz-sticky-mode *{cursor:copy!important}
+.tz-pin{position:absolute;z-index:6;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50% 50% 50% 4px;background:#f5d64e;border:1px solid #c9a915;color:#5a4a00;font:700 12px/24px ui-monospace,monospace;text-align:center;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.tz-pin.memo{background:#fff6c8}.tz-pin.sent{opacity:.6}
+.tz-note{position:fixed;z-index:80;width:min(300px,calc(100vw - 20px));background:#fff8cf;border:1px solid #d9c46a;border-radius:6px;padding:10px;box-shadow:0 4px 18px rgba(0,0,0,.18);color:#222}
+.tz-note .hd{font-size:12px;color:#6b5c10;margin-bottom:6px}
+.tz-note textarea{width:100%;min-height:84px;font-family:inherit;font-size:15px;line-height:1.5;border:1px solid #d9c46a;border-radius:4px;padding:6px 8px;background:#fffdf0;color:#222}
+.tz-note .seg{display:flex;gap:4px;margin:6px 0}.tz-note .seg button{flex:1;min-height:30px;padding:3px 6px;font-size:12px}
+.tz-note .row{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
+.tz-out{display:block;width:100%;box-sizing:border-box;min-height:8em;max-height:40vh;overflow:auto;resize:vertical;font:12px/1.5 var(--mono,monospace);margin:8px 0 4px}.tz-panel{position:fixed;top:56px;right:10px;z-index:75;width:min(420px,calc(100vw - 20px));max-height:calc(100dvh - 120px);overflow:auto;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:12px;box-shadow:0 6px 24px rgba(0,0,0,.16)}
+.tz-panel[hidden],.tz-note[hidden]{display:none}
+.tz-panel .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}.tz-panel .hd small{color:var(--sub)}
+.tz-panel ul{list-style:none;margin:0;padding:0}
+.tz-panel li{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px;cursor:pointer}
+.tz-panel li .bd{flex:1;min-width:0;word-break:break-word}.tz-panel li .wh{display:block;color:var(--sub);font-size:11px}
+.tz-panel li del{color:var(--sub)}.tz-panel li .st{flex:none;font-size:11px;white-space:nowrap;padding-top:2px}
+.tz-panel li .st.unsent{color:var(--accent)}.tz-panel li .st.sent{color:var(--sub)}.tz-panel li .st.done{color:#0a7}
+.tz-panel li button{flex:none;min-height:26px;padding:2px 8px;font-size:11px}
+.tz-panel .msg{font-size:13px;margin:8px 0;padding:6px 8px;border-radius:4px;background:var(--soft)}.tz-panel .msg.ng{color:var(--accent)}
+.tz-panel .row{display:flex;gap:6px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+.tz-panel textarea{width:100%;min-height:30vh;font:12px/1.5 ui-monospace,monospace}
+@media (max-width:899px){.tz-tools{top:auto;bottom:12px}.tz-panel{top:auto;bottom:60px;max-height:calc(100dvh - 130px)}}
+@media print{.tz-ui,.tz-pin,.zbar{display:none!important}}`;
+
 let figNo = 0;
 function cardHtml(c, sec, i, ctx) {
   const parts = [];
@@ -262,7 +311,8 @@ function cardHtml(c, sec, i, ctx) {
       // アニメ（anim）: 図の箱を順に光らせながら読み上げる。ページの ▶ で動く
       const anim = arr(c.anim).length ? ` data-anim="${esc(JSON.stringify(arr(c.anim).map((a) => ({ focus: arr(a.focus).map(String), say: String(a.say || '') }))))}"` : '';
       const play = anim ? `<div class="animbar"><button class="play" type="button">▶ 読み上げて見る</button><span class="saying"></span></div>` : '';
-      parts.push(`<figure id="${id}"${anim}>${svg}${c.figure.caption || open ? `<figcaption>${c.figure.caption ? `<span class="cap">${inl(c.figure.caption)}</span>` : ''}${open}</figcaption>` : ''}</figure>${play}`);
+      const zbar = `<div class="zbar" role="group" aria-label="図の拡大縮小"><button type="button" data-z="out" title="小さく">−</button><span class="zv">全体</span><button type="button" data-z="in" title="大きく">＋</button><button type="button" data-z="fit" title="カードの幅に合わせる">幅に合わせる</button><button type="button" data-z="one" title="原寸">原寸</button></div>`;
+      parts.push(`<div class="zfig">${zbar}<figure id="${id}"${anim}>${svg}${c.figure.caption || open ? `<figcaption>${c.figure.caption ? `<span class="cap">${inl(c.figure.caption)}</span>` : ''}${open}</figcaption>` : ''}</figure></div>${play}`);
     }
   }
   if (c.chart) parts.push(`<figure class="chart">${chartSvg(c.chart)}${c.chart.caption ? `<figcaption>${inl(c.chart.caption)}</figcaption>` : ''}</figure>`);
@@ -275,16 +325,19 @@ function cardHtml(c, sec, i, ctx) {
   if (c.text) why.push(ed(ctx.script, 'p', `${sec.id}.${i}.text`, c.text));
   for (const p of arr(c.path)) if (c.list !== false) why.push(listing(p, ctx));
   const hasFig = parts.length > 0;
+  // 見せる要点（show）は畳まない。show があれば、図の有無によらず詳しい説明（points・text・場所の表）を畳む。show が無い古い台本は今までどおり（図があれば畳む・無ければ開く）。fold: true / false で決めてもよい
+  const shown = arr(c.show);
+  if (shown.length) parts.push(`<ul class="show">${shown.map((p, k) => ed(ctx.script, 'li', `${sec.id}.${i}.show.${k}`, p)).join('')}</ul>`);
   const caps = (c.figure?.caption ? 1 : 0) + (c.chart?.caption ? 1 : 0) + ims.filter((im) => im.caption).length;
-  if (why.length || caps) parts.push(`<button class="more" type="button" aria-expanded="${hasFig ? 'false' : 'true'}">根拠${pts.length ? ` ${pts.length}` : ''}${caps ? '・図の説明' : ''}</button><div class="why">${why.join('')}</div>`);
-  const fold = hasFig && (why.length || caps);
+  const fold = !!(why.length || caps) && (typeof c.fold === 'boolean' ? c.fold : hasFig || shown.length > 0);
+  if (why.length || caps) parts.push(`<button class="more" type="button" aria-expanded="${fold ? 'false' : 'true'}">${shown.length ? '詳しく' : '根拠'}${pts.length ? ` ${pts.length}` : ''}${caps ? '・図の説明' : ''}</button><div class="why">${why.join('')}</div>`);
   // カードの右上（2026-11-30 人「フッターはうっとおしい。右上に。リンクはアイコンだけで押すと出る。更新は左上の見出しと同じ大きさ」）:
   // 更新日時（日本時間）と、場所（path）・リンク（links）を 🔗 の中に畳む
   const st = ctx.stamps?.[`${sec.id}:${i}`] || '';
   const lk = [...arr(c.path).map((p) => `<span>📁 <code>${esc(p)}</code></span>`), ...arr(c.links).map((l) => `<a href="${esc(String(l?.href || ''))}" target="_blank" rel="noopener">${esc(String(l?.label || l?.href || ''))} ↗</a>`)];
   const meta = st || lk.length ? `<div class="cmeta">${st ? `<span class="upd${st === ctx.newest ? ' new' : ''}" title="更新 ${esc(st)}（日本時間）">更新 ${esc(st.slice(5))}</span>` : ''}${lk.length ? `<details class="lk"><summary title="場所とリンク">🔗</summary><div class="pop">${lk.join('')}</div></details>` : ''}</div>` : '';
   const tag = c.figure && !c.path ? '抽象' : c.path && !c.figure ? '具体' : c.figure && c.path ? '抽象 → 具体' : '';
-  return `<article class="card${c.wide ? ' wide' : ''}${fold ? '' : ' open'}"${i === 0 ? ` id="${sec.id}"` : ''} data-sec="${sec.id}" data-i="${i}" data-key="${sec.id}:${i}">${style}${meta}<div class="chip"><button class="grip" type="button" title="つかんで動かす">⋮⋮</button>${esc(sec.label)}${c.tag ? ` · ${esc(String(c.tag))}` : ''}${tag && sec.id === 'findings' ? ` · ${tag}` : ''}</div>${ed(ctx.script, 'h3', `${sec.id}.${i}.title`, c.title || '')}${parts.join('')}<ul class="asks" hidden></ul><button class="pen" type="button" title="メモ">✎</button><textarea class="pennote" placeholder="メモ（AI に送ると、レポートに反映します）" hidden></textarea>${REGEN}</article>`;
+  return `<article class="card${c.wide ? ' wide' : ''}${fold ? '' : ' open'}"${i === 0 ? ` id="${sec.id}"` : ''} data-sec="${sec.id}" data-i="${i}" data-key="${sec.id}:${i}">${style}${meta}<div class="chip"><button class="grip" type="button" title="つかんで動かす">⋮⋮</button>${esc(sec.label)}${c.tag ? ` · ${esc(String(c.tag))}` : ''}${tag && sec.id === 'findings' ? ` · ${tag}` : ''}</div>${ed(ctx.script, 'h3', `${sec.id}.${i}.title`, c.title || '')}${c.lead ? ed(ctx.script, 'p', `${sec.id}.${i}.lead`, c.lead, 'lead') : ''}${parts.join('')}</article>`;
 }
 const CSS_ESC = (s) => String(s).replace(/["\\]/g, '\\$&');
 
@@ -311,13 +364,28 @@ export function cardStamps(script, out, now = new Date()) {
   return { stamps, newest, stampFile: { note: 'カードの中身のハッシュ → 更新日時（日本時間）。explain.mjs build が書く', hash } };
 }
 
+// 案件のセット（set.json・tazuna-docs の SET.md）: 発表資料・論文へのタブ。選ばなかった部品は薄く出し、押すと「作る」の依頼文をコピー
+const SET_PARTS = [['slides', '発表資料'], ['paper', '論文'], ['report', '常駐レポート']];
+export function setTabs(setFile, out) {
+  if (!setFile || !existsSync(setFile)) return '';
+  let d; try { d = JSON.parse(readFileSync(setFile, 'utf8')); } catch { return ''; }
+  const chosen = Array.isArray(d.chosen) ? d.chosen : [], parts = d.parts || {}, title = d.title || basename(dirname(setFile));
+  return '<nav class="settabs">' + SET_PARTS.map(([k, label]) => {
+    if (k === 'report') return `<b>${esc(label)}</b>`;
+    const v = parts[k]?.view;
+    if (chosen.includes(k) && v) return `<a href="${esc(relative(resolve(out), resolve(dirname(setFile), v)).split('\\').join('/'))}">${esc(label)}</a>`;
+    const ask = `案件「${title}」に${label}を作って（${basename(setFile)} の chosen に ${k} を足す）`;
+    return `<a class="off" href="#" title="まだ作っていません。押すと「作る」の依頼文をコピーします" data-ask="${esc(ask)}" onclick="try{navigator.clipboard.writeText(this.dataset.ask)}catch(e){};this.textContent='依頼文をコピーしました';return false">${esc(label)}</a>`;
+  }).join('') + '</nav>';
+}
+
 export async function buildReport(script, { base = '.', root = '.', out, tool, engineDir, mdLite, planDiagram } = {}) {
   const res = checkReport(script, { base, root });
   if (res.errors.length) return { ...res, built: false };
   const ctx = await reportContext(script, { base, root, tool, engineDir, planDiagram, warnings: res.warnings });
   Object.assign(ctx, cardStamps(script, out));
   const ov = script.overview;
-  const overview = `<article class="card wide ov" id="overview" data-sec="overview" data-i="0" data-key="overview:0"><div class="chip"><button class="grip" type="button" title="つかんで動かす">⋮⋮</button>概要</div><div class="cols">${OV.map(([k, name]) => `<div><h3>${name}</h3><ul>${arr(ov[k]).map((p, j) => ed(script, 'li', `overview.${k}.${j}`, p)).join('')}</ul></div>`).join('')}</div><ul class="asks" hidden></ul><button class="pen" type="button" title="メモ">✎</button><textarea class="pennote" placeholder="メモ（AI に送ると、レポートに反映します）" hidden></textarea>${REGEN}</article>`;
+  const overview = `<article class="card wide ov" id="overview" data-sec="overview" data-i="0" data-key="overview:0"><div class="chip"><button class="grip" type="button" title="つかんで動かす">⋮⋮</button>概要</div><div class="cols">${OV.map(([k, name]) => `<div><h3>${name}</h3><ul>${arr(ov[k]).map((p, j) => ed(script, 'li', `overview.${k}.${j}`, p)).join('')}</ul></div>`).join('')}</div></article>`;
   // 段の見出しは中央に置かず、左のメニューに出す。カードは 1 つの格子に詰めて並べる（2026-11-23 人）
   const cards = [overview, ...SECTIONS.slice(1).flatMap((s) => arr(script[s.id]).map((c, i) => cardHtml(c, s, i, ctx)))];
   let report = '';
@@ -326,7 +394,7 @@ export async function buildReport(script, { base = '.', root = '.', out, tool, e
   const imgs = SECTIONS.slice(1).flatMap((sec) => arr(script[sec.id]).flatMap((c) => arr(c.images)));
   if (imgs.length) { mkdirSync(join(out, 'img'), { recursive: true }); for (const im of imgs) copyFileSync(resolve(base, String(im.file)), join(out, 'img', basename(String(im.file)))); }
   writeFileSync(join(out, 'cards.json'), JSON.stringify(ctx.stampFile, null, 1) + '\n');
-  writeFileSync(join(out, 'index.html'), reportPage({ id: String(script.id), title: String(script.title), lead: String(script.lead || ''), deck: script.deck ? String(script.deck) : '', tree: script.tree ? String(script.tree) : '', paper: script.paper ? String(script.paper) : '' }, cards.join('\n'), report));
+  writeFileSync(join(out, 'index.html'), reportPage({ settabs: setTabs(script.set ? resolve(base, String(script.set)) : (existsSync(resolve(base, 'set.json')) ? resolve(base, 'set.json') : (existsSync(resolve(base, '..', 'set.json')) ? resolve(base, '..', 'set.json') : '')), out), rev: pageRev(script), id: String(script.id), title: String(script.title), lead: String(script.lead || ''), deck: script.deck ? String(script.deck) : '', tree: script.tree ? String(script.tree) : '', paper: script.paper ? String(script.paper) : '' }, cards.join('\n'), report));
   return { ...res, built: true, out };
 }
 
@@ -355,6 +423,9 @@ a{color:var(--acc);text-underline-offset:3px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));grid-auto-rows:4px;gap:0 10px;align-items:start}
 .card{min-width:0;overflow-wrap:anywhere;position:relative;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px;scroll-margin-top:16px}
 .card.wide{grid-column:1/-1}.chip{font-size:11px;letter-spacing:.12em;color:var(--sub)}.card h3{font-size:16px;margin:1px 0 6px}
+.card p.lead{margin:0 0 6px;font-size:14px;color:var(--body);font-weight:600}.card ul.show{margin:4px 0 2px}.card a{word-break:break-all}
+.zfig{position:relative}.zbar{display:flex;justify-content:flex-end;gap:2px;align-items:center;font-size:11px;margin:0 0 2px;opacity:.75}.zbar:hover,.zbar:focus-within{opacity:1}.zbar button{font:inherit;font-size:12px;min-width:28px;min-height:26px;padding:0 6px;border:0;border-radius:6px;background:transparent;color:var(--ink);cursor:pointer}.zbar button:hover{background:var(--soft)}.zbar .zv{min-width:34px;text-align:center;color:var(--sub)}
+.zfig figure{touch-action:pan-x pan-y;overscroll-behavior:contain}
 .card ul{margin:2px 0;padding-left:1.2em}.card li{margin:1px 0}.card p{margin:4px 0}
 .card b{font-weight:700;color:var(--ink)}
 .card:not(.open) .why,.card:not(.open) figcaption .cap,.card:not(.open) figure.img figcaption,.card:not(.open) figure.chart figcaption{display:none}.card .more{all:unset;cursor:pointer;display:inline-block;margin:6px 0 0;font-size:11px;letter-spacing:.12em;color:var(--sub);border:1px solid var(--line);border-radius:999px;padding:2px 10px}.card .more::before{content:'▸ '}.card.open .more::before{content:'▾ '}.card .more:hover{color:var(--ink);border-color:var(--sub)}.card .why{margin-top:4px}.card:not(.open):has(.more){padding-bottom:10px}
@@ -367,14 +438,8 @@ figcaption{font-size:12px;color:var(--sub);display:flex;justify-content:space-be
 .path{font-size:13px;margin:6px 0 2px}.cmeta{position:absolute;right:34px;top:12px;display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.12em;color:var(--sub)}.cmeta .upd.new{color:var(--acc);font-weight:600}.cmeta .lk{position:relative}.cmeta summary{list-style:none;cursor:pointer;font-size:13px;line-height:1}.cmeta summary::-webkit-details-marker{display:none}.cmeta .pop{position:absolute;right:0;top:20px;z-index:20;min-width:220px;max-width:min(420px,80vw);background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.12);padding:8px 10px;display:flex;flex-direction:column;gap:4px;letter-spacing:0;font-size:12px}.card code{background:var(--soft);padding:1px 6px;border-radius:4px;font-size:.9em}
 table.ls{border-collapse:collapse;width:100%;font-size:12.5px}table.ls td{border-top:1px solid var(--line);padding:3px 6px;vertical-align:top}table.ls td:first-child{white-space:nowrap;width:1%}.mut{color:var(--sub)}
 .ee{cursor:text}.ee:hover{background:var(--soft);border-radius:4px}.ee.editing{outline:2px solid var(--mint);background:#fff;border-radius:4px}.ee.edited::after,.ee[data-human]::after{content:' ✎';color:var(--acc);font-size:11px}.ee.edited{background:var(--accbg);border-radius:4px}
-.regen{position:absolute;right:10px;bottom:8px;border:1px solid var(--line);background:#fff;color:var(--sub);font:inherit;font-size:11px;padding:2px 10px;border-radius:999px;cursor:pointer}.regen:hover,.card.regening .regen{color:var(--acc);border-color:var(--acc)}.regennote{width:100%;min-height:48px;margin:6px 0 24px;font:inherit;font-size:14px;border:1px solid var(--acc);border-radius:8px;background:var(--accbg);color:var(--ink)}.card:has(.regen){padding-bottom:30px}
-.pen{position:absolute;right:10px;top:8px;border:0;background:none;color:var(--sub);font-size:15px;cursor:pointer}.pennote{width:100%;min-height:56px;margin-top:6px;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--ink)}
 .grip{all:unset;cursor:grab;color:var(--sub);font-size:13px;letter-spacing:-2px;margin-right:8px;padding:0 2px;user-select:none}.grip:hover{color:var(--acc)}
-.card.dragging{opacity:.45;outline:2px dashed var(--acc)}.card.noted .pen{color:var(--acc)}
-ul.asks{list-style:none;margin:6px 0 0;padding:0}ul.asks li{position:relative;border-left:3px solid #c0392b;background:#fdf3f2;border-radius:0 8px 8px 0;padding:4px 26px 4px 10px;margin:4px 0;font-size:13px}ul.asks q{display:block;color:var(--sub)}ul.asks .x{all:unset;position:absolute;right:8px;top:4px;cursor:pointer;color:var(--sub)}
-#askbtn{position:absolute;z-index:20;font:inherit;font-size:13px;padding:5px 12px;border-radius:999px;border:0;background:#c0392b;color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.15)}
-#askbox{position:absolute;z-index:21;width:340px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.15)}#askbox q{display:block;font-size:13px;color:var(--sub);margin-bottom:6px}#askbox textarea{width:100%;min-height:64px;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:8px}#askbox .row{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}#askbox button{font:inherit;font-size:13px;padding:5px 14px;border-radius:999px;border:1px solid var(--line);background:#fff;cursor:pointer}#askbox [data-a=save]{background:#c0392b;border-color:#c0392b;color:#fff}
-#tray{position:fixed;right:24px;bottom:24px;z-index:15;background:var(--hero);color:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 6px 24px rgba(0,0,0,.2);max-width:360px}#tray button{all:unset;cursor:pointer;font-weight:600}#tray .n{display:inline-block;min-width:1.4em;text-align:center;background:var(--mint);color:var(--hero);border-radius:999px;margin-left:6px;font-size:12px}#tray .msg{font-size:12px;color:var(--dim)}#tray .msg:empty{display:none}
+.card.dragging{opacity:.45;outline:2px dashed var(--acc)}
 .animbar{display:flex;align-items:center;gap:10px;margin:-2px 0 6px}.animbar .play{font:inherit;font-size:13px;padding:5px 14px;border-radius:999px;border:1px solid var(--hero);background:#fff;color:var(--hero);cursor:pointer}.animbar .play:hover,.animbar .play.on{background:var(--hero);color:#fff}.animbar .saying{flex:1;min-height:1.5em;font-size:14px;color:var(--ink)}
 figure.anim-on g[data-kind="node"],figure.anim-on g[data-kind="edge"]{opacity:.22;transition:opacity .35s}figure.anim-on g[data-kind="node"].lit{opacity:1}figure.anim-on g[data-kind="node"].lit rect{stroke:#c0392b!important;stroke-width:3px!important;fill:#fdf3f2!important}figure.anim-on g[data-kind="edge"].lit{opacity:1}
 .card.mine{border-style:dashed;border-color:#b9c2bd}.card.mine .ed{outline:none;min-height:1.6em}.card.mine h3.ed:empty::before{content:'題（クリックして書く）';color:var(--sub);font-weight:400}.card.mine p.ed:empty::before{content:'メモ（クリックして書く）';color:var(--sub)}.card.mine .del{all:unset;position:absolute;right:34px;top:8px;cursor:pointer;color:var(--sub)}
@@ -384,24 +449,24 @@ figure.anim-on g[data-kind="node"],figure.anim-on g[data-kind="edge"]{opacity:.2
 details.report .tbl{overflow-x:auto}details.report table{border-collapse:collapse;font-size:13px}details.report th,details.report td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}details.report summary{cursor:pointer;font-weight:700}
 @media (max-width:899px){.shell{display:block}.side{position:sticky;height:auto;padding:0 12px;flex-direction:row;align-items:center;gap:12px;z-index:5;overflow-x:auto;scrollbar-width:none}.side::-webkit-scrollbar{display:none}.side .label,.side .stamp,.brand small{display:none}.brand{font-size:12px;letter-spacing:.24em;flex:none}.toc{flex-direction:row;gap:0}.toc a{padding:12px 8px;border-left:0;border-bottom:2px solid transparent;font-size:11px;letter-spacing:.14em;white-space:nowrap}.toc a:hover,.toc a.on{border-bottom-color:var(--mint)}.toc a small{display:none}.side .add{flex:none;padding:4px 10px;font-size:11px;letter-spacing:.06em}.grid{grid-template-columns:minmax(0,1fr)}.pane{padding:16px}.ov .cols{grid-template-columns:1fr}.ov .cols>div{padding:0!important;border:0!important}}
 ${MATH_CSS}
+${EDIT_CSS}
+.settabs{display:flex;gap:16px;font-size:13px;margin:0 0 10px;flex-wrap:wrap}.settabs a{color:var(--muted);text-decoration:none}.settabs b{border-bottom:1px solid currentColor}.settabs a.off{opacity:.45;border-bottom:1px dashed currentColor}
 </style></head><body><div class="shell">
 <aside class="side"><a class="brand" href="#top">TAZUNA<small>REPORTS</small></a>
 <div><div class="label">CONTENTS</div><nav class="toc" aria-label="目次">${SECTIONS.map((s) => `<a href="#${s.id}" data-sec="${s.id}">${s.en}<small>${s.no} ${s.label}</small></a>`).join('')}<a href="#rate" data-sec="rate">RATING<small>分かりましたか</small></a></nav></div>
 <button class="add" type="button" id="openall">すべて開く</button><button class="add" type="button" id="addcard">＋ カードを足す</button><button class="add" type="button" id="todeck">資料にする</button>${d.deck ? `<a class="add" href="${esc(d.deck)}">資料を見る</a>` : ''}${d.tree ? `<a class="add" href="${esc(d.tree)}" target="_blank" rel="noopener">構成ツリー</a>` : ''}${d.paper ? `<a class="add" href="${esc(d.paper)}" download>Word を取る</a>` : ''}<div class="stamp">${esc(d.id)}</div></aside>
-<div class="pane"><header class="top" id="top"><h1>${esc(d.title)}</h1>${d.lead ? `<p class="lead">${inl(d.lead)}</p>` : ''}</header>
+<div class="pane">${d.settabs || ''}<header class="top" id="top"><h1>${esc(d.title)}</h1>${d.lead ? `<p class="lead">${inl(d.lead)}</p>` : ''}</header>
 <main class="grid">
 ${body}
-<div class="addhint">文をダブルクリックすると直せます（直した所は ✎）。空いた所をダブルクリックすると、そこにメモのカードを足せます</div>
+<div class="addhint">文はダブルクリック（スマホは長押し）で直せます（直した所は ✎）。右上の 💬 付箋でカードやページ全体に指摘を付け、「直し」から AI に送ります。空いた所をダブルクリックすると、そこにメモのカードを足せます</div>
 <article class="card wide rate" id="rate" data-sec="rate"><h3>分かりましたか？</h3>
 <label><input type="radio" name="r" value="good" checked> 分かった</label><label><input type="radio" name="r" value="unclear"> 分かりにくい</label>
 <select id="rstage"><option value="">（分かりにくかった段）</option>${SECTIONS.map((s) => `<option value="${s.id}">${s.no} ${s.label}</option>`).join('')}</select>
 <textarea id="rnote" placeholder="ひとこと（任意）"></textarea><button id="send" type="button">送る</button><div class="msg" id="msg"></div></article>
 ${reportHtml ? `<details class="report card wide"><summary>詳しく（レポート）</summary>${reportHtml}</details>` : ''}
 </main></div></div>
-<button id="askbtn" type="button" hidden>赤ペン（AI に聞く）</button>
-<div id="askbox" hidden><q></q><textarea placeholder="何が分からないか・どう直してほしいか（空でも可）"></textarea><div class="row"><button type="button" data-a="cancel">やめる</button><button type="button" data-a="save">残す</button></div></div>
-<div id="deckbox" hidden><b>このレポートから資料を起こす</b><label><input type="checkbox" value="構成ツリー・ストーリーボード" checked disabled> 構成ツリー・ストーリーボード</label><label><input type="checkbox" value="社内プレゼン PPTX" checked> 社内プレゼン PPTX</label><label><input type="checkbox" value="コンサル風 PPTX"> コンサル風 PPTX</label><label><input type="checkbox" value="論文調 Word"> 論文調 Word</label><textarea placeholder="聞き手・持ち時間・伝えたいこと（任意）"></textarea><div class="row"><button type="button" data-a="send">AI に頼む</button><button type="button" data-a="cancel">やめる</button></div><div class="msg"></div></div><div id="tray" hidden><button type="button">AI に送る<span class="n">0</span></button><div class="msg"></div></div>
-<script id="report-meta" type="application/json">${JSON.stringify({ id: d.id, title: d.title }).replace(/</g, '\\u003c')}</script>
+<div id="deckbox" hidden><b>このレポートから資料を起こす</b><label><input type="checkbox" value="構成ツリー・ストーリーボード" checked disabled> 構成ツリー・ストーリーボード</label><label><input type="checkbox" value="社内プレゼン PPTX" checked> 社内プレゼン PPTX</label><label><input type="checkbox" value="コンサル風 PPTX"> コンサル風 PPTX</label><label><input type="checkbox" value="論文調 Word"> 論文調 Word</label><textarea placeholder="聞き手・持ち時間・伝えたいこと（任意）"></textarea><div class="row"><button type="button" data-a="send">AI に頼む</button><button type="button" data-a="cancel">やめる</button></div><div class="msg"></div></div>
+<script id="report-meta" type="application/json">${JSON.stringify({ id: d.id, title: d.title, rev: d.rev }).replace(/</g, '\\u003c')}</script>
 <script>
 ${CLIENT}
 </script>

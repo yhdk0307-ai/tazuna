@@ -1754,6 +1754,7 @@ def build_pptx(plan, out_path, template=None, layouts_cfg=None, deck_dir=None, l
     b = Builder(plan, prs, mapping, deck_dir, Style(theme, respect_template_fonts))
     for s in plan["slides"]:
         b.slide(s)
+        apply_places(prs.slides[-1], _p(s["node"]).get("place"), prs.slide_width, prs.slide_height, notes)
     for a in plan["appendix"]:
         b.appendix(a)
     if b.missing:
@@ -1770,6 +1771,73 @@ def build_pptx(plan, out_path, template=None, layouts_cfg=None, deck_dir=None, l
     out_path.parent.mkdir(parents=True, exist_ok=True)
     prs.save(out_path)
     return out_path, mapping, notes
+
+
+def _tokens(shape):
+    return shape.name[len(PREFIX):].split() if shape.name.startswith(PREFIX) else []
+
+
+def apply_places(slide, place, sw, sh, notes=None):
+    """人が動かした位置（スライドの props.place・%）を図形に当てる。HTML の place_html と同じ決まり。
+    - "<id>#<part>"（title・lead など）: 名前が "<id>:<part>" の図形を、その箱へ
+    - "<id>": 名前が "<id>" か "<id>:…" の図形を全部まとめて、縦横の比を保ったまま箱の中へ（図の部品・画像・枠）
+      ただし箇条書きの枠（名前に id が並ぶ）の 1 行なら、その段落だけを同じ形の枠に写して箱へ置き、元の枠から外す"""
+    import copy
+    if not isinstance(place, dict) or not place:
+        return
+    for key, b in place.items():
+        if not isinstance(b, dict) or not all(isinstance(b.get(k), (int, float)) for k in "xywh"):
+            continue
+        box = Box(sw * b["x"] / 100, sh * b["y"] / 100, sw * b["w"] / 100, sh * b["h"] / 100)
+        nid, _, part = key.partition("#")
+        if part:
+            hits = [x for x in slide.shapes if f"{nid}:{part}" in _tokens(x)]
+        else:
+            hits = [x for x in slide.shapes if any(t == nid or t.startswith(nid + ":") for t in _tokens(x))]
+        if not hits:
+            if notes is not None:
+                notes.append(f"位置を当てる図形が見つかりません: {key}")
+            continue
+        shared = [x for x in hits if len(_tokens(x)) > 1 and nid in _tokens(x)]
+        if part or not shared:
+            if len(hits) == 1:
+                _set_box(hits[0], box)
+                continue
+            x0 = min(x.left for x in hits); y0 = min(x.top for x in hits)
+            x1 = max(x.left + x.width for x in hits); y1 = max(x.top + x.height for x in hits)
+            k = min(box.w / max(x1 - x0, 1), box.h / max(y1 - y0, 1))
+            ox = box.x + (box.w - (x1 - x0) * k) / 2; oy = box.y + (box.h - (y1 - y0) * k) / 2
+            for x in hits:
+                x.left, x.top = Emu(int(ox + (x.left - x0) * k)), Emu(int(oy + (x.top - y0) * k))
+                x.width, x.height = Emu(max(int(x.width * k), 1)), Emu(max(int(x.height * k), 1))
+            continue
+        src = shared[0]
+        toks = _tokens(src)
+        paras = src.text_frame.paragraphs if src.has_text_frame else []
+        if len(paras) != len(toks):
+            if notes is not None:
+                notes.append(f"箇条書きの 1 行だけを動かせませんでした（行と id の数が違う）: {key}")
+            continue
+        i = toks.index(nid)
+        el = copy.deepcopy(src._element)
+        src._element.addnext(el)
+        # 写しの段落は i 番目だけ、元は i 番目を外す
+        a_ns = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+        def keep_only(sp, idx, keep):
+            body = sp.find(".//{http://schemas.openxmlformats.org/presentationml/2006/main}txBody")
+            ps = body.findall(a_ns + "p")
+            for j, pp in enumerate(ps):
+                if (j == idx) != keep:
+                    body.remove(pp)
+        keep_only(el, i, True)
+        keep_only(src._element, i, False)
+        ids = [int(x.get("id")) for x in slide.shapes._spTree.iter() if x.tag.endswith("}cNvPr") and str(x.get("id", "")).isdigit()]
+        cnv = el.find(".//{http://schemas.openxmlformats.org/presentationml/2006/main}cNvPr")
+        cnv.set("id", str(max(ids + [1]) + 1))
+        cnv.set("name", PREFIX + nid)
+        src.name = PREFIX + " ".join(t for t in toks if t != nid)
+        moved = next(x for x in slide.shapes if x._element is el)
+        _set_box(moved, box)
 
 
 def make_handout(src, dst, theme=None):

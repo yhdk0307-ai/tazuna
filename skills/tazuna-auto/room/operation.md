@@ -66,6 +66,8 @@
 | 止まったセッション | スレッドを開けば戻る | アプリでそのセッションを開き直し、リモート操作を入れ直す |
 | 定期実行の直し | 指示文を直す（`update_trigger`） | アプリで**作り直さず更新する**（作り直すと作業フォルダと許可のモードが既定に戻る）。作業フォルダは台帳のリポジトリ。パッケージの展開フォルダにしない |
 | ダッシュボードのサーバー | 要らない（Cloudflare） | ログオン時に起動（`auto.mjs serve-autostart` の 1 行をタスク スケジューラか cron へ）。セッションの裏で立てると一緒に落ちる |
+| 手順書（hub の ops/） | `templates/ops/`（PR・起動用 URL） | `templates/ops-local/` があればそれ（`land`・名前で送る）。クラウドだけの手順書は置かない。手で直したものを残すのは `install.mjs --upgrade --keep-edited`（新しいひな形は `<名前>.new`） |
+| claude の実行ファイル | 使わない | Windows は PATH と `%USERPROFILE%\.local\bin` の `claude.exe`（`TAZUNA_CLAUDE_BIN` で指定も可）。使い捨てのセッションは送って 90 秒後に道具が `claude stop`・`rm` する |
 | 別のリポジトリの作業 | 同じ | そのリポジトリで `auto.mjs link-repo` を 1 回（CLAUDE.md に台帳の場所とスキルの読み方が入る）。同時のコミットは `auto.mjs commit` |
 
 - どちらの型でも、定期の回（`interval`）だけにもできる（遅れは間隔ぶん）。

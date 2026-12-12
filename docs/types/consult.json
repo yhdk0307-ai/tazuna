@@ -1,5 +1,5 @@
 {
-  "_comment": "文書の種類「コンサル資料」の型。提案先に判断してもらう資料。技術プレゼン（tech_talk）と同じ deck.json・3 ビュー・赤ペンの流れで、違うのは章立て・上限・規約・見た目だけ。規約は MIT ライセンスの外部スキルの規約を参考にした（NOTICE.md）",
+  "_comment": "文書の種類「コンサル資料」の型。提案先に判断してもらう資料。技術プレゼン（tech_talk）と同じ deck.json・3 ビュー・直接編集の流れで、違うのは章立て・上限・規約・見た目だけ。規約は MIT ライセンスの外部スキルの規約を参考にした（NOTICE.md）",
   "id": "consult",
   "label": "コンサル資料",
   "version": 1,
@@ -190,6 +190,7 @@
     "W_NO_SOURCE": "確認",
     "W_EMPTY_CHAPTER": "確認",
     "W_SECTION": "確認",
+    "W_SECTION_MISSING": "確認",
     "W_NO_FROM": "確認",
     "W_UNUSED_EVIDENCE": "参考",
     "W_TREE_DEEP": "参考",

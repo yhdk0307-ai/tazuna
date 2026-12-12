@@ -377,14 +377,16 @@ export function serve(o) {
   const replyJs = readFileSync(join(TPL, 'reply.js'));
   let built = 0;
   const rebuild = () => { if (Date.now() - built < 60 * 1000) return; built = Date.now(); try { o.build(join(site, 'room', 'index.html')); writeFileSync(join(local, 'serve.json'), `${JSON.stringify({ by: 'serve', at: new Date().toISOString(), url: dashUrl(cur.answers, server) || `http://${server.host}:${server.port}/room/` })}\n`); } catch (e) { (o.log || console.error)(`ダッシュボードを作れなかった: ${e.message}`); } };
-  const inject = (html) => (cur.answers.receiver === 'server' && !/\/_reply\/reply\.js/.test(html) ? html.replace(/<\/body>/i, '<script src="/_reply/reply.js" data-auto></script></body>') : html);
+  // auto: 計画シート・ダッシュボードはページのコピーも送る形（data-auto）。説明ページ・資料・レポートは部品が自分で送るので素の形
+  const inject = (html, auto = true) => (cur.answers.receiver === 'server' && !/\/_reply\/reply\.js/.test(html) ? html.replace(/<\/body>(?![\s\S]*<\/body>)/i, `<script src="/_reply/reply.js"${auto ? ' data-auto' : ''}></script></body>`) : html);
+  const pages = servePages(o.root || '.', cur, server);
   const send = (res, code, type, body) => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(body); };
-  const file = (res, base, rel, html) => {
+  const file = (res, base, rel, html, auto = true) => {
     const p = normalize(join(base, decodeURIComponent(rel || '') || 'index.html'));
     const f = existsSync(p) && statSync(p).isDirectory() ? join(p, 'index.html') : p;
     if (!(f === base || inside(base, f)) || !existsSync(f)) return send(res, 404, 'text/plain; charset=utf-8', '無い');
     const t = TYPES[extname(f).toLowerCase()] || 'application/octet-stream';
-    return send(res, 200, t, t.startsWith('text/html') && html ? inject(readFileSync(f, 'utf8')) : readFileSync(f));
+    return send(res, 200, t, t.startsWith('text/html') && html ? inject(readFileSync(f, 'utf8'), auto) : readFileSync(f));
   };
   const srv = createServer((req, res) => {
     if (!allowed(req.socket.remoteAddress, server.allow)) return send(res, 403, 'text/plain; charset=utf-8', 'この PC からは開けない（setup.json の server.allow）');
@@ -401,6 +403,7 @@ export function serve(o) {
         const fm = ['---', `sheet: ${rel.split('/')[0]}`, `kind: ${rel.split('_').pop().replace(/\.md$/, '')}`, `page: ${JSON.stringify(String(v.page || '').slice(0, 300))}`, `received: ${new Date().toISOString()}`, `from: ${String(req.socket.remoteAddress || '').replace(/^::ffff:/, '')}`, '---', ''].join('\n');
         writeFileSync(f, `${fm}${String(v.text)}\n`);
         // 承認ボタン: この PC（と server.allow の PC）からの押下はその場でカードを decided にする（受け口が本人の PC だけなので署名は要らない）
+        if (!rel.startsWith('approvals/') && o.onRecord) { try { o.onRecord(`${LOCAL}/replies/${rel}`); } catch { /* 見張り（watch-replies）が拾い直す */ } }
         let decided; if (rel.startsWith('approvals/') && o.onApproval) { try { decided = o.onApproval(String(v.text), `${LOCAL}/replies/${rel}`); } catch (e) { decided = { ok: false, error: e.message }; } }
         return send(res, 200, 'application/json', JSON.stringify({ ok: true, path: `${LOCAL}/replies/${rel}`, ...(decided ? { decided } : {}) }));
       });
@@ -411,10 +414,22 @@ export function serve(o) {
     if (p === '/_reply/reply.js') return send(res, 200, TYPES['.js'], replyJs);
     if (p.startsWith('/room/')) { rebuild(); return file(res, join(site, 'room'), p.slice(6), true); }
     if (p.startsWith('/sheets/') && sheets) return file(res, sheets, p.slice(8), true);
+    for (const g of pages) if (p.startsWith(g.url)) { let rest = p.slice(g.url.length); if (g.sub) { const [id, ...r] = rest.split('/'); rest = [id, g.sub, ...r].join('/'); } return file(res, g.dir, rest, true, false); }
     return send(res, 404, 'text/plain; charset=utf-8', '無い');
   });
   srv.listen(Number(o.port === undefined || o.port === '' || o.port === null ? server.port : o.port), o.host || server.host);
   return srv;
+}
+
+// 手元のサーバーが配る説明ページ・資料・レポート（2026-12-12 別 PC の報告: 手元の受け口はダッシュボードと計画シートにしか送り先を入れず、説明ページ・資料の「AI に送る」がコピーになっていた）
+//   server.pages があればそれ（[{ url: "/pub/explain/", dir: "<フォルダ>", sub: "<id の下の層>" }]）。無ければ説明者の置き場（explain_paths の 1 つ目）の親から決める:
+//   <親>/explain/interactive → /pub/explain/ ・ <親>/talks/<id>/interactive → /pub/talks/<id>/ ・ <親>/reports/<id>/interactive → /pub/reports/<id>/
+export function servePages(root, cur, server = {}) {
+  if (isList(server.pages)) return server.pages.filter((g) => g && g.url && g.dir).map((g) => ({ url: String(g.url).replace(/\/*$/, '/'), dir: resolve(root, String(g.dir)), ...(g.sub ? { sub: String(g.sub) } : {}) }));
+  const first = String(((cur && cur.explain_paths) || [])[0] || 'docs/explain/**');
+  const base = first.replace(/\/?explain\/.*$/, '').replace(/\/\*\*$/, '') || '.';
+  return [{ url: '/pub/explain/', dir: resolve(root, base, 'explain', 'interactive') }, { url: '/pub/talks/', dir: resolve(root, base, 'talks'), sub: 'interactive' }, { url: '/pub/reports/', dir: resolve(root, base, 'reports'), sub: 'interactive' }]
+    .filter((g) => existsSync(g.dir));
 }
 
 // 受け取った答え（<hub>/.local/replies/）を、受け口のブランチと同じ形の一覧にする（duty が読む）

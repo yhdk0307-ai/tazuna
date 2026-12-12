@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小型ボートの抵抗を少ない試験点で推定する</title>
+<style>
+:root{--paper:#FFFFFF;--canvas:#F7F6F3;--ink:#111111;--muted:#787774;--line:#EAEAEA;--accent:#9F2F2D;--warn-bg:#FDEBEC;--todo-bg:#FFE766;--font-head:"Yu Gothic UI","Yu Gothic","Hiragino Kaku Gothic ProN",Meiryo,"Noto Sans JP",sans-serif;--font-body:"Yu Gothic UI","Yu Gothic","Hiragino Kaku Gothic ProN",Meiryo,"Noto Sans JP",sans-serif;--font-mono:"IBM Plex Mono","SF Mono",ui-monospace,monospace;--fs-cover:4.1667cqw;--fs-heading:2.5000cqw;--fs-title:2.0833cqw;--fs-body:1.6667cqw;--fs-caption:1.2500cqw;--fs-numeral:3.7500cqw;--fig-ratio:0.7;--text-ratio:0.3}
+
+.tz-placed{position:absolute!important;margin:0!important;box-sizing:border-box;z-index:2}
+.tz-spacer{visibility:hidden!important;pointer-events:none!important}
+*{box-sizing:border-box;margin:0;padding:0}
+.frame{width:100%}
+.tz-todo{background:var(--todo-bg);color:var(--ink);border-radius:2px;box-shadow:0 0 0 .12em var(--todo-bg)}
+.slide{container-type:inline-size;position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:var(--paper);color:var(--ink);font-family:var(--font-body);line-height:1.35;border:1px solid var(--line)}
+/* 余白は PPTX と同じ: 上は見出しの帯から・左右 0.75in・下 0.4in（1in = 7.5cqw） */
+.slide .in{position:absolute;inset:0;padding:0 5.625cqw 3cqw;display:flex;flex-direction:column;gap:0}
+/* 章の名前: いちばん上の帯（24pt の 1 行＋空き = PPTX と同じ）の上下中央・アクションタイトルと同じ大きさの太字・左右の中央。
+   アクションタイトル: 帯のすぐ下にちょうど 2 行ぶんの箱（行間 1.2）。1 行なら上下中央。罫線はその真下 */
+.s-sec{flex:none;height:calc(var(--fs-heading) * 1.5 + 1.125cqw);display:flex;align-items:center;justify-content:center;font-family:var(--font-head);font-weight:700;font-size:var(--fs-title);line-height:1.2;color:var(--ink);text-align:center}
+.s-title{flex:none;display:flex;align-items:center;height:calc(var(--fs-title) * 2.4 + .75cqw);padding:.375cqw 0;font-family:var(--font-head);font-weight:400;font-size:var(--fs-title);line-height:1.2;border-bottom:1px solid var(--line);margin-bottom:.75cqw}
+.s-body{flex:1;min-height:0;display:flex;gap:2.25cqw}
+.pts{list-style:none;display:flex;flex-direction:column;gap:calc(var(--fs-body) * .6);font-size:var(--fs-body);line-height:1.4}
+.pts li{display:flex;gap:.8cqw}
+.pts li::before{content:"–";flex:none}
+.pts li.mk::before{display:none}
+.mk-g{flex:none;color:var(--ink);font-weight:700}
+.fig{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:.4cqw}
+.fig-box{flex:1;min-height:0;position:relative;border:1px solid var(--line);background:var(--canvas);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6cqw}
+/* 画像の無い図の枠: 図の箱の高さいっぱい。種類の名前は上・❶❷❸ は横に等間隔で中段（PPTX と同じ） */
+.fig:not(.has-img) .fig-box{justify-content:flex-start;padding:1.125cqw 0}
+.fig:not(.has-img) .fig-marks{flex:1;align-self:stretch;align-items:center;justify-content:space-around;gap:0}
+.fig-img{flex:1;min-height:0;max-width:100%;object-fit:contain}
+.fig.has-img .fig-box{background:#fff}
+.fig-kind{font-size:var(--fs-body);color:var(--muted)}
+.fig-marks{display:flex;gap:1cqw;color:var(--ink);font-size:var(--fs-body);font-weight:700}
+.fig figcaption{font-size:var(--fs-caption);color:var(--muted);line-height:1.6}
+/* 正式な指定（後処理でしていた書き方）: 図の下の画像・重ねる小さな図・クリックで重ねる画像・次ページの案内・文の大きさ */
+.fig-below{flex:none;max-width:100%;max-height:40%;object-fit:contain;align-self:center}
+.fig-inset{position:absolute;width:calc(var(--sz,.3) * 100%);height:auto;max-height:60%;object-fit:contain;background:#fff;border:1px solid var(--line)}
+.fig-inset.in-br{right:2%;bottom:2%}.fig-inset.in-bl{left:2%;bottom:2%}.fig-inset.in-tr{right:2%;top:2%}.fig-inset.in-tl{left:2%;top:2%}
+.fig-reveal{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.stage .fig-reveal:not(.on){visibility:hidden}
+.s-next{position:absolute;right:5.625cqw;bottom:1cqw;font-size:var(--fs-caption);color:var(--muted)}
+/* 文の中の改行（
+）はそのまま改行にする（最終版で人が入れた改行を戻したもの。PPTX は行の区切り） */
+.s-title,.s-lead,.pts li,.c-call,.cc h3,.fig figcaption,.s-next{white-space:pre-line}
+.bs-caption:is(.L-figure_text,.L-figure_only,.L-summary) .pts{font-size:var(--fs-caption)}
+/* ① 表紙 */
+.L-cover .in{justify-content:center;gap:1.5cqw;padding-left:7.5cqw}
+.mt{display:block;font-family:var(--font-mono);font-size:.8em;color:var(--muted);margin-top:.2em}
+.mt .mth{font-size:1.15em;color:var(--ink)}
+.s-lead{flex:none;margin:0 0 .75cqw;font-family:var(--font-head);font-weight:700;font-size:var(--fs-body);line-height:1.4;color:var(--ink)}
+.L-message .s-lead{text-align:center;margin:1.5cqw 0 0}
+.L-cover .s-title{display:block;height:auto;font-size:var(--fs-cover);font-weight:700;line-height:1.3;max-width:85%;margin:0;padding:0;border:0}
+.L-cover .pts{color:var(--muted)}
+.L-cover .pts li::before{display:none}
+.L-cover .who{font-size:var(--fs-caption);color:var(--muted)}
+/* ② 章扉・目次 */
+.agenda{list-style:none;counter-reset:a;display:flex;flex-direction:column;gap:calc(var(--fs-body) * .5);font-size:var(--fs-body)}
+.agenda li{counter-increment:a;color:var(--muted);display:flex;gap:1.5cqw}
+.agenda li::before{content:counter(a,decimal-leading-zero)}
+.agenda li.cur{color:var(--ink);font-weight:700}
+/* ③ メッセージ: 言い切りを章の名前と同じ大きさで中央に */
+.L-message .s-body{flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:2cqw}
+.L-message .s-title{display:block;height:auto;font-size:var(--fs-heading);font-weight:700;line-height:1.3;max-width:90%;text-wrap:balance;margin:0;padding:0;border:0}
+.L-message .pts{color:var(--muted)}
+.L-message .pts li::before{display:none}
+/* ④ 図＋説明（主力）: 図 7 割・文 3 割。文は図の高さの中央に */
+.L-figure_text .fig{flex:var(--fig-ratio)}
+.L-figure_text .pts{flex:var(--text-ratio);justify-content:center}
+/* 図が 2 つ以上: 上下（flow-col）か左右（flow-row）。どちらかは deck_model.figure_flow が決める（PPTX と同じ） */
+.figs{flex:var(--fig-ratio,1);min-width:0;min-height:0;display:flex;gap:1.1cqw}
+.figs.flow-col{flex-direction:column}
+.figs.flow-row{flex-direction:row;gap:3cqw}
+.figs>.fig,.L-figure_text .figs>.fig{flex:1 1 0;min-height:0}
+/* ⑤ 図のみ */
+.L-figure_only .s-body{flex-direction:column}
+/* ⑥ 比較・⑧ 3 列（同じ見た目）: 地の色・枠は使わず、列の間は空きだけ（5cqw）。上ぞろえで、タイトルの罫線から 3cqw（0.4in）空ける。
+   列の書き方は 2 通り（スライドの column_style。PPTX と同じ寸法）:
+   numbers（既定）… 見出しの上に細い大きな数字 01 02 03（numeral 段・補助の文字色）。まとめは左に短いアクセントの線
+   steps（順番があるとき）… 黒の小さな丸に 1 2 3（列の左端）・丸 1 から丸 3 を細い黒の線でつなぐ。まとめは文だけ
+   見出しは本文の大きさの太字・文は行間 1.4・記号なし。列の頭・見出し・文の行は subgrid で全部の列にそろう */
+.L-compare .s-body,.L-columns3 .s-body{flex-direction:column;justify-content:flex-start;padding:3cqw 0 0}
+.cblock{flex:1;display:flex;flex-direction:column;justify-content:center;gap:3cqw;min-height:0}  /* 上下のつり合い: 列のかたまりを本体の真ん中に（PPTX と同じ） */
+.cg{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));grid-template-rows:auto auto auto;column-gap:5cqw}
+.cc{position:relative;display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:0;min-width:0}
+.cg.r4{grid-template-rows:auto auto auto auto}.cg.r4 .cc{grid-row:span 4}
+.c-fig{display:flex;margin-bottom:1.2cqw;min-height:0}
+.c-fig .fig-box{height:12cqw}
+/* 列の頭の画像は列の幅いっぱい・縦横比のまま（上限 3 列 18cqw・2 列 26cqw。PPTX の COL_FIG_MAX と同じ） */
+.c-fig .fig.has-img{width:100%}
+.c-fig .fig.has-img .fig-box{height:auto;padding:0;border:0}
+.c-fig .fig.has-img .fig-img{flex:none;width:100%;height:auto;max-height:18cqw;object-fit:contain}
+.cg.r4[style*="--n:2"] .c-fig .fig.has-img .fig-img{max-height:26cqw}
+.cg.r4[style*="--n:2"] .c-fig .fig-box{height:20cqw}   /* 2 列（比較）は列が広いので図を高く（PPTX と同じ比） */
+.c-fig figcaption{display:none}
+/* 列の頭に図があるとき: 丸・数字・見出し・図・文を列の中心にそろえ、丸どうしの線も中心から中心へ（PPTX と同じ） */
+.cg.r4 .cc{justify-items:center;text-align:center}
+.cg.r4 .c-fig{justify-content:center;width:100%}
+.cs-steps .cg.r4 .cc:not(:last-child)::before{left:50%}
+/* 画像の無い図の枠: 破線で「何を入れるか」を中央に（発表でも枠と分かる） */
+.fig.ph .fig-box{border:1.5px dashed var(--muted);background:#fff;justify-content:center}
+.fig.ph .fig-kind{color:var(--muted)}
+/* 図の格子（slide.figure_grid）: 同じ行の隣どうしを → でつなぐ */
+.fgrid{flex:var(--fig-ratio,1);display:grid;grid-template-columns:repeat(var(--g),minmax(0,1fr));column-gap:4cqw;row-gap:2cqw;min-width:0}
+.L-figure_only .fgrid{flex:1}
+.fgrid .fig{position:relative}
+.fgrid .fig.arw::after{content:"→";position:absolute;right:-3.2cqw;top:45%;transform:translateY(-50%);font-size:var(--fs-body);color:var(--ink)}
+.cc h3{font-size:var(--fs-body);font-weight:700;line-height:1.4;margin-bottom:.94cqw}
+.cc .pts{gap:calc(var(--fs-body) * .4)}
+.cc .pts li::before{display:none}
+.c-num{font-size:var(--fs-numeral);font-weight:300;line-height:1.2;color:var(--muted);margin-bottom:1.1cqw}
+.c-step{position:relative;z-index:1;width:4.2cqw;height:4.2cqw;border-radius:50%;background:color-mix(in srgb,var(--ink) 65%,#fff);color:var(--paper);font-size:var(--fs-title);font-weight:700;display:flex;align-items:center;justify-content:center;margin-bottom:1.56cqw}
+.cs-steps .cc:not(:last-child)::before{content:"";position:absolute;left:2.1cqw;top:2.1cqw;width:calc(100% + 5cqw);border-top:1px solid color-mix(in srgb,var(--ink) 65%,#fff)}  /* 丸と線は濃いグレー（主役の文字より一段引く） */
+.c-call{font-size:var(--fs-body);line-height:1.4;font-weight:700}
+.cs-numbers .c-call{display:flex;align-items:baseline;gap:1.25cqw}
+.cg.r4 + .c-call{text-align:center;justify-content:center;font-size:var(--fs-title)}  /* 列の頭に図がある（中央ぞろえ）ときは、まとめも中央・一段大きく */
+.cs-numbers .c-call::before{content:"";flex:none;width:2.25cqw;align-self:center;border-top:2px solid var(--accent)}
+/* ⑦ まとめ・行動喚起 */
+.L-summary .pts{counter-reset:s}
+.L-summary .s-body:not(:has(.fig)){align-items:center}   /* 文だけのまとめは上下の真ん中に（PPTX と同じ） */
+.L-summary .s-body:not(:has(.fig)) .pts{flex:1}
+.L-summary .pts li{counter-increment:s}
+.L-summary .pts li::before{content:counter(s) "."}
+.L-summary .pts li.r-hi{font-weight:700}
+/* 予備スライド */
+.L-appendix .s-sec{color:var(--accent)}
+.L-appendix .pts li::before{display:none}
+.L-appendix.L-figure_text .pts{justify-content:flex-start}
+.role{flex:none;color:var(--muted)}
+.mth{font-family:'Cambria Math','STIX Two Math','Times New Roman',serif;white-space:nowrap}.mth i{font-style:italic}.mth sub,.mth sup{font-size:.7em}.mth-f{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.85em;line-height:1.15}.mth-f>span:first-child{border-bottom:1px solid currentColor;padding:0 .15em}.mth-ss{display:inline-flex;flex-direction:column;vertical-align:middle;font-size:.7em;line-height:1}.mth-ss sub,.mth-ss sup{font-size:1em}.mth-r{border-top:1px solid currentColor}
+
+
+.fig.has-part .fig-box{border:0;background:none;align-items:stretch;justify-content:flex-start}
+.pt{width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;gap:.9cqw;font-size:calc(var(--fs-body) * var(--pk,1));line-height:1.45;color:var(--ink);text-align:left}
+/* 上下のつり合い: 表とガントは行を ROW_MAX まで高くして埋め、それでも余れば上下の真ん中に置く（PPTX も同じ） */
+.pt-grid{display:grid;column-gap:1.2cqw;min-height:0}
+.pt-c,.pt-h{display:flex;align-items:center}
+.pt-h{font-weight:700;padding:.35cqw 0;border-bottom:2px solid var(--ink)}
+.pt-c{padding:.45cqw 0;border-bottom:1px solid var(--line)}
+.pt-c.pt-last{border-bottom:0}
+.pt-b{font-weight:700}
+.pt-ball{display:flex;align-items:center}
+.pt .hb{width:1.6em;height:1.6em;color:var(--ink);flex:none}
+.pt-legend{display:flex;flex-wrap:wrap;gap:1.6cqw;justify-content:flex-end;color:var(--muted);font-size:var(--fs-caption)}
+.pt-legend span{display:inline-flex;align-items:center;gap:.4em}
+.pt-legend .hb{width:1.2em;height:1.2em}
+.cv-row{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));column-gap:.6cqw}
+.cv{height:5cqw;display:flex;align-items:center;justify-content:center;padding:0 2.2cqw;background:color-mix(in srgb,var(--ink) 9%,#fff);font-weight:700;text-align:center;line-height:1.25;
+  clip-path:polygon(0 0,calc(100% - 1.6cqw) 0,100% 50%,calc(100% - 1.6cqw) 100%,0 100%,1.6cqw 50%)}
+.cv.cv-first{clip-path:polygon(0 0,calc(100% - 1.6cqw) 0,100% 50%,calc(100% - 1.6cqw) 100%,0 100%)}
+.cv.cv-focus{background:var(--ink);color:var(--paper)}
+.cv-when{font-size:var(--fs-caption);color:var(--muted);text-align:center;padding-bottom:.4cqw}
+.cv-body>div{padding:1cqw .6cqw 0}
+.cv-body p{margin:0}
+.cv-body ul{margin:0;padding:0;list-style:none}
+.cv-body li{margin:.2cqw 0}
+.gt{display:grid;grid-template-columns:22% 1fr;row-gap:.7cqw;align-items:center}
+.gt-t{position:relative;height:100%;min-height:2.2cqw}
+.gt-h{height:2.2cqw;border-bottom:2px solid var(--ink)}
+.gt-m{height:2.2cqw}
+.gt-h span{position:absolute;top:0;text-align:center;font-weight:700;font-size:var(--fs-caption)}
+.gt-m span{position:absolute;top:0;transform:translateX(-.55em);font-size:var(--fs-caption);white-space:nowrap}
+.gt-t i{position:absolute;top:-.35cqw;bottom:-.35cqw;border-left:1px solid var(--line)}
+.gt-h i,.gt-m i{display:none}
+.gt-t b{position:absolute;top:50%;height:1.5cqw;transform:translateY(-50%);background:color-mix(in srgb,var(--ink) 45%,#fff)}
+.gt-t b.gt-focus{background:var(--ink)}
+.gt-l{font-weight:700;padding-right:1cqw}
+.st-row{display:flex;align-items:stretch;justify-content:center;gap:3cqw}
+.st{flex:1;min-width:0;border-top:2px solid var(--ink);padding-top:1.2cqw;display:flex;flex-direction:column;gap:.6cqw}
+.st-l{font-weight:700}
+.st-v{font-size:var(--fs-cover);font-weight:700;line-height:1.1}
+.pt-kpi_dashboard .st-v{font-size:var(--fs-numeral)}
+.st-n{color:var(--muted);font-size:var(--fs-caption)}
+.st-arrow{flex:none;align-self:center;font-size:var(--fs-cover);color:var(--muted)}
+.pt-chart{position:relative;height:100%;min-height:18cqw}
+.pt-chart b,.pt-chart u,.pt-chart .ch-t,.pt-chart .ch-base{position:absolute}
+.pt-chart b{display:block}
+.ch-dark{background:color-mix(in srgb,var(--ink) 55%,#fff)}
+.ch-mid{background:color-mix(in srgb,var(--ink) 35%,#fff)}
+.ch-light{background:color-mix(in srgb,var(--ink) 18%,#fff)}
+.pt-chart u{border-top:1px solid var(--muted);height:0}
+.ch-base{left:0;right:0;border-top:1px solid var(--ink)}
+.ch-t{text-align:center;line-height:1.2}
+.ch-above{transform:translateY(calc(-100% - .3cqw))}
+.ch-below{padding-top:.5cqw;font-size:var(--fs-caption)}
+.ch-inside{transform:translateY(-50%);font-size:var(--fs-caption)}
+.ch-on-dark{color:var(--paper)}
+.ch-b{font-weight:700}
+.ch-unit{position:absolute;left:0;top:0;font-size:var(--fs-caption);color:var(--muted)}
+.ch-legend{position:absolute;right:0;top:0;display:flex;gap:1.4cqw;font-size:var(--fs-caption);color:var(--muted)}
+.ch-legend span{display:inline-flex;align-items:center;gap:.4em}
+.ch-legend i{display:inline-block;width:.9em;height:.9em}
+.cy-row{display:grid;align-items:stretch}
+.cy{display:flex;flex-direction:column;justify-content:center;gap:.4cqw;min-height:6.5cqw;padding:1.2cqw 1cqw;text-align:center;border-radius:.6cqw;background:color-mix(in srgb,var(--ink) 9%,#fff)}
+.cy p{margin:0}
+.cy.cy-focus{background:var(--ink);color:var(--paper)}
+.cy-arrow{display:flex;align-items:center;justify-content:center;color:var(--muted)}
+/* 戻りの線: 最後の段の真ん中から下へ・左へ・最初の段の真ん中へ上がる（▲）。左右の端は段の真ん中 */
+.cy-back{position:relative;height:2.6cqw;margin:0 calc((100% - (var(--n) - 1) * 3cqw) / var(--n) / 2);margin-left:calc(var(--k,0) * ((100% - (var(--n) - 1) * 3cqw) / var(--n) + 3cqw) + (100% - (var(--n) - 1) * 3cqw) / var(--n) / 2);border:1.5px solid var(--muted);border-top:0}
+.cy-back i{position:absolute;left:0;top:-.2cqw;transform:translate(-50%,-50%);width:0;height:0;border:.55cqw solid transparent;border-bottom:.8cqw solid var(--muted);border-top:0}
+.cy-back span{position:absolute;left:0;right:0;top:100%;padding-top:.4cqw;text-align:center;color:var(--muted);font-size:var(--fs-caption)}
+.pt-cycle{gap:0}
+.pt-cycle .cy-row{margin-bottom:.9cqw}
+.pt-cycle:has(.cy-back span){padding-bottom:2.4cqw}
+.ln-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.ln{fill:none;stroke:color-mix(in srgb,var(--ink) 45%,#fff);stroke-width:1.5px;vector-effect:non-scaling-stroke}
+.ln.ln-focus{stroke:var(--ink);stroke-width:2.5px}
+.ln-ref{stroke:var(--muted);stroke-width:1px;stroke-dasharray:4 3;vector-effect:non-scaling-stroke}
+.ln-ref-t{transform:translateY(calc(-100% - .2cqw));font-size:var(--fs-caption);color:var(--muted);text-align:left}
+.pt-chart i.ln-dot{position:absolute;width:.8cqw;height:.8cqw;border-radius:50%;transform:translate(-50%,-50%);background:color-mix(in srgb,var(--ink) 45%,#fff)}
+.pt-chart i.ln-dot.ln-focus{background:var(--ink)}
+.ln-end{position:absolute;transform:translateY(-50%);line-height:1.25;color:var(--muted)}
+.ln-end.ln-focus{color:var(--ink);font-weight:700}
+.ln-end em{font-style:normal;font-size:var(--fs-caption);padding:.1cqw .5cqw;border:1px solid currentColor;border-radius:1cqw;white-space:nowrap}
+.ln-xunit{color:var(--muted);text-align:right}
+.pt-arrow{justify-content:center;color:var(--muted);border-bottom:0}
+.pt-h.pt-h-arrow{border-bottom:0}
+.mx-area{position:absolute;border-left:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink)}
+.mx-area i{position:absolute;background:var(--line)}
+.mx-v{left:50%;top:0;bottom:0;width:1px}
+.mx-h{top:50%;left:0;right:0;height:1px}
+.mx-t{position:absolute;white-space:nowrap;line-height:1.25}
+.mx-top{transform:none}
+.mx-bottom{transform:translateY(-100%)}
+.mx-below{padding-top:.5cqw}
+.mx-mid{transform:translateY(-50%)}
+.mx-c{transform:translateX(-50%);text-align:center}
+.mx-r{text-align:right}
+.mx-muted{color:var(--muted)}
+.mx-small{font-size:var(--fs-caption)}
+.pt-chart i.mx-dot{position:absolute;width:1cqw;height:1cqw;border-radius:50%;transform:translate(-50%,-50%);background:color-mix(in srgb,var(--ink) 45%,#fff)}
+.pt-chart i.mx-dot.mx-focus{background:var(--ink);width:1.3cqw;height:1.3cqw}
+.mx-item{position:absolute;transform:translate(1cqw,-50%);white-space:nowrap;line-height:1.2}
+.mx-item.mx-focus{font-weight:700}
+
+
+.views{display:flex;gap:16px;font-size:13px;font-family:var(--font-mono);white-space:nowrap}
+.views a{color:var(--muted);text-decoration:none;border-bottom:1px solid transparent}
+.views a[aria-current]{color:var(--ink);border-bottom-color:var(--ink)}
+.views [hidden]{display:none}
+.views .sep{color:var(--line)}
+.views a.off{color:var(--line);border-bottom:1px dashed var(--line)}
+.pptx-hint{font-size:11px;color:var(--muted);white-space:normal;max-width:32em}
+
+html,body{height:100%;background:var(--canvas);overflow:hidden}
+.stage{position:fixed;inset:0 0 40px 0;display:grid;place-items:center;padding:8px}
+.frame{width:min(100%, calc((100dvh - 56px) * 16 / 9))}
+.frame[hidden]{display:none}
+.hud{position:fixed;left:0;right:0;bottom:0;height:40px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;font-family:var(--font-mono);font-size:12px;color:var(--muted)}
+.hud button{font:inherit;color:var(--ink);background:none;border:1px solid var(--line);border-radius:4px;padding:4px 12px;cursor:pointer}
+.hud .mid{display:flex;align-items:center;gap:12px;white-space:nowrap}
+.hud>span{white-space:nowrap}
+@media (max-width:600px){.hud .hint{display:none}.hud{padding:0 8px}}
+@media print{
+  @page{size:254mm 142.875mm;margin:0}
+  html,body{height:auto;overflow:visible;background:#fff}
+  .stage{position:static;display:block;padding:0}
+  .frame,.frame[hidden]{display:block;width:254mm;break-after:page}
+  .slide{border:0}
+  .hud{display:none}
+}
+/* ページの直接編集（page_edit.js）の見た目。資料の発表・確認ビュー、説明ページ、技術レポートで共通。 */
+.tz-ui,.tz-ui *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+.tz-ui{font-family:var(--font-body,system-ui,sans-serif);color:var(--ink,#222);line-height:1.5;font-size:14px}
+.tz-ui button{font:inherit;font-size:13px;min-height:36px;padding:6px 12px;border:1px solid var(--line,#ccc);border-radius:6px;background:var(--paper,#fff);color:var(--ink,#222);cursor:pointer}
+.tz-ui button.pri{background:var(--ink,#222);color:var(--paper,#fff);border-color:var(--ink,#222)}
+.tz-ui button.on{background:var(--ink,#222);color:var(--paper,#fff);border-color:var(--ink,#222)}
+.tz-ui button.dan{color:var(--accent,#c33)}
+.tz-ui button:disabled{opacity:.45;cursor:default}
+/* 右上の道具 */
+.tz-tools{position:fixed;top:10px;right:10px;z-index:70;display:flex;gap:6px;align-items:center}
+.tz-tools .cnt b{font-family:var(--font-mono,monospace);font-weight:700}
+.tz-tools .cnt.unsent{border-color:var(--accent,#c33)}
+.tz-tools .cnt.unsent b{color:var(--accent,#c33)}
+.tz-show .tz-tools .edit-only{display:none}
+/* 選んだ箱・動かす */
+.tz-overlay{position:fixed;left:0;top:0;width:0;height:0;z-index:65;pointer-events:none}
+.tz-selbox{position:fixed;outline:2px solid var(--accent,#0a7);outline-offset:2px;pointer-events:none}
+.tz-handle{position:fixed;width:12px;height:12px;margin:-6px 0 0 -6px;background:var(--paper,#fff);border:2px solid var(--accent,#0a7);border-radius:2px;pointer-events:auto;touch-action:none}
+.tz-handle[data-h="nw"],.tz-handle[data-h="se"]{cursor:nwse-resize}
+.tz-handle[data-h="ne"],.tz-handle[data-h="sw"]{cursor:nesw-resize}
+.tz-guide{position:fixed;background:#e0627a;pointer-events:none}
+.tz-guide.v{width:1px}
+.tz-guide.h{height:1px}
+.tz-movable{cursor:move}
+.tz-placed{position:absolute!important;margin:0!important;box-sizing:border-box;z-index:2}
+.tz-spacer{visibility:hidden!important;pointer-events:none!important}
+.tz-dragging{opacity:.85;user-select:none;-webkit-user-select:none}
+.tz-changed{box-shadow:inset 0 -3px 0 var(--accent,#c33)}
+.tz-inl{outline:2px solid var(--accent,#0a7);outline-offset:1px;background:var(--paper,#fff);cursor:text;white-space:pre-wrap}
+.tz-show .tz-movable{cursor:default}
+/* 付箋 */
+.tz-sticky-mode,.tz-sticky-mode *{cursor:copy!important}
+.tz-pin{position:absolute;z-index:6;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50% 50% 50% 4px;background:#f5d64e;border:1px solid #c9a915;color:#5a4a00;font:700 12px/24px var(--font-mono,monospace);text-align:center;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.tz-pin.memo{background:#fff6c8}
+.tz-pin.sent{opacity:.6}
+.tz-show .tz-pin{display:none}
+.tz-note{position:fixed;z-index:80;width:min(300px,calc(100vw - 20px));background:#fff8cf;border:1px solid #d9c46a;border-radius:6px;padding:10px;box-shadow:0 4px 18px rgba(0,0,0,.18);color:#222}
+.tz-note .hd{font-size:12px;color:#6b5c10;margin-bottom:6px}
+.tz-note textarea{width:100%;min-height:84px;font:15px/1.5 var(--font-body,system-ui,sans-serif);border:1px solid #d9c46a;border-radius:4px;padding:6px 8px;background:#fffdf0;color:#222}
+.tz-note .seg{display:flex;gap:4px;margin:6px 0}
+.tz-note .seg button{flex:1;min-height:30px;padding:3px 6px;font-size:12px}
+.tz-note .row{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
+/* 直しの一覧 */
+.tz-panel{position:fixed;top:56px;right:10px;z-index:75;width:min(420px,calc(100vw - 20px));max-height:calc(100dvh - 120px);overflow:auto;background:var(--paper,#fff);border:1px solid var(--line,#ccc);border-radius:8px;padding:12px;box-shadow:0 6px 24px rgba(0,0,0,.16)}
+.tz-panel[hidden],.tz-note[hidden]{display:none}
+.tz-panel .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
+.tz-panel .hd small{color:var(--muted,#888)}
+.tz-panel ul{list-style:none;margin:0;padding:0}
+.tz-panel li{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line,#eee);font-size:13px}
+.tz-panel li .bd{flex:1;min-width:0;word-break:break-word}
+.tz-panel li .wh{color:var(--muted,#888);font-family:var(--font-mono,monospace);font-size:11px;margin-right:4px}
+.tz-panel li del{color:var(--muted,#888)}
+.tz-panel li .st{flex:none;font-size:11px;white-space:nowrap;padding-top:2px}
+.tz-panel li .st.unsent{color:var(--accent,#c33)}
+.tz-panel li .st.sent{color:var(--muted,#888)}
+.tz-panel li .st.done{color:#0a7}
+.tz-panel li .st.memo{color:var(--muted,#888)}
+.tz-panel li button{flex:none;min-height:26px;padding:2px 8px;font-size:11px}
+.tz-panel .msg{font-size:13px;margin:8px 0;padding:6px 8px;border-radius:4px;background:var(--canvas,#f6f6f6)}
+.tz-panel .msg.ng{color:var(--accent,#c33)}
+.tz-panel .row{display:flex;gap:6px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+.tz-panel textarea{width:100%;min-height:30vh;font:12px/1.5 var(--font-mono,monospace)}
+/* 発表ビューの端の ◁ ▷ */
+.tz-edge{position:fixed;top:0;bottom:40px;width:72px;z-index:40;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .15s;pointer-events:none}
+.tz-edge.l{left:0}
+.tz-edge.r{right:0}
+.tz-edge.near,.tz-edge:focus-within{opacity:1}
+.tz-edge.near button{pointer-events:auto}
+.tz-edge button{width:44px;height:64px;border-radius:8px;border:1px solid var(--line,#ccc);background:color-mix(in srgb,var(--paper,#fff) 85%,transparent);color:var(--ink,#222);font-size:22px;cursor:pointer}
+@media (hover:none){.tz-edge{display:none}}
+@media print{.tz-ui,.tz-pin,.tz-overlay,.tz-edge{display:none!important}.tz-changed{box-shadow:none!important}}
+.tz-panel textarea.tz-out{display:block;width:100%;box-sizing:border-box;min-height:8em;max-height:40vh;overflow:auto;resize:vertical;font:12px/1.5 var(--font-mono,monospace);margin:8px 0 4px}
+
+.tz-panel{max-height:calc(100dvh - 110px)}
+
+</style>
+</head>
+<body>
+<main class="stage"><div class="frame" data-label="1"><section class="slide L-cover" data-id="s011" data-no="1"><div class="in"><h2 class="s-title" data-id="s011" data-part="title">小型ボートの抵抗を少ない試験点で推定する</h2><ul class="pts"><li class="" data-id="t0111">2 項式による推定の検証（架空の例）</li></ul><p class="who" data-id="deck" data-part="who">解析グループ（架空） ・ 2026-12-01</p></div></section></div>
+<div class="frame" data-label="2"><section class="slide L-message" data-id="s021" data-no="2"><div class="in"><p class="s-sec" data-id="ch02">要旨</p><div class="s-body"><h2 class="s-title" data-id="s021" data-part="title">要旨</h2><p class="s-lead" data-id="s021" data-part="lead">2 項式なら 12 点の試験で誤差 5% 以内に推定できる</p><ul class="pts"><li class="r-hi" data-id="t0211">試験の点数を半分にしても設計に使える精度が出る</li></ul></div></div></section></div>
+<div class="frame" data-label="3"><section class="slide L-summary" data-id="s031" data-no="3"><div class="in"><p class="s-sec" data-id="ch03">はじめに・背景</p><h2 class="s-title" data-id="s031" data-part="title">試験の点数が設計の日程を決めている</h2><p class="s-lead" data-id="s031" data-part="lead">抵抗の試験に設計期間の 3 割を使っている</p><div class="s-body"><ul class="pts"><li class="mk " data-id="t0311"><span class="mk-g">❶</span><span>1 隻あたり 24 点の試験を行っている</span></li><li class="mk " data-id="t0312"><span class="mk-g">❷</span><span>予約待ちで 1 か月かかる</span></li></ul></div></div></section></div>
+<div class="frame" data-label="4"><section class="slide L-figure_text" data-id="s032" data-no="4"><div class="in"><p class="s-sec" data-id="ch03">はじめに・背景</p><h2 class="s-title" data-id="s032" data-part="title">全体の手順</h2><p class="s-lead" data-id="s032" data-part="lead">式の形を先に決め、少ない点で係数だけを決める</p><div class="s-body"><figure class="fig has-part" data-id="f0321"><div class="fig-box"><div class="pt pt-chevron_steps"><div class="cv-row" style="--n:4"><div class="cv cv-first"><span>試験データ</span></div><div class="cv"><span>式の形を決める</span></div><div class="cv"><span>係数を決める</span></div><div class="cv"><span>全データと比べる</span></div></div><div class="cv-row cv-body" style="--n:4"><div></div><div></div><div></div><div></div></div></div></div><figcaption>全体の手順</figcaption></figure></div></div></section></div>
+<div class="frame" data-label="5"><section class="slide L-summary" data-id="s041" data-no="5"><div class="in"><p class="s-sec" data-id="ch04">データ</p><h2 class="s-title" data-id="s041" data-part="title">使うデータ</h2><p class="s-lead" data-id="s041" data-part="lead">3 艇・24 点の水槽試験を使い、係数は 12 点で決める</p><div class="s-body"><ul class="pts"><li class="" data-id="t0411">対象は 3 艇・期間は 2026 年 4〜9 月・24 点</li><li class="" data-id="t0412">波の立った 2 点は除く</li></ul></div></div></section></div>
+<div class="frame" data-label="6"><section class="slide L-summary" data-id="s051" data-no="6"><div class="in"><p class="s-sec" data-id="ch05">モデルの全体像</p><h2 class="s-title" data-id="s051" data-part="title">入力と出力</h2><p class="s-lead" data-id="s051" data-part="lead">速度と船型を入れ、抵抗を出す</p><div class="s-body"><ul class="pts"><li class="" data-id="t0511">入力: 速度 V・浸水面積 S・長さ L</li><li class="" data-id="t0512">出力: 抵抗 R</li></ul></div></div></section></div>
+<div class="frame" data-label="7"><section class="slide L-message" data-id="s061" data-no="7"><div class="in"><p class="s-sec" data-id="ch06">モデルの中身</p><div class="s-body"><h2 class="s-title" data-id="s061" data-part="title">摩擦の項</h2><p class="s-lead" data-id="s061" data-part="lead">摩擦の係数は板の式で決まる</p><ul class="pts"><li class="" data-id="t0611">抵抗は摩擦と造波の和とする<span class="mt"><span class="mth"><i>R</i> = <span class="mth-f"><span>1</span><span>2</span></span> <i>ρ</i> <i>S</i> <i>V</i><sup>2</sup> (<i>C</i><sub><i>F</i></sub> + <i>C</i><sub><i>W</i></sub>(<i>F</i><sub><i>n</i></sub>))</span></span></li></ul></div></div></section></div>
+<div class="frame" data-label="8"><section class="slide L-figure_text" data-id="s062" data-no="8"><div class="in"><p class="s-sec" data-id="ch06">モデルの中身</p><h2 class="s-title" data-id="s062" data-part="title">造波の項</h2><p class="s-lead" data-id="s062" data-part="lead">造波の係数はフルード数の 2 次式で表す</p><div class="s-body"><figure class="fig has-part" data-id="f0621"><div class="fig-box"><div class="pt pt-axis_table"><div class="pt-grid" style="grid-template-columns:0.200fr 0.500fr 0.500fr;grid-template-rows:auto repeat(2,minmax(auto,9.0cqw));flex:1;max-height:max-content"><div class="pt-h"></div><div class="pt-h">値</div><div class="pt-h">決め方</div><div class="pt-c pt-b">a</div><div class="pt-c">0.012</div><div class="pt-c">試験 12 点</div><div class="pt-c pt-b pt-last">b</div><div class="pt-c pt-last">1.8</div><div class="pt-c pt-last">文献 [1]</div></div></div></div><figcaption>係数の設定</figcaption></figure></div></div></section></div>
+<div class="frame" data-label="9"><section class="slide L-figure_text" data-id="s071" data-no="9"><div class="in"><p class="s-sec" data-id="ch07">係数の決め方</p><h2 class="s-title" data-id="s071" data-part="title">最小二乗で決める</h2><p class="s-lead" data-id="s071" data-part="lead">12 点で決め、残り 12 点で確かめる</p><div class="s-body"><figure class="fig has-part" data-id="f0712"><div class="fig-box"><div class="pt pt-comparison_table"><div class="pt-grid" style="grid-template-columns:0.200fr 0.248fr 0.248fr 0.300fr;grid-template-rows:auto repeat(2,minmax(auto,9.0cqw));flex:1;max-height:max-content"><div class="pt-h">観点</div><div class="pt-h">2 項式</div><div class="pt-h">多項式</div><div class="pt-h">含意</div><div class="pt-c pt-b">必要な点数</div><div class="pt-c pt-b">12 点</div><div class="pt-c">24 点</div><div class="pt-c">試験を半分にできる</div><div class="pt-c pt-b pt-last">外挿</div><div class="pt-c pt-b pt-last">安定</div><div class="pt-c pt-last">不安定</div><div class="pt-c pt-last">範囲外も使える</div></div></div></div><figcaption>決め方の比較</figcaption></figure><ul class="pts"><li class="" data-id="t0711">差の 2 乗和を最小にする<span class="mt"><span class="mth">min Σ (<i>R</i><sub><i>i</i></sub> - <i>R</i>(<i>V</i><sub><i>i</i></sub>))<sup>2</sup></span></span></li></ul></div></div></section></div>
+<div class="frame" data-label="10"><section class="slide L-message" data-id="s081" data-no="10"><div class="in"><p class="s-sec" data-id="ch08">計算の実装</p><div class="s-body"><h2 class="s-title" data-id="s081" data-part="title">表計算で動く</h2><p class="s-lead" data-id="s081" data-part="lead">計算は 1 秒かからない</p><ul class="pts"><li class="" data-id="t0811">設計の表計算に式 1 本で組み込む</li></ul></div></div></section></div>
+<div class="frame" data-label="11"><section class="slide L-message" data-id="s091" data-no="11"><div class="in"><p class="s-sec" data-id="ch09">評価の物差し</p><div class="s-body"><h2 class="s-title" data-id="s091" data-part="title">誤差の物差し</h2><p class="s-lead" data-id="s091" data-part="lead">速度ごとの相対誤差の最大で良し悪しを決める</p><ul class="pts"><li class="" data-id="t0911">相対誤差の最大が 5% 以内なら合格</li></ul></div></div></section></div>
+<div class="frame" data-label="12"><section class="slide L-figure_text" data-id="s101" data-no="12"><div class="in"><p class="s-sec" data-id="ch10">結果</p><h2 class="s-title" data-id="s101" data-part="title">全域で誤差が 5% 以内</h2><p class="s-lead" data-id="s101" data-part="lead">速度の全域で推定の誤差は 5% 以内に収まった</p><div class="s-body"><figure class="fig has-part" data-id="f1013"><div class="fig-box"><div class="pt pt-scenario_lines_cagr pt-chart"><div class="ch-unit">%</div><svg class="ln-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line class="ln-ref" x1="0" x2="70.000" y1="44.000" y2="44.000"/><polyline class="ln ln-focus" points="3.000,72.000 25.333,68.000 47.667,53.600 70.000,47.200"/><polyline class="ln" points="3.000,68.000 25.333,56.000 47.667,36.000 70.000,12.000"/></svg><div class="ch-base" style="top:84.000%;right:30.000%"></div><span class="ch-t ln-ref-t" style="left:0;top:44.000%">許容</span><i class="ln-dot ln-focus" style="left:70.000%;top:47.200%"></i><span class="ln-end ln-focus" style="left:73.000%;top:47.200%"><b>4.6</b> 2 項式</span><i class="ln-dot" style="left:70.000%;top:12.000%"></i><span class="ln-end" style="left:73.000%;top:12.000%"><b>9</b> 多項式</span><span class="ch-t ch-below" style="left:-5.000%;top:84.000%;width:16%">2 kn</span><span class="ch-t ch-below" style="left:17.333%;top:84.000%;width:16%">4 kn</span><span class="ch-t ch-below" style="left:39.667%;top:84.000%;width:16%">6 kn</span><span class="ch-t ch-below" style="left:62.000%;top:84.000%;width:16%">8 kn</span></div></div><figcaption>速度ごとの誤差（%）</figcaption></figure><ul class="pts"><li class="mk " data-id="t1011"><span class="mk-g">❶</span><span>低速域の誤差は 2% 以内</span></li><li class="mk " data-id="t1012"><span class="mk-g">❷</span><span>高速域でも 5% 以内</span></li></ul></div></div></section></div>
+<div class="frame" data-label="13"><section class="slide L-message" data-id="s111" data-no="13"><div class="in"><p class="s-sec" data-id="ch11">弱み</p><div class="s-body"><h2 class="s-title" data-id="s111" data-part="title">限界</h2><p class="s-lead" data-id="s111" data-part="lead">3 艇の同じ船型でしか確かめていない</p><ul class="pts"><li class="" data-id="t1111">船型が大きく違うときは確かめていない</li></ul></div></div></section></div>
+<div class="frame" data-label="14"><section class="slide L-summary" data-id="s121" data-no="14"><div class="in"><p class="s-sec" data-id="ch12">考察</p><h2 class="s-title" data-id="s121" data-part="title">言えること</h2><p class="s-lead" data-id="s121" data-part="lead">12 点で足りるので、設計期間を 2 週短くできる</p><div class="s-body"><ul class="pts"><li class="r-hi" data-id="t1211">試験の点数を 24 点から 12 点に減らせる</li><li class="" data-id="t1212">別の船型での確認は次の課題</li></ul></div></div></section></div>
+<div class="frame" data-label="15"><section class="slide L-message" data-id="s131" data-no="15"><div class="in"><p class="s-sec" data-id="ch13">前回との違い</p><div class="s-body"><h2 class="s-title" data-id="s131" data-part="title">前回の方法から変えた点</h2><p class="s-lead" data-id="s131" data-part="lead">4 次の多項式をやめ、物理で形の決まる 2 項式にした</p><ul class="pts"><li class="" data-id="t1311">多項式（係数 5 つ）から 2 項式（係数 2 つ）へ</li></ul></div></div></section></div>
+<div class="frame" data-label="16"><section class="slide L-summary" data-id="s141" data-no="16"><div class="in"><p class="s-sec" data-id="ch14">参考文献</p><h2 class="s-title" data-id="s141" data-part="title">参考文献</h2><div class="s-body"><ul class="pts"><li class="" data-id="t1411">[1] 山田 太郎, 小型船の造波抵抗, 船舶工学誌 12 (3) (2020) 45–52.</li><li class="" data-id="t1412">[2] 佐藤 花子, 平板の摩擦抵抗の式, 流体工学 8 (1) (2018) 10–18.</li></ul></div></div></section></div>
+<div class="frame" data-label="17"><section class="slide L-summary" data-id="s151" data-no="17"><div class="in"><p class="s-sec" data-id="ch15">付録</p><h2 class="s-title" data-id="s151" data-part="title">試験の条件</h2><div class="s-body"><ul class="pts"><li class="" data-id="t1511">模型の長さは 2 m</li></ul></div></div></section></div></main>
+<div class="hud"><span><nav class="views"><a href="present.html" aria-current="page">発表</a><a href="review.html">確認</a><a href="list.html">一覧</a><a href="read.html">読み上げ</a><a href="script.html">原稿</a><a href="paper.html">論文</a></nav></span><span class="mid"><button id="prev" type="button" aria-label="前へ">←</button><span id="cnt"></span><button id="next" type="button" aria-label="次へ">→</button></span><span class="hint">← → / 端の ◁ ▷ で送る・▶ 発表</span></div><div class="tz-edge l"><button type="button" data-dir="prev" aria-label="前へ">◁</button></div><div class="tz-edge r"><button type="button" data-dir="next" aria-label="次へ">▷</button></div>
+<script type="application/json" id="tz-edit">{"page": "tools/tazuna/docs/examples/sample_tech_paper/deck.json", "project": "DECK-sample-tech-paper", "title": "小型ボートの抵抗を少ない試験点で推定する", "src": {"deck#name": "小型ボートの抵抗を少ない試験点で推定する", "question#name": "少ない試験点で抵抗を十分な精度で推定できるか", "claim#name": "摩擦と造波の 2 項式なら、12 点の試験で誤差 5% 以内に推定できる", "p1#name": "2 項に分けると係数が安定する", "e1#name": "12 点で係数のばらつきが 3% 以内", "p2#name": "速度の全域で誤差が小さい", "e2#name": "全 12 点で誤差が 5% 以内", "ch01#name": "表紙", "s011#title": "小型ボートの抵抗を少ない試験点で推定する", "t0111#name": "2 項式による推定の検証（架空の例）", "ch02#name": "要旨", "s021#title": "要旨", "s021#notes": "目的は、水槽試験の点数を減らしても設計に使える精度で抵抗を推定することである。抵抗を摩擦の項と造波の項に分けた式を使い、12 点の試験から係数を決めた。速度の全域で誤差は 5% 以内に収まり、試験点を半分にしても係数のばらつきは 3% 以内だった。", "s021#lead": "2 項式なら 12 点の試験で誤差 5% 以内に推定できる", "t0211#name": "試験の点数を半分にしても設計に使える精度が出る", "ch03#name": "はじめに・背景", "s031#title": "試験の点数が設計の日程を決めている", "s031#notes": "1 隻の設計で水槽試験を 24 点行い、予約待ちを含めると抵抗の見積もりが最も長い工程になる。", "s031#lead": "抵抗の試験に設計期間の 3 割を使っている", "t0311#name": "1 隻あたり 24 点の試験を行っている", "t0312#name": "予約待ちで 1 か月かかる", "s032#title": "全体の手順", "s032#notes": "物理で決まる形は式に入れ、試験で決めるのは係数 2 つだけにする。これがモデル化の大原則である。", "s032#lead": "式の形を先に決め、少ない点で係数だけを決める", "f0321#name": "全体の手順", "ch04#name": "データ", "s041#title": "使うデータ", "s041#notes": "評価する点は 2 から 8 ノットの 4 速度とした。波の立った 2 点は計測の乱れが大きいので除いた。比べる相手は今使っている 4 次の多項式である。", "s041#lead": "3 艇・24 点の水槽試験を使い、係数は 12 点で決める", "t0411#name": "対象は 3 艇・期間は 2026 年 4〜9 月・24 点", "t0412#name": "波の立った 2 点は除く", "ch05#name": "モデルの全体像", "s051#title": "入力と出力", "s051#notes": "入力は速度・浸水面積・長さで、出力は抵抗である。内部の状態は持たない。", "s051#lead": "速度と船型を入れ、抵抗を出す", "t0511#name": "入力: 速度 V・浸水面積 S・長さ L", "t0512#name": "出力: 抵抗 R", "ch06#name": "モデルの中身", "s061#title": "摩擦の項", "s061#notes": "式: 摩擦の係数は長さのレイノルズ数で決まる。確度: 平板の実験で 2% 以内。", "s061#lead": "摩擦の係数は板の式で決まる", "t0611#name": "抵抗は摩擦と造波の和とする", "s062#title": "造波の項", "s062#notes": "切り分ける条件: 低速の 2 点では造波の項がほぼ 0 なので、摩擦の項だけで合う。", "s062#lead": "造波の係数はフルード数の 2 次式で表す", "f0621#name": "係数の設定", "ch07#name": "係数の決め方", "s071#title": "最小二乗で決める", "s071#notes": "差の 2 乗和が最小になるように係数を決めた。上下限に着いた係数は無かった。", "s071#lead": "12 点で決め、残り 12 点で確かめる", "t0711#name": "差の 2 乗和を最小にする", "f0712#name": "決め方の比較", "ch08#name": "計算の実装", "s081#title": "表計算で動く", "s081#notes": "係数 2 つと式 1 本なので、設計の表計算にそのまま組み込める。", "s081#lead": "計算は 1 秒かからない", "t0811#name": "設計の表計算に式 1 本で組み込む", "ch09#name": "評価の物差し", "s091#title": "誤差の物差し", "s091#notes": "平均では高速の外れが隠れるので、最大を使う。許容は設計の余裕から 5% とした。", "s091#lead": "速度ごとの相対誤差の最大で良し悪しを決める", "t0911#name": "相対誤差の最大が 5% 以内なら合格", "ch10#name": "結果", "s101#title": "全域で誤差が 5% 以内", "s101#notes": "低速では摩擦の項が支配的で誤差は 2% 以内、高速域でも 5% を超えなかった。", "s101#lead": "速度の全域で推定の誤差は 5% 以内に収まった", "t1011#name": "低速域の誤差は 2% 以内", "t1012#name": "高速域でも 5% 以内", "f1013#name": "速度ごとの誤差（%）", "ch11#name": "弱み", "s111#title": "限界", "s111#notes": "データは 3 艇だけで、船型の違いが小さい。検証には決めるときと同じ水槽を使った。", "s111#lead": "3 艇の同じ船型でしか確かめていない", "t1111#name": "船型が大きく違うときは確かめていない", "ch12#name": "考察", "s121#title": "言えること", "s121#notes": "確定: 同じ船型なら 12 点で足りる。おそらく: 長さが 2 割違っても使える。不明: 双胴船で使えるか。", "s121#lead": "12 点で足りるので、設計期間を 2 週短くできる", "t1211#name": "試験の点数を 24 点から 12 点に減らせる", "t1212#name": "別の船型での確認は次の課題", "ch13#name": "前回との違い", "s131#title": "前回の方法から変えた点", "s131#notes": "多項式は点を減らすと外挿で暴れたため、形を物理で決める式に変えた。", "s131#lead": "4 次の多項式をやめ、物理で形の決まる 2 項式にした", "t1311#name": "多項式（係数 5 つ）から 2 項式（係数 2 つ）へ", "ch14#name": "参考文献", "s141#title": "参考文献", "t1411#name": "[1] 山田 太郎, 小型船の造波抵抗, 船舶工学誌 12 (3) (2020) 45–52.", "t1412#name": "[2] 佐藤 花子, 平板の摩擦抵抗の式, 流体工学 8 (1) (2018) 10–18.", "ch15#name": "付録", "s151#title": "試験の条件", "s151#notes": "水温 15 度・模型の長さ 2 m で行った（架空）。", "t1511#name": "模型の長さは 2 m"}, "kinds": {"deck": "資料", "question": "", "claim": "主張", "p1": "柱", "e1": "根拠", "p2": "柱", "e2": "根拠", "ch01": "章", "s011": "スライド", "t0111": "文", "ch02": "章", "s021": "スライド", "t0211": "文", "ch03": "章", "s031": "スライド", "t0311": "文", "t0312": "文", "s032": "スライド", "f0321": "図", "ch04": "章", "s041": "スライド", "t0411": "文", "t0412": "文", "ch05": "章", "s051": "スライド", "t0511": "文", "t0512": "文", "ch06": "章", "s061": "スライド", "t0611": "文", "s062": "スライド", "f0621": "図", "ch07": "章", "s071": "スライド", "t0711": "文", "f0712": "図", "ch08": "章", "s081": "スライド", "t0811": "文", "ch09": "章", "s091": "スライド", "t0911": "文", "ch10": "章", "s101": "スライド", "t1011": "文", "t1012": "文", "f1013": "図", "ch11": "章", "s111": "スライド", "t1111": "文", "ch12": "章", "s121": "スライド", "t1211": "文", "t1212": "文", "ch13": "章", "s131": "スライド", "t1311": "文", "ch14": "章", "s141": "スライド", "t1411": "文", "t1412": "文", "ch15": "章", "s151": "スライド", "t1511": "文"}, "places": {}, "frame": "section.slide", "present": true, "kind": "page-edit", "apply": ["書き換え（edit）と位置（place）は**一字も変えずに**そのまま正本へ入れる: 下の JSON を `build.py <正本> --apply -` に渡す（before が今の正本と違えば止まるので、そのときは人に聞く）", "付箋（ask）は、その id の要素（id が無ければ slide のスライド全体）を text の指示どおりに直す。ほかの文と、人が直した文（props.human）は触らない", "ほかの文は直さない。`build.py <正本> --sync-views --pptx` まで 1 回で作り直して、変えた id を短く返す（PPTX は配信が viewer に置く）"], "rev": "aa23680d8a93"}</script>
+<script>
+// ページの直接編集 — 資料の発表・確認ビュー、説明ページ、技術レポートで共通の部品（素の JS・外部通信なし）。
+//
+//   クリック = 選ぶ ／ ドラッグ = 動かす（角のつまみで大きさ・他の箱の端と中心にそろう線）
+//   ダブルクリック（スマホは長押し）= その場で文字を直す
+//   💬 付箋 → 箱を押す = その箱への付箋 ／ 箱の外を押す = スライド（ページ）全体への付箋。付箋は「AI へ」か「メモ」（自分用）
+//   右上の「直し N」= 一覧。「AI に送る」でまだ送っていない分をまとめて 1 回で送る（受け口が無い所では依頼文をコピー）
+//   印は 未送信 → 送信済み（時刻）→ 反映済み（作り直したページで正本がその値になった）
+//
+// 設定はページの <script type="application/json" id="tz-edit">（書き出す側が埋め込む）:
+//   { page: 正本のパス, project, title, rev: 中身の指紋（作り直して正本が変われば変わる）,
+//     src: {"<id>#<part>": 今の正本の文}, kinds: {"<id>": "主張" …},
+//     places: {"<スライドの id>": {"<id>" か "<id>#<part>": {x,y,w,h}（%）}},
+//     frame: 位置の基準の要素（例 "section.slide"。無ければ動かせない）, present: 発表ビューか,
+//     kind: 送る記録の種類（例 "page-edit"）, apply: AI への手順（文の配列）,
+//     auto: 手書きの HTML（技術レポートなど）で直せる要素の選び方（例 "main p, main li"）。あれば読み込み時に順に id（a1, a2…）と今の文を付ける。動かす機能は無い }
+// 直しの形（AI に渡る JSON。メモは送らない）:
+//   {kind:"edit", id, part, before, after} ／ {kind:"place", id, part, slide, place:{x,y,w,h}} ／ {kind:"ask", id|slide, part, text}
+(function(){
+  'use strict';
+  var C;
+  try { C = JSON.parse(document.getElementById('tz-edit').textContent); } catch (e) { return; }
+  var KEY = 'tazuna-edit:' + (C.project || C.page || location.pathname);
+  if (C.auto) autoIds();
+  var FRAME = C.frame || '';
+  var items = load(), sel = null, inl = null, stickyMode = false, show = false;
+  var has = function(k){ return Object.prototype.hasOwnProperty.call(C.src || {}, k); };
+
+  // 手書きの HTML: 選び方に合う要素のうち、中に同じ選び方の要素を持たないものへ順に id を付け、今の文を正本の文とする
+  function autoIds(){
+    C.src = C.src || {}; var n = 0, all = [];
+    [].forEach.call(document.querySelectorAll(C.auto), function(el){
+      if (el.closest('.tz-ui, nav, script, style') || el.hasAttribute('data-id') || el.querySelector(C.auto)) return;
+      var t = (el.textContent || '').replace(/\s+/g, ' ').trim(); if (!t) return;
+      var id = 'a' + (++n); el.setAttribute('data-id', id); el.setAttribute('data-auto', '1'); C.src[id + '#name'] = t; all.push(t);
+    });
+    if (!C.rev) { var x = 0, s = all.join('\n'); for (var i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) | 0; C.rev = 'h' + (x >>> 0).toString(36); }
+  }
+
+  // ── 小道具 ──
+  function load(){ try { var v = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) { /* 残せない端末でもその場では使える */ } }
+  function h(tag, attrs, kids){
+    var el = document.createElement(tag);
+    for (var k in (attrs || {})) { if (k === 'text') el.textContent = attrs[k]; else if (k === 'cls') el.className = attrs[k]; else el.setAttribute(k, attrs[k]); }
+    (kids || []).forEach(function(c){ if (c != null) el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return el;
+  }
+  function btn(label, fn, cls, role){ var b = h('button', { type: 'button', cls: cls || '', text: label }); if (role) b.dataset.role = role; b.addEventListener('click', function(e){ e.stopPropagation(); fn(e); }); return b; }
+  function cssq(s){ return (window.CSS && CSS.escape) ? CSS.escape(s) : String(s).replace(/["\\]/g, '\\$&'); }
+  function r1(v){ return Math.round(v * 10) / 10; }
+  function hhmm(ms){ var d = new Date(ms); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function isUi(t){ return !!(t.closest && t.closest('.tz-ui, .tz-pin, .tz-overlay, .tz-edge, a, button, input, textarea, select, nav, .hud')); }
+
+  // ── 要素の読み取り ──
+  function partOf(el){ return el.dataset.part || 'name'; }
+  function keyOf(id, part){ return part === 'name' ? id : id + '#' + part; }
+  function frameOf(el){ return FRAME && el.closest ? el.closest(FRAME) : null; }
+  function frameId(f){ return f ? (f.dataset.id || '') : ''; }
+  function targetOf(t){
+    var el = t.closest && t.closest('[data-id]');
+    if (!el) return null;
+    if (FRAME && el.matches(FRAME)) return null;           // スライドそのものは選ばない（付箋で全体を指す）
+    if (el.closest('.tz-ui')) return null;
+    return el;
+  }
+  function textHolder(el){
+    if (el.hasAttribute('data-auto')) return el;
+    if (el.matches('figure')) return el.querySelector('figcaption');
+    var sp = [].filter.call(el.children, function(c){ return c.tagName === 'SPAN' && !c.matches('.mk-g, .role, .tag'); });
+    if (sp.length) return sp[sp.length - 1];
+    return el.children.length ? null : el;
+  }
+  function editable(el){ var k = el.dataset.id + '#' + partOf(el); return has(k) && !!textHolder(el); }
+  // 動かせるのは、位置の基準（スライド）までの間に位置を持つ親が無い箱だけ（列や図の中の箱は動かさない）
+  function movable(el){
+    var f = frameOf(el);
+    if (!f) return false;
+    for (var p = el.parentElement; p && p !== f; p = p.parentElement) {
+      var pos = getComputedStyle(p).position;
+      if (pos !== 'static' && !(p.matches('.in') && p.parentElement === f)) return false;
+    }
+    return true;
+  }
+  function where(el){
+    if (el.hasAttribute('data-auto')) { var hs = document.querySelectorAll('h1, h2, h3'), w = ''; for (var i = 0; i < hs.length; i++) { if (hs[i] === el || (hs[i].compareDocumentPosition(el) & 4)) w = hs[i].textContent.replace(/\s+/g, ' ').trim().slice(0, 30); } return w; }
+    var f = frameOf(el) || (el.closest && el.closest('article.rv') && el.closest('article.rv').querySelector('section.slide'));
+    if (!f) return '';
+    return f.dataset.appendix ? ('予備 ' + f.dataset.appendix) : (f.dataset.no ? f.dataset.no + ' 枚目' : '');
+  }
+  function what(el){
+    var part = partOf(el);
+    if (part === 'title') return 'タイトル';
+    if (part === 'notes') return 'ノート';
+    if (el.matches('li')) return '箇条書き';
+    if (el.matches('figure')) return '図';
+    if (el.hasAttribute('data-auto')) return el.matches('h1, h2, h3, h4') ? '見出し' : el.matches('figcaption') ? '図の説明' : el.matches('td, th') ? '表' : '文';
+    return (C.kinds || {})[el.dataset.id] || '要素';
+  }
+  function shownText(el){
+    var k = el.dataset.id + '#' + partOf(el);
+    return has(k) ? C.src[k] : (el.textContent || '').trim().slice(0, 80);
+  }
+  function find(id, part, fid){
+    var list = document.querySelectorAll('[data-id="' + cssq(id) + '"]');
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      if (FRAME && el.matches(FRAME)) continue;
+      if (partOf(el) !== part) continue;
+      if (fid && frameId(frameOf(el)) !== fid) continue;
+      return el;
+    }
+    return null;
+  }
+  function findAll(id, part){
+    return [].filter.call(document.querySelectorAll('[data-id="' + cssq(id) + '"]'), function(el){ return !(FRAME && el.matches(FRAME)) && partOf(el) === part; });
+  }
+  function frameById(fid){ return FRAME ? document.querySelector(FRAME + '[data-id="' + cssq(fid) + '"]') : null; }
+  function basePlace(fid, key){ var p = (C.places || {})[fid]; return p && p[key] ? p[key] : null; }
+
+  // ── 直しの出し入れ ──
+  function itemOf(t, id, part, fid){ return items.filter(function(it){ return it.t === t && it.id === id && it.part === part && (t !== 'place' || it.slide === fid); })[0]; }
+  function put(it){ it.made = Date.now(); delete it.sent; items.push(it); save(); paint(); }
+  function drop(it){ var i = items.indexOf(it); if (i >= 0) items.splice(i, 1); save(); paint(); }
+
+  // 状態: unsent / sent / done（正本がもう新しい値）/ memo（自分用）
+  function state(it){
+    if (it.t === 'ask' && !it.ai) return 'memo';
+    if (it.t === 'edit' && has(it.id + '#' + it.part) && C.src[it.id + '#' + it.part] === it.after) return 'done';
+    if (it.t === 'place') { var b = basePlace(it.slide, keyOf(it.id, it.part)); if (b && ['x', 'y', 'w', 'h'].every(function(k){ return Math.abs(b[k] - it.place[k]) < 0.15; })) return 'done'; }
+    if (it.t === 'ask' && it.sent && it.rev && C.rev && it.rev !== C.rev) return 'done';
+    return it.sent ? 'sent' : 'unsent';
+  }
+
+  // ── 画面に直しを重ねる ──
+  // 動かした箱の元の場所には、見えない写し（中身ごと・id なし）を残す。ほかの箱がずれない（PowerPoint と同じ）
+  function spacer(el){
+    var c = el.cloneNode(true);
+    [c].concat([].slice.call(c.querySelectorAll('[data-id], [id]'))).forEach(function(x){ x.removeAttribute('data-id'); x.removeAttribute('id'); });
+    c.classList.remove('tz-placed', 'tz-movable', 'tz-changed'); c.classList.add('tz-spacer'); c.removeAttribute('style'); c.setAttribute('aria-hidden', 'true');
+    c.setAttribute('data-tz-new', '1');
+    el.parentNode.insertBefore(c, el);
+  }
+  function restore(el){
+    if (el.getAttribute('data-tz-cls') === '0') { var sp = el.previousElementSibling; if (sp && sp.getAttribute('data-tz-new')) sp.remove(); }
+    if (el.hasAttribute('data-tz-style')) { var s = el.getAttribute('data-tz-style'); if (s) el.setAttribute('style', s); else el.removeAttribute('style'); el.removeAttribute('data-tz-style'); }
+    if (el.hasAttribute('data-tz-cls')) { if (el.getAttribute('data-tz-cls') !== '1') el.classList.remove('tz-placed'); el.removeAttribute('data-tz-cls'); }
+  }
+  function setPlace(el, p){
+    if (!el.hasAttribute('data-tz-style')) el.setAttribute('data-tz-style', el.getAttribute('style') || '');
+    if (!el.hasAttribute('data-tz-cls')) { el.setAttribute('data-tz-cls', el.classList.contains('tz-placed') ? '1' : '0'); if (!el.classList.contains('tz-placed')) spacer(el); }
+    el.classList.add('tz-placed');
+    el.style.left = p.x + '%'; el.style.top = p.y + '%'; el.style.width = p.w + '%'; el.style.height = p.h + '%';
+  }
+  function paint(){
+    [].forEach.call(document.querySelectorAll('.tz-changed'), function(el){ el.classList.remove('tz-changed'); });
+    [].forEach.call(document.querySelectorAll('[data-tz-orig]'), function(t){ t.innerHTML = t.getAttribute('data-tz-orig'); t.removeAttribute('data-tz-orig'); });
+    [].forEach.call(document.querySelectorAll('[data-tz-style], [data-tz-cls]'), restore);
+    [].forEach.call(document.querySelectorAll('.tz-pin'), function(p){ p.remove(); });
+    items.forEach(function(it){
+      var st = state(it);
+      if (it.t === 'edit' && st !== 'done') findAll(it.id, it.part).forEach(function(el){
+        var t = textHolder(el); if (!t) return;
+        if (!t.hasAttribute('data-tz-orig')) t.setAttribute('data-tz-orig', t.innerHTML);
+        t.textContent = it.after; el.classList.add('tz-changed');
+      });
+      if (it.t === 'place' && st !== 'done') { var el = find(it.id, it.part, it.slide); if (el) setPlace(el, it.place); }
+      if (it.t === 'ask' && st !== 'done') pin(it);
+    });
+    var unsent = items.filter(function(it){ return state(it) === 'unsent'; }).length;
+    var open = items.filter(function(it){ return state(it) !== 'done'; }).length;
+    cntB.innerHTML = '';
+    cntB.appendChild(document.createTextNode('直し '));
+    cntB.appendChild(h('b', { text: String(open) }));
+    cntB.appendChild(document.createTextNode(unsent ? ' · 未送信 ' + unsent : (open ? ' · 送信済み' : '')));
+    cntB.classList.toggle('unsent', unsent > 0);
+    if (sel) drawSel();
+    if (!panel.hidden) listPanel();
+  }
+
+  // 付箋の印: 箱への付箋は箱の右上、全体への付箋は置いた所（スライドに対する %）
+  function pin(it){
+    var host = it.slide ? frameById(it.slide) : null, x = it.at ? it.at.x : 96, y = it.at ? it.at.y : 4;
+    if (it.id) { var el = find(it.id, it.part, it.slide) || find(it.id, it.part); if (el) { var f = frameOf(el); host = f || el; if (f) { var fr = f.getBoundingClientRect(), r = el.getBoundingClientRect(); if (fr.width) { x = (r.right - fr.left) / fr.width * 100; y = (r.top - fr.top) / fr.height * 100; } } else { x = 100; y = 0; } } }
+    if (!host) host = document.querySelector('main') || document.body;
+    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+    var n = items.filter(function(x){ return x.t === 'ask'; }).indexOf(it) + 1;
+    var p = h('div', { cls: 'tz-pin' + (it.ai ? '' : ' memo') + (state(it) === 'sent' ? ' sent' : ''), text: String(n), title: (it.ai ? 'AI へ: ' : 'メモ: ') + it.text });
+    p.style.left = Math.max(2, Math.min(98, x)) + '%'; p.style.top = Math.max(3, Math.min(97, y)) + '%';
+    p.addEventListener('click', function(e){ e.stopPropagation(); e.preventDefault(); noteBox(it, p.getBoundingClientRect()); });
+    host.appendChild(p);
+  }
+
+  // ── 選ぶ・動かす ──
+  var overlay = h('div', { cls: 'tz-overlay' });
+  function select(el){
+    if (sel && sel.el === el) return;
+    sel = { el: el, mov: movable(el) };
+    drawSel();
+  }
+  function unselect(){ sel = null; overlay.innerHTML = ''; }
+  function drawSel(){
+    overlay.innerHTML = '';
+    if (!sel || !document.contains(sel.el) || show) { if (sel && !document.contains(sel.el)) sel = null; return; }
+    var r = sel.el.getBoundingClientRect();
+    if (!r.width && !r.height) return;
+    var b = h('div', { cls: 'tz-selbox' }); b.style.cssText = 'left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px';
+    overlay.appendChild(b);
+    if (sel.mov) [['nw', r.left, r.top], ['ne', r.right, r.top], ['sw', r.left, r.bottom], ['se', r.right, r.bottom]].forEach(function(c){
+      var k = h('div', { cls: 'tz-handle tz-ui' }); k.dataset.h = c[0]; k.style.left = c[1] + 'px'; k.style.top = c[2] + 'px';
+      k.addEventListener('pointerdown', function(e){ startDrag(e, c[0]); });
+      overlay.appendChild(k);
+    });
+  }
+  window.addEventListener('resize', function(){ if (sel) drawSel(); });
+  window.addEventListener('scroll', function(){ if (sel) drawSel(); }, true);
+
+  // そろう線の候補: 同じスライドの動かせる箱の端と中心、スライドの端と中心（画面の px）
+  function snapLines(f, me){
+    var fr = f.getBoundingClientRect(), xs = [fr.left, fr.left + fr.width / 2, fr.right], ys = [fr.top, fr.top + fr.height / 2, fr.bottom];
+    [].forEach.call(f.querySelectorAll('[data-id]'), function(o){
+      if (o === me || o.contains(me) || me.contains(o) || !o.offsetParent) return;
+      var r = o.getBoundingClientRect(); if (!r.width || !r.height) return;
+      xs.push(r.left, r.left + r.width / 2, r.right); ys.push(r.top, r.top + r.height / 2, r.bottom);
+    });
+    return { xs: xs, ys: ys };
+  }
+  function nearest(cands, vals, tol){
+    var best = null;
+    vals.forEach(function(v, i){ cands.forEach(function(c){ var d = c - v; if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d: d, at: c, i: i }; }); });
+    return best;
+  }
+  var drag = null;
+  function startDrag(e, handle){
+    if (!sel || !sel.mov || show) return;
+    var el = sel.el, f = frameOf(el); if (!f) return;
+    e.preventDefault(); e.stopPropagation();
+    var fr = f.getBoundingClientRect(), r = el.getBoundingClientRect();
+    drag = { el: el, f: f, fr: fr, handle: handle || null, sx: e.clientX, sy: e.clientY, r0: { l: r.left, t: r.top, w: r.width, h: r.height }, moved: false, lines: snapLines(f, el), pid: e.pointerId };
+    try { (e.target.setPointerCapture && e.target.setPointerCapture(e.pointerId)); } catch (x) { /* 取れなくても動く */ }
+  }
+  function onMove(e){
+    if (!drag) return;
+    var dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    if (!drag.moved && Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+    if (!drag.moved) { drag.moved = true; drag.el.classList.add('tz-dragging'); cancelPress(); }
+    var r = drag.r0, l = r.l, t = r.t, w = r.w, hh = r.h, tol = 6, guides = [];
+    if (!drag.handle) {
+      l += dx; t += dy;
+      if (!e.altKey) {
+        var sx = nearest(drag.lines.xs, [l, l + w / 2, l + w], tol), sy = nearest(drag.lines.ys, [t, t + hh / 2, t + hh], tol);
+        if (sx) { l += sx.d; guides.push(['v', sx.at]); }
+        if (sy) { t += sy.d; guides.push(['h', sy.at]); }
+      }
+    } else {
+      var hd = drag.handle;
+      if (hd.indexOf('e') >= 0) w += dx; if (hd.indexOf('w') >= 0) { l += dx; w -= dx; }
+      if (hd.indexOf('s') >= 0) hh += dy; if (hd.indexOf('n') >= 0) { t += dy; hh -= dy; }
+      if (!e.altKey) {
+        var ex = hd.indexOf('e') >= 0 ? l + w : l, ey = hd.indexOf('s') >= 0 ? t + hh : t;
+        var gx = nearest(drag.lines.xs, [ex], tol), gy = nearest(drag.lines.ys, [ey], tol);
+        if (gx) { if (hd.indexOf('e') >= 0) w += gx.d; else { l += gx.d; w -= gx.d; } guides.push(['v', gx.at]); }
+        if (gy) { if (hd.indexOf('s') >= 0) hh += gy.d; else { t += gy.d; hh -= gy.d; } guides.push(['h', gy.at]); }
+      }
+      w = Math.max(w, 16); hh = Math.max(hh, 12);
+    }
+    var fr = drag.fr;
+    drag.place = { x: r1((l - fr.left) / fr.width * 100), y: r1((t - fr.top) / fr.height * 100), w: r1(w / fr.width * 100), h: r1(hh / fr.height * 100) };
+    setPlace(drag.el, drag.place);
+    drawSel();
+    guides.forEach(function(g){
+      var d = h('div', { cls: 'tz-guide ' + g[0] });
+      if (g[0] === 'v') d.style.cssText = 'left:' + g[1] + 'px;top:' + fr.top + 'px;height:' + fr.height + 'px';
+      else d.style.cssText = 'top:' + g[1] + 'px;left:' + fr.left + 'px;width:' + fr.width + 'px';
+      overlay.appendChild(d);
+    });
+  }
+  function onUp(){
+    if (!drag) return;
+    var d = drag; drag = null;
+    d.el.classList.remove('tz-dragging');
+    if (!d.moved || !d.place) { drawSel(); return; }
+    var id = d.el.dataset.id, part = partOf(d.el), fid = frameId(d.f), prev = itemOf('place', id, part, fid);
+    if (prev) { prev.place = d.place; prev.made = Date.now(); delete prev.sent; save(); paint(); }
+    else put({ t: 'place', id: id, part: part, slide: fid, place: d.place, where: where(d.el), what: what(d.el) });
+    justDragged = Date.now();
+  }
+  var justDragged = 0;
+  document.addEventListener('pointermove', onMove);
+  document.addEventListener('pointerup', onUp);
+  document.addEventListener('pointercancel', onUp);
+
+  // ── その場で文字を直す ──
+  function inline(el){
+    if (inl) inl.done(true);
+    unselect();
+    var id = el.dataset.id, part = partOf(el), holder = textHolder(el), key = id + '#' + part, before = C.src[key];
+    var prev = itemOf('edit', id, part), multi = part === 'notes', shown = holder.innerHTML;
+    holder.textContent = prev && state(prev) !== 'done' ? prev.after : before;
+    holder.classList.add('tz-inl');
+    holder.contentEditable = 'plaintext-only'; if (holder.contentEditable !== 'plaintext-only') holder.contentEditable = 'true';
+    holder.focus();
+    try { var rg = document.createRange(); rg.selectNodeContents(holder); var sl = getSelection(); sl.removeAllRanges(); sl.addRange(rg); } catch (x) { /* 選べなくても直せる */ }
+    function done(keep){
+      holder.removeEventListener('blur', onBlur); holder.removeEventListener('keydown', onKey);
+      var v = multi ? holder.innerText.replace(/\s+$/, '') : holder.textContent.replace(/\s+/g, ' ').trim();
+      holder.contentEditable = 'false'; holder.classList.remove('tz-inl'); holder.innerHTML = shown; inl = null;
+      if (keep && v) {
+        if (prev) { if (v === before) drop(prev); else if (v !== prev.after) { prev.after = v; prev.made = Date.now(); delete prev.sent; save(); } }
+        else if (v !== before) { put({ t: 'edit', id: id, part: part, before: before, after: v, slide: frameId(frameOf(el)), where: where(el), what: what(el) }); return; }
+      }
+      paint();
+    }
+    function onBlur(){ done(true); }
+    function onKey(e){
+      e.stopPropagation();
+      if (e.key === 'Escape') { e.preventDefault(); done(false); }
+      else if (e.key === 'Enter' && (!multi || e.ctrlKey || e.metaKey)) { e.preventDefault(); holder.blur(); }
+    }
+    holder.addEventListener('blur', onBlur); holder.addEventListener('keydown', onKey);
+    inl = { done: done, el: el };
+  }
+
+  // ── 付箋 ──
+  var note = h('div', { cls: 'tz-ui tz-note', role: 'dialog', 'aria-label': '付箋' }); note.hidden = true;
+  function noteBox(it, rect){
+    var ta = h('textarea', { placeholder: it.id ? 'この箱をどう直したいか（AI へ）／自分用のメモ' : 'スライド全体への指摘（AI へ）／自分用のメモ' });
+    ta.value = it.text || ''; ta.dataset.role = 'note-text';
+    var ai = it.ai !== false;
+    var bAi = btn('AI へ', function(){ ai = true; bAi.classList.add('on'); bMemo.classList.remove('on'); }, ai ? 'on' : '', 'note-ai');
+    var bMemo = btn('メモ（自分用）', function(){ ai = false; bMemo.classList.add('on'); bAi.classList.remove('on'); }, ai ? '' : 'on', 'note-memo');
+    note.innerHTML = '';
+    note.appendChild(h('div', { cls: 'hd', text: (it.where ? it.where + ' ・ ' : '') + (it.id ? (it.what || '要素') + 'への付箋' : 'スライド全体への付箋') }));
+    note.appendChild(h('div', { cls: 'seg' }, [bAi, bMemo]));
+    note.appendChild(ta);
+    var isNew = items.indexOf(it) < 0;
+    note.appendChild(h('div', { cls: 'row' }, [
+      isNew ? null : btn('消す', function(){ drop(it); closeNote(); }, 'dan', 'note-del'),
+      btn('閉じる', closeNote, '', 'note-close'),
+      btn('残す', function(){
+        var v = ta.value.trim(); if (!v) { ta.focus(); return; }
+        var changed = v !== it.text || ai !== it.ai;
+        it.text = v; it.ai = ai;
+        if (isNew) put(it); else if (changed) { it.made = Date.now(); delete it.sent; save(); paint(); }
+        closeNote();
+      }, 'pri', 'note-save'),
+    ]));
+    note.hidden = false;
+    var x = Math.min(window.innerWidth - note.offsetWidth - 10, Math.max(10, rect.right + 8)), y = Math.min(window.innerHeight - note.offsetHeight - 10, Math.max(10, rect.top));
+    note.style.left = x + 'px'; note.style.top = y + 'px';
+    ta.focus();
+  }
+  function closeNote(){ note.hidden = true; note.innerHTML = ''; }
+  function setSticky(v){ stickyMode = v; document.body.classList.toggle('tz-sticky-mode', v); stickyB.classList.toggle('on', v); if (v) unselect(); }
+  function placeNote(e){
+    var el = targetOf(e.target), f = el ? frameOf(el) : null;
+    if (!el && FRAME) { f = e.target.closest && e.target.closest(FRAME); if (!f) f = currentFrame(e); }
+    var it = { t: 'ask', text: '', ai: true, part: el ? partOf(el) : 'slide' };
+    if (el) { it.id = el.dataset.id; it.what = what(el); it.where = where(el); it.before = shownText(el); }
+    if (f) {
+      it.slide = frameId(f); it.where = it.where || where(f);
+      var fr = f.getBoundingClientRect();
+      if (!el) it.at = { x: r1(Math.max(0, Math.min(100, (e.clientX - fr.left) / fr.width * 100))), y: r1(Math.max(0, Math.min(100, (e.clientY - fr.top) / fr.height * 100))) };
+    }
+    setSticky(false);
+    noteBox(it, { right: e.clientX, top: e.clientY });
+  }
+  // 発表ビューは見えている 1 枚、それ以外はいちばん近いスライド
+  function currentFrame(e){
+    var fs = FRAME ? [].slice.call(document.querySelectorAll(FRAME)) : [], best = null, bd = Infinity;
+    fs.forEach(function(f){ var r = f.getBoundingClientRect(); if (!r.width) return; var d = Math.abs((r.top + r.bottom) / 2 - e.clientY); if (d < bd) { bd = d; best = f; } });
+    return best;
+  }
+
+  // ── 直しの一覧と送る ──
+  var panel = h('div', { cls: 'tz-ui tz-panel', role: 'dialog', 'aria-label': '直しの一覧' }); panel.hidden = true;
+  var ST = { unsent: '未送信', sent: '送信済み', done: '反映済み', memo: '自分用' };
+  function label(it){
+    if (it.t === 'edit') return [h('del', { text: it.before }), ' → ', h('span', { text: it.after })];
+    if (it.t === 'place') return ['位置・大きさを変えた（' + (it.what || '要素') + '）'];
+    return ['💬 ' + (it.ai ? 'AI へ「' : 'メモ「') + it.text + '」' + (it.id ? '' : '（全体）')];
+  }
+  function listPanel(msg, ng){
+    panel.innerHTML = '';
+    var unsent = items.filter(function(it){ return state(it) === 'unsent'; });
+    panel.appendChild(h('div', { cls: 'hd' }, [h('b', { text: '直し ' + items.length + ' 件' }), h('small', { text: 'この端末に残ります' })]));
+    if (msg) panel.appendChild(h('div', { cls: 'msg' + (ng ? ' ng' : ''), text: msg }));
+    else if (!canSend() && items.length) panel.appendChild(h('div', { cls: 'msg ng', text: 'この場所からは AI へ直接送れません。「依頼文をコピー」で写して、AI とのチャットに貼ってください。' }));
+    var ul = h('ul');
+    if (!items.length) ul.appendChild(h('li', {}, [h('span', { cls: 'bd', text: 'まだありません。文字はダブルクリック（スマホは長押し）で直し、箱は掴んで動かします。💬 で付箋を付けます。' })]));
+    items.forEach(function(it){
+      var st = state(it);
+      var li = h('li', {}, [
+        h('span', { cls: 'bd' }, [h('span', { cls: 'wh', text: it.where || '' })].concat(label(it))),
+        h('span', { cls: 'st ' + st, text: st === 'sent' ? ST.sent + ' ' + hhmm(it.sent) : ST[st] }),
+        btn(st === 'done' ? '片づける' : '取り消す', function(){ drop(it); }, st === 'done' ? '' : 'dan', 'undo'),
+      ]);
+      li.dataset.id = it.id || ''; li.dataset.state = st;
+      li.addEventListener('click', function(){ go(it); });
+      ul.appendChild(li);
+    });
+    panel.appendChild(ul);
+    var done = items.filter(function(it){ return state(it) === 'done'; });
+    panel.appendChild(h('div', { cls: 'row' }, [
+      done.length ? btn('反映済みを片づける（' + done.length + '）', function(){ items = items.filter(function(it){ return state(it) !== 'done'; }); save(); paint(); }, '', 'clear-done') : null,
+      btn('閉じる', function(){ panel.hidden = true; }, '', 'close'),
+      btn((canSend() ? 'AI に送る' : '依頼文をコピー') + (unsent.length ? '（' + unsent.length + ' 件）' : ''), send, 'pri', 'send'),
+    ]));
+    panel.hidden = false;
+    if (!unsent.length) panel.querySelector('[data-role="send"]').disabled = true;
+  }
+  function go(it){
+    if (C.present && it.slide && window.tzShowSlide) window.tzShowSlide(it.slide);
+    var el = it.id ? (find(it.id, it.part, it.slide) || find(it.id, it.part)) : frameById(it.slide);
+    if (el && el.scrollIntoView && !C.present) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+  function payload(list){
+    return { page: C.page, items: list.map(function(it){
+      var o = { kind: it.t, id: it.id || null, part: it.part };
+      if (it.slide) o.slide = it.slide;
+      if (it.where) o.where = it.where;
+      if (it.t === 'edit') { o.before = it.before; o.after = it.after; }
+      else if (it.t === 'place') o.place = it.place;
+      else { o.text = it.text; if (it.before) o.before = it.before; if (!it.id) delete o.id; }
+      return o;
+    }) };
+  }
+  function requestText(list){
+    var p = payload(list), n = function(k){ return p.items.filter(function(x){ return x.kind === k; }).length; };
+    // 人の書き込みを先頭に（2026-12-12 別 PC の報告: 写す文の一番下にあって読めなかった）
+    var human = list.map(function(it){
+      var w = it.where ? '[' + it.where + '] ' : '';
+      if (it.t === 'edit') return '- ' + w + (it.what || '') + ': 「' + it.before + '」→「' + it.after + '」';
+      if (it.t === 'place') return '- ' + w + (it.what || '') + ' を動かした';
+      return '- ' + w + '付箋' + (it.id ? '（' + (it.what || '') + '）' : '（全体）') + ': ' + it.text;
+    });
+    return ['# ページへの直し（' + (C.title || '') + '）', '', '## 人の書き込み'].concat(human).concat(['',
+      '正本: `' + C.page + '`',
+      'ページを見ながら人が付けた直しです（書き換え ' + n('edit') + ' 件・位置 ' + n('place') + ' 件・付箋 ' + n('ask') + ' 件）。', '',
+      '## やること']).concat((C.apply || []).map(function(s, i){ return (i + 1) + '. ' + s; })).concat(['',
+      '```json', '{"page": ' + JSON.stringify(p.page) + ', "items": [',
+      p.items.map(function(x){ return ' ' + JSON.stringify(x); }).join(',\n'), ']}', '```']).join('\n');
+  }
+  function canSend(){ return !!(window.lifeReply && window.lifeReply.send); }
+  // 送れない所: 写す文を枠に出す。枠の中は上下に送れ、「全部コピー」1 回で写せる（2026-12-12 別 PC の報告: 枠が画面より長いと頭が切れて全部を選べなかった）
+  function copy(text, msg){
+    var ta = h('textarea', { readonly: 'readonly', cls: 'tz-out' }); ta.value = text; ta.dataset.role = 'out';
+    var again = btn('全部コピー', function(){
+      ta.focus(); ta.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text); ok = true; } catch (e) { /* execCommand の結果を使う */ }
+      again.textContent = ok ? 'コピーしました' : '選んだので Ctrl+C で写す';
+    }, 'pri', 'copy-all');
+    var fin = function(ok){
+      var where = canSend() ? '' : 'この場所からは AI へ直接送れません。';
+      listPanel((msg || '') + where + (ok ? '依頼文をコピーしました。AI とのチャットに貼ってください。' : '下の「全部コピー」で写し、AI とのチャットに貼ってください。'), !ok || !canSend());
+      panel.insertBefore(ta, panel.lastChild); panel.insertBefore(h('div', { cls: 'row' }, [again]), panel.lastChild);
+      if (!ok) { ta.focus(); ta.select(); } ta.scrollTop = 0;
+    };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(function(){ fin(true); }, function(){ fin(false); }); return; } } catch (e) { /* 下へ */ }
+    fin(false);
+  }
+  function send(){
+    var todo = items.filter(function(it){ return state(it) === 'unsent'; });
+    if (!todo.length) return;
+    var text = requestText(todo);
+    if (!(window.lifeReply && window.lifeReply.send)) { copy(text); return; }
+    var b = panel.querySelector('[data-role="send"]'); if (b) { b.disabled = true; b.textContent = '送っています…'; }
+    window.lifeReply.send(text, { kind: C.kind || 'page-edit', filename: (C.kind || 'page-edit') + '_' + (C.project || 'page') + '.md', done: '送りました' }).then(function(){
+      var now = Date.now();
+      todo.forEach(function(it){ it.sent = now; it.rev = C.rev; });
+      save(); paint();
+      listPanel('送りました（' + todo.length + ' 件・' + hhmm(now) + '）。担当の AI が正本に入れて作り直すと、ここに「反映済み」と出ます。');
+    }, function(e){ copy(text, '送れませんでした（' + String((e && e.message) || '通信') + '）。'); });
+  }
+
+  // ── 右上の道具 ──
+  var stickyB = btn('💬 付箋', function(){ setSticky(!stickyMode); }, 'edit-only', 'sticky');
+  var cntB = btn('直し 0', function(){ if (panel.hidden) listPanel(); else panel.hidden = true; }, 'cnt', 'list');
+  var tools = h('div', { cls: 'tz-ui tz-tools' }, [stickyB, cntB]);
+  if (C.present) tools.appendChild(btn('▶ 発表', function(){ setShow(true); }, 'edit-only', 'show'));
+  function setShow(v){
+    show = v; document.body.classList.toggle('tz-show', v);
+    if (v) { unselect(); setSticky(false); closeNote(); panel.hidden = true; if (inl) inl.done(true); }
+  }
+  document.body.appendChild(tools); document.body.appendChild(overlay); document.body.appendChild(panel); document.body.appendChild(note);
+  [].forEach.call(document.querySelectorAll('[data-id]'), function(el){ if (!(FRAME && el.matches(FRAME)) && movable(el)) el.classList.add('tz-movable'); });
+
+  // ── 操作 ──
+  var press = null;
+  function cancelPress(){ if (press) { clearTimeout(press.timer); press = null; } }
+  document.addEventListener('pointerdown', function(e){
+    if (show || isUi(e.target) || (inl && inl.el.contains(e.target))) return;
+    if (!note.hidden && !note.contains(e.target)) closeNote();
+    if (!panel.hidden && !panel.contains(e.target) && !cntB.contains(e.target)) panel.hidden = true;
+    if (stickyMode) return;   // click で置く
+    var el = targetOf(e.target);
+    if (!el) { if (e.target.closest && (e.target.closest(FRAME || 'main') || e.target.closest('.stage'))) unselect(); return; }
+    var touch = e.pointerType === 'touch' || e.pointerType === 'pen';
+    var wasSel = sel && sel.el === el;
+    select(el);
+    if (touch && editable(el)) press = { el: el, timer: setTimeout(function(){ press = null; drag = null; inline(el); }, 550) };
+    if (sel.mov && (!touch || wasSel)) startDrag(e, null);   // スマホは選んでいる箱だけ動かす（それ以外は画面を送る・動かす）
+  }, true);
+  document.addEventListener('pointermove', function(e){ if (press && (Math.abs(e.movementX) > 3 || Math.abs(e.movementY) > 3)) cancelPress(); });
+  document.addEventListener('pointerup', cancelPress);
+  document.addEventListener('click', function(e){
+    if (show || isUi(e.target)) return;
+    if (stickyMode) { e.preventDefault(); e.stopPropagation(); placeNote(e); return; }
+    if (targetOf(e.target)) { e.preventDefault(); e.stopPropagation(); }   // 箱を押しても送らない・リンクにしない
+    if (Date.now() - justDragged < 300) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  document.addEventListener('dblclick', function(e){
+    if (show || isUi(e.target)) return;
+    var el = targetOf(e.target); if (!el || !editable(el)) return;
+    e.preventDefault(); e.stopPropagation(); inline(el);
+  }, true);
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'Escape') {
+      if (show) { setShow(false); e.preventDefault(); return; }
+      if (stickyMode) setSticky(false); else if (!note.hidden) closeNote(); else if (!panel.hidden) panel.hidden = true; else unselect();
+      return;
+    }
+    if (show || inl || (e.target.closest && e.target.closest('textarea, input, [contenteditable="true"], [contenteditable="plaintext-only"]'))) return;
+    if ((e.key === 'Enter' || e.key === 'F2') && sel && editable(sel.el)) { e.preventDefault(); e.stopPropagation(); inline(sel.el); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'z' && items.length) { e.preventDefault(); var last = items.slice().sort(function(a, b){ return (b.made || 0) - (a.made || 0); }).filter(function(it){ return state(it) === 'unsent'; })[0]; if (last) drop(last); return; }
+    if (sel && sel.mov && /^Arrow/.test(e.key) && e.shiftKey) {   // Shift＋矢印で 0.5% ずつ動かす（矢印だけはスライドを送る）
+      e.preventDefault(); e.stopPropagation();
+      var f = frameOf(sel.el), fr = f.getBoundingClientRect(), r = sel.el.getBoundingClientRect();
+      var p = { x: r1((r.left - fr.left) / fr.width * 100), y: r1((r.top - fr.top) / fr.height * 100), w: r1(r.width / fr.width * 100), h: r1(r.height / fr.height * 100) };
+      var step = 0.5; if (e.key === 'ArrowLeft') p.x -= step; if (e.key === 'ArrowRight') p.x += step; if (e.key === 'ArrowUp') p.y -= step; if (e.key === 'ArrowDown') p.y += step;
+      p.x = r1(p.x); p.y = r1(p.y);
+      var id = sel.el.dataset.id, part = partOf(sel.el), fid = frameId(f), prev = itemOf('place', id, part, fid);
+      if (prev) { prev.place = p; prev.made = Date.now(); delete prev.sent; save(); paint(); } else put({ t: 'place', id: id, part: part, slide: fid, place: p, where: where(sel.el), what: what(sel.el) });
+    }
+  }, true);
+
+  paint();
+  window.tzEdit = {
+    items: function(){ return items.slice(); }, text: function(){ return requestText(items.filter(function(it){ return state(it) !== 'memo'; })); },
+    state: state, get show(){ return show; }, setShow: setShow, unselect: unselect, get selected(){ return sel ? sel.el : null; },
+  };
+})();
+
+(function(){
+  var frames=[].slice.call(document.querySelectorAll('.stage > .frame'));
+  var cnt=document.getElementById('cnt'), i=0;
+  function show(n){
+    i=Math.max(0,Math.min(frames.length-1,n));
+    frames.forEach(function(f,k){f.hidden=k!==i;});
+    cnt.textContent=frames[i].getAttribute('data-label')+' / '+frames.length;
+    if(location.hash!=='#'+(i+1))history.replaceState(null,'','#'+(i+1));
+    if(window.tzEdit)window.tzEdit.unselect();
+  }
+  function fromHash(){var n=parseInt(location.hash.slice(1),10);show(isNaN(n)?0:n-1);}
+  // クリックで重ねる画像（figure の reveal）: 送るたびに 1 枚ずつ重ね、全部出たら次のスライドへ。戻すと 1 枚ずつ外す
+  function fwd(){var r=frames[i].querySelector('.fig-reveal:not(.on)');if(r){r.classList.add('on');return;}show(i+1);}
+  function back(){var on=frames[i].querySelectorAll('.fig-reveal.on');if(on.length){on[on.length-1].classList.remove('on');return;}show(i-1);}
+  var showing=function(){return !window.tzEdit||window.tzEdit.show;};   // 発表中（編集の部品が無いページも同じ扱い）
+  window.tzShowSlide=function(id){frames.forEach(function(f,k){if(f.querySelector('section.slide[data-id="'+id+'"]'))show(k);});};
+  document.addEventListener('keydown',function(e){
+    if(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return;
+    if(e.target.closest&&e.target.closest('textarea,input,.tz-ui,[contenteditable="true"],[contenteditable="plaintext-only"]'))return;
+    var k=e.key;
+    if(k==='ArrowRight'||k==='PageDown'||(showing()&&(k===' '||k==='Enter'))){fwd();e.preventDefault();}
+    else if(k==='ArrowLeft'||k==='PageUp'||(showing()&&k==='Backspace')){back();e.preventDefault();}
+    else if(k==='Home'){show(0);}
+    else if(k==='End'){show(frames.length-1);}
+  });
+  // 発表中: どこを押しても次へ（左 3 分の 1 は前へ）。直している間: 押すのは選ぶため。スワイプ（40px 以上）はどちらでも送る
+  var stage=document.querySelector('.stage'), sx=null;
+  stage.addEventListener('pointerdown',function(e){sx=(e.pointerType==='mouse'&&!showing())?null:e.clientX;});
+  stage.addEventListener('pointerup',function(e){
+    if(sx===null)return;var dx=e.clientX-sx;sx=null;
+    if(window.tzEdit&&window.tzEdit.selected&&!showing())return;
+    if(Math.abs(dx)>40){if(dx<0)fwd();else back();return;}
+    if(!showing())return;
+    if(e.clientX<window.innerWidth/3)back();else fwd();
+  });
+  document.getElementById('prev').addEventListener('click',back);
+  document.getElementById('next').addEventListener('click',fwd);
+  // 端に寄せたときだけ ◁ ▷ を出す（押せるのも出ている間だけ。スライドの右端の箱を押す邪魔をしない）
+  var edges=[].slice.call(document.querySelectorAll('.tz-edge'));
+  document.addEventListener('mousemove',function(e){var w=window.innerWidth,sh=document.body.classList.contains('tz-show');
+    edges.forEach(function(g){var l=g.classList.contains('l');g.classList.toggle('near',!sh&&(l?e.clientX<90:e.clientX>w-90)&&e.clientY<window.innerHeight-40);});});
+  [].forEach.call(document.querySelectorAll('.tz-edge button'),function(b){b.addEventListener('click',function(e){e.stopPropagation();if(b.dataset.dir==='prev')back();else fwd();});});
+  window.addEventListener('hashchange',fromHash);
+  fromHash();
+})();
+
+(function(){
+var MIN=0.55;
+function fit(pt){
+  var g=pt.querySelector('.pt-grid'); if(!g||!pt.clientHeight) return;
+  pt.style.removeProperty('--pk');
+  var k=1;
+  function over(){return g.scrollHeight>g.clientHeight+1||pt.scrollHeight>pt.clientHeight+1||g.scrollWidth>g.clientWidth+1;}
+  while(over()&&k>MIN){k=Math.round((k-0.05)*100)/100;pt.style.setProperty('--pk',k);}
+}
+var pts=[].slice.call(document.querySelectorAll('.pt'));
+if(typeof ResizeObserver==='function'){var ro=new ResizeObserver(function(es){es.forEach(function(e){fit(e.target);});});pts.forEach(function(p){ro.observe(p);});}
+else{pts.forEach(fit);window.addEventListener('resize',function(){pts.forEach(fit);});}
+})();
+</script>
+</body>
+</html>

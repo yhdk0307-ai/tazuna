@@ -2,6 +2,7 @@
 
   python3 tools/tazuna/docs/tests/test_docx.py
 """
+import json
 import shutil
 import sys
 import tempfile
@@ -88,36 +89,61 @@ class PaperDocx(unittest.TestCase):
         self.assertIsNotNone(eqs[0]._p.find(f".//{M}f"))
 
     def test_figures_numbered_with_caption(self):
-        caps = [p.text for p in paras(self.path, "Caption")]
-        self.assertEqual([c.split("　")[0] for c in caps], ["図 1", "図 2", "図 3"])
+        caps = [p.text.split("：")[0] for p in paras(self.path, "Caption")]
+        self.assertEqual([c for c in caps if c.startswith("図")], ["図 1", "図 2"])
+        self.assertEqual([c for c in caps if c.startswith("表")], ["表 1"])   # 表は図と別に数え、表題は表の上
+
+    def test_text_table_is_a_three_line_word_table(self):
+        """文字だけの表の部品は Word の表（三線表）: 上下は太い罫・縦の罫なし・見出しの下に細い罫。"""
+        from docx import Document
+        from docx.oxml.ns import qn
+        d = Document(str(self.path))
+        t = next(t for t in d.tables if "ここに図" not in t.cell(0, 0).text)
+        b = t._tbl.tblPr.find(qn("w:tblBorders"))
+        self.assertEqual(b.find(qn("w:top")).get(qn("w:sz")), "12")
+        self.assertEqual(b.find(qn("w:insideV")).get(qn("w:val")), "nil")
+        self.assertIn("w:tcBorders", t.cell(0, 0)._tc.xml)
 
     def test_placeholder_frame_without_images(self):
         from docx import Document
         cells = [c.text for t in Document(str(self.path)).tables for r in t.rows for c in r.cells]
-        self.assertEqual(sum("ここに図を入れる" in c for c in cells), 3)
+        self.assertEqual(sum("ここに図を入れる" in c for c in cells), 2)
 
     def test_report_look(self):
-        """見本の書式（tech-report の HTML レポートと同じ）: 全部ゴシック・題は太字・墨 #111 と灰・章の下に墨の罫・ページ番号。"""
+        """見本の書式（技術報告の形）: 本文は明朝・題と見出しはゴシックの太字・墨・見出しに罫なし・題は中央・ページ番号。"""
         from docx import Document
+        from docx.enum.text import WD_ALIGN_PARAGRAPH
         from docx.oxml.ns import qn
         d = Document(str(self.path))
-        for name in ("Normal", "Title", "Heading 1"):
-            self.assertEqual(d.styles[name].element.rPr.find(qn("w:rFonts")).get(qn("w:eastAsia")), "游ゴシック", name)
+        east = lambda n: d.styles[n].element.rPr.find(qn("w:rFonts")).get(qn("w:eastAsia"))
+        self.assertEqual(east("Normal"), "游明朝")
+        self.assertEqual(east("Title"), "游ゴシック")
+        self.assertEqual(east("Heading 1"), "游ゴシック")
         self.assertTrue(d.styles["Title"].font.bold)
-        self.assertEqual(str(d.styles["Normal"].font.color.rgb), render_docx.INK)
-        self.assertEqual(str(d.styles["Caption"].font.color.rgb), render_docx.MUTED)
-        self.assertEqual(d.styles["Heading 1"].element.pPr.find(qn("w:pBdr"))[0].get(qn("w:color")), render_docx.INK)
+        self.assertEqual(d.styles["Title"].paragraph_format.alignment, WD_ALIGN_PARAGRAPH.CENTER)
+        self.assertEqual(str(d.styles["Caption"].font.color.rgb), render_docx.INK)
+        self.assertIsNone(d.styles["Heading 1"].element.pPr.find(qn("w:pBdr")))
         self.assertIn("PAGE", d.sections[0].footer._element.xml)
 
-    def test_kicker_above_title(self):
+    def test_gothic_font_setting(self):
+        """docx_font: gothic なら本文もゴシック。"""
+        from docx import Document
+        from docx.oxml.ns import qn
+        path = render_docx.build_docx(self.plan, Path(self.tmp) / "gothic.docx", images={}, font="gothic")
+        rf = Document(str(path)).styles["Normal"].element.rPr.find(qn("w:rFonts"))
+        self.assertEqual(rf.get(qn("w:eastAsia")), "游ゴシック")
+
+    def test_date_line_centered_under_title(self):
+        from docx.enum.text import WD_ALIGN_PARAGRAPH
         ps = paras(self.path)
         i = next(k for k, p in enumerate(ps) if p.style.name == "Title")
-        self.assertTrue(ps[i - 1].text.startswith("REPORT"))
+        self.assertFalse(any(p.text.startswith("REPORT") for p in ps))
+        date = next(p for p in ps[i + 1:i + 5] if p.text.startswith("2026"))
+        self.assertEqual(date.alignment, WD_ALIGN_PARAGRAPH.CENTER)
 
-    def test_heading_number_is_muted(self):
+    def test_heading_number_in_ink(self):
         h = next(p for p in paras(self.path, "Heading 1") if p.text.startswith("1　"))
-        self.assertEqual(str(h.runs[0].font.color.rgb), render_docx.MUTED)
-        self.assertIsNone(h.runs[1].font.color.rgb)
+        self.assertIsNone(h.runs[0].font.color.rgb)
 
     def test_abstract_is_an_unnumbered_chapter(self):
         ps = paras(self.path)
@@ -184,7 +210,99 @@ class DocxBuild(unittest.TestCase):
             pics = sum(1 for _ in Document(str(path)).element.body.iter(A_BLIP))
             if pics == 0:
                 self.skipTest("playwright か Chromium が無いので図は枠だけ")
-            self.assertEqual(pics, 3)
+            self.assertEqual(pics, 2)   # 表は Word の表で入れるので画像は 2 枚
+
+
+
+TECH = DOCS / "examples" / "sample_tech_paper" / "deck.json"
+
+
+@NEEDS
+class TechPaperDocx(unittest.TestCase):
+    """章の型「技術報告」（14 章）: 番号は はじめに から 1・参考文献は番号なしで 1 件 1 段落・欠けた章は W_SECTION_MISSING。"""
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp()
+        code, cls.plan, _ = build.build(TECH, Path(cls.tmp) / "out", config=None, log=quiet)
+        assert code in (0, 1), code
+        cls.path = render_docx.build_docx(cls.plan, Path(cls.tmp) / "deck.docx", images={})
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_numbering_and_references(self):
+        hs = [p.text for p in paras(self.path, "Heading 1")]
+        self.assertEqual(hs[0], "要旨")
+        self.assertEqual(hs[1], "1　はじめに・背景")
+        self.assertIn("11　前回との違い", hs)
+        self.assertIn("参考文献", hs)
+        ps = paras(self.path)
+        i = next(k for k, p in enumerate(ps) if p.text == "参考文献")
+        self.assertTrue(ps[i + 1].text.startswith("[1]"))
+        self.assertTrue(ps[i + 2].text.startswith("[2]"))
+
+    def test_missing_required_chapter_warns(self):
+        raw = json.loads(TECH.read_text(encoding="utf-8"))
+        drop = {n["id"] for n in raw["graph"]["nodes"] if (n.get("props") or {}).get("section") == "弱み"}
+        while True:   # 章の下（スライド・文・図）もまとめて消す
+            more = {e["to"] for e in raw["graph"]["edges"] if e["rel"] == "contains" and e["from"] in drop} - drop
+            if not more:
+                break
+            drop |= more
+        raw["graph"]["nodes"] = [n for n in raw["graph"]["nodes"] if n["id"] not in drop]
+        raw["graph"]["edges"] = [e for e in raw["graph"]["edges"] if e["to"] not in drop and e["from"] not in drop]
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "deck.json"
+            p.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
+            _, plan, _ = build.build(p, Path(t) / "out", config=None, log=quiet)
+        self.assertIn("W_SECTION_MISSING", [w["code"] for w in plan["warnings"]])
+
+
+
+class PaperView(unittest.TestCase):
+    """論文ビュー（paper.html）: 論文・技術報告の章立てだけに作り、タブに「論文」・直接編集の部品・Word と同じ番号。"""
+    def test_paper_view_built_for_tech_paper(self):
+        with tempfile.TemporaryDirectory() as t:
+            out = Path(t) / "out"
+            code, _, _ = build.build(TECH, out, config=None, log=quiet)
+            self.assertIn(code, (0, 1))
+            h = (out / "paper.html").read_text(encoding="utf-8")
+            self.assertIn('href="paper.html" aria-current="page">論文', h)
+            self.assertIn('id="tz-edit"', h)
+            self.assertIn("1　", h.replace('<span class="no">1</span>', "1　"))
+            self.assertIn("表 1：", h)
+            self.assertIn("図 1：", h)
+            self.assertIn('<span class="n">(1)</span>', h)
+            self.assertIn('href="paper.html">論文', (out / "review.html").read_text(encoding="utf-8"))
+
+    def test_no_paper_view_for_talk(self):
+        with tempfile.TemporaryDirectory() as t:
+            out = Path(t) / "out"
+            build.build(DOCS / "examples" / "sample_talk" / "deck.json", out, config=None, log=quiet)
+            self.assertFalse((out / "paper.html").exists())
+            self.assertNotIn("paper.html", (out / "review.html").read_text(encoding="utf-8"))
+
+
+
+class CaseSet(unittest.TestCase):
+    """案件のセット（set.json）: 選んだ部品はリンク・選ばなかった部品は薄いタブ（依頼文つき）・いまの部品は出さない。"""
+    def test_tabs_from_set(self):
+        import case_set
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            (root / "paper").mkdir()
+            shutil.copy(TECH, root / "paper" / "deck.json")
+            (root / "set.json").write_text(json.dumps({"title": "見本", "chosen": ["paper", "report"],
+                "parts": {"paper": {"view": "paper/interactive/paper.html"}, "report": {"view": "report/index.html"}}}, ensure_ascii=False), encoding="utf-8")
+            out = root / "paper" / "interactive"
+            build.build(root / "paper" / "deck.json", out, config=None, log=quiet)
+            h = (out / "paper.html").read_text(encoding="utf-8")
+            self.assertIn('<a href="../../report/index.html">常駐レポート</a>', h)
+            self.assertIn('class="off"', h)          # 発表資料は選んでいない
+            self.assertIn("発表資料を作って", h)
+            self.assertNotIn('<a href="../../paper/interactive/paper.html">', h)   # いまの部品は出さない
+            self.assertEqual(case_set.problems({"chosen": ["x"]}), ["chosen は ['slides', 'paper', 'report'] から 1 つ以上です"])
 
 
 if __name__ == "__main__":

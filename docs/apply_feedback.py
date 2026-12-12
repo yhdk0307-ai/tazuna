@@ -6,7 +6,9 @@
   - 指摘（comment）は正本に入れない。AI が提案にするか返答で答えるので、一覧として出すだけ
 
 読める形:
-  ① 指摘リスト   {"deck": …, "items": [{id, part, kind: "edit"|"comment", before, after|comment}]}（items だけの配列も可）
+  ① 直しの一覧   {"page": …, "items": [{kind, id, part, …}]}（items だけの配列も可。page の代わりに deck でも読む）
+       kind: edit（before→after をそのまま）／ place（slide のスライドの props.place["<id>" か "<id>#<part>"] に {x,y,w,h}（%）を書く）
+             ／ ask（付箋。正本には入れず AI が直す）／ comment・regen（前の形。ask と同じく正本には入れない）
   ② 図ツールの差分 {"source": …, "changes": [{op, …}]}（GRAPH_CONTRACT.md §64）
      入れるのは単純なものだけ: 文言（label / name）・props の値・箱の移動と大きさ・提案の採用と却下。
      それ以外（箱や線を足す・消す・図に出す / 外す など）は一覧として出し、AI が DECK_FORMAT.md に沿って手で入れる
@@ -97,7 +99,7 @@ def _set(node, part, value):
 def apply_items(raw, items):
     """戻り値 (applied[文], comments[item])。合わないものが 1 件でもあれば ApplyError（raw は触らない）。"""
     nodes = {n["id"]: n for n in raw["graph"]["nodes"]}
-    problems, edits, comments = [], [], []
+    problems, edits, comments, places = [], [], [], []
     seen = set()
     for i, it in enumerate(items):
         where = f"items[{i}]"
@@ -116,8 +118,35 @@ def apply_items(raw, items):
             else:
                 comments.append(it)
             continue
+        if kind == "ask":   # 付箋: 正本には入れない。AI がその id（無ければ slide のスライド全体）を text どおりに直す
+            target = nid or it.get("slide")
+            if target not in nodes:
+                problems.append(f"{where} [{target}]: この id のノードが正本にありません")
+            elif not str(it.get("text", "")).strip():
+                problems.append(f"{where} [{target}]: text（付箋の指示）がありません")
+            else:
+                comments.append(it)
+            continue
+        if kind == "place":   # 位置: スライドの props.place に人が動かした位置（%）を書く
+            sid, b = it.get("slide"), it.get("place")
+            if sid not in nodes or kind_of(nodes[sid]) != "slide":
+                problems.append(f"{where} [{nid}]: slide（どのスライドで動かしたか）が正本のスライドにありません（いま: {sid!r}）")
+            elif nid not in nodes:
+                problems.append(f"{where} [{nid}]: この id のノードが正本にありません")
+            elif not isinstance(b, dict) or not all(isinstance(b.get(k), (int, float)) and not isinstance(b.get(k), bool) for k in "xywh"):
+                problems.append(f"{where} [{nid}]: place は {{x, y, w, h}}（スライドに対する %）です")
+            elif not (-50 <= b["x"] <= 150 and -50 <= b["y"] <= 150 and 0 < b["w"] <= 200 and 0 < b["h"] <= 200):
+                problems.append(f"{where} [{nid}]: place の値が大きすぎます（{_q(b)}）")
+            else:
+                key = nid if it.get("part", "name") == "name" else f"{nid}#{it['part']}"
+                if (sid, key) in seen:
+                    problems.append(f"{where} [{nid}]: 同じ箱の位置が 2 つあります")
+                else:
+                    seen.add((sid, key))
+                    places.append((nodes[sid], sid, key, {k: round(float(b[k]), 1) for k in "xywh"}))
+            continue
         if kind != "edit":
-            problems.append(f"{where} [{nid}]: kind は edit か comment か regen です（いま: {kind!r}）")
+            problems.append(f"{where} [{nid}]: kind は edit・place・ask（前の形の comment・regen も可）です（いま: {kind!r}）")
             continue
         if nid not in nodes:
             problems.append(f"{where} [{nid}]: この id のノードが正本にありません")
@@ -146,6 +175,9 @@ def apply_items(raw, items):
         # 人が直した文の印（AI が後で書き換えたら W_HUMAN_CHANGED）
         node.setdefault("props", {}).setdefault("human", {})[part] = text_hash(after)
         applied.append(f"{nid}/{part}: {_q(now)} → {_q(after)}")
+    for slide, sid, key, b in places:
+        slide.setdefault("props", {}).setdefault("place", {})[key] = b
+        applied.append(f"{sid} の {key}: 位置 {_q(b)}")
     return applied, comments
 
 
