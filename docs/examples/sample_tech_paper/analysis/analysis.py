@@ -83,8 +83,12 @@ res["rmse_by_kt"] = {str(i): {k: float(v) for k, v in row.items()} for i, row in
 res["n_by_kt"] = {str(k): int(v) for k, v in bins.value_counts().sort_index().items()}
 
 # ---- 図（モノトーン＋アクセント 1 色）
-plt.rcParams.update({"font.family": "IPAGothic", "mathtext.fontset": "cm", "font.size": 11, "axes.spines.top": False, "axes.spines.right": False,
-                     "axes.edgecolor": "#444", "axes.grid": True, "grid.color": "#e6e6e6", "legend.frameon": False, "savefig.dpi": 200})
+# 論文の書式（SciencePlots の science 相当・追加の部品なし）: 太い黒の外枠・内向きの目盛り・罫線なし
+plt.rcParams.update({"font.family": "IPAGothic", "mathtext.fontset": "cm", "font.size": 11, "axes.linewidth": 1.3, "axes.edgecolor": "#000",
+                     "axes.spines.top": True, "axes.spines.right": True, "axes.grid": False,
+                     "xtick.direction": "in", "ytick.direction": "in", "xtick.top": True, "ytick.right": True,
+                     "xtick.major.width": 1.0, "ytick.major.width": 1.0, "xtick.minor.visible": True, "ytick.minor.visible": True,
+                     "xtick.color": "#000", "ytick.color": "#000", "legend.frameon": False, "savefig.dpi": 200})
 INK, GR, LG, AC = "#222", "#9a9a9a", "#c8c8c8", "#2f6db5"
 def save(fig, name):
     fig.tight_layout(); fig.savefig(f"{OUT}/{name}"); plt.close(fig)

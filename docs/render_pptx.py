@@ -772,20 +772,24 @@ class Builder:
             tb = self._plain_box(slide, box, [{"text": t, "bold": bold, "size": "body"}], anchor=MSO_ANCHOR.MIDDLE)
             _name(tb, f"{fid}:{name}")
 
-        def rule(y, x1, x2, heavy, name):
+        three = p["data"].get("rules") == "three"   # 論文の三線表: 見出しの上と表の下に太い線・見出しの下に細い黒線だけ
+
+        def rule(y, x1, x2, heavy, name, width=None):
             ln = _line(slide, Emu(x1), Emu(y), Emu(x2), Emu(y))
-            ln.line.width = Pt(1.5 if heavy else 0.75)
+            ln.line.width = Pt(width or (1.5 if heavy else 0.75))
             ln.line.color.theme_color = MSO_THEME_COLOR.TEXT_1
             if not heavy:
                 ln.line.color.brightness = 0.8
             _name(ln, f"{fid}:{name}")
 
         y = b.y + off
+        if three:
+            rule(y, b.x, b.x + b.w, True, "top-rule", 2.0)
         for i, h in enumerate(g["head"]):
             if h:
                 text(Box(xs[i], y + pad, ws[i], head_h - 2 * pad), h, True, f"head-{i}")
         y += head_h
-        rule(y, b.x, b.x + b.w, True, "head-rule")
+        rule(y, b.x, b.x + b.w, True, "head-rule", 0.75 if three else None)
         tops = []
         for r, row in enumerate(g["body"]):
             tops.append(y)
@@ -805,7 +809,9 @@ class Builder:
                     self._harvey(slide, Box(xs[i], y0 + (h - ball) // 2, ball, ball), c["ball"], f"{fid}:ball-{r}-{i}")
                 elif c.get("t"):
                     text(Box(xs[i], y0 + pad, ws[i], h - 2 * pad), c["t"], bool(c.get("b")), f"cell-{r}-{i}")
-            if r < len(g["body"]) - 1:   # 行のあいだの細い罫線（束ねた軸の列の中は引かない）
+            if three and r == len(g["body"]) - 1:
+                rule(tops[r] + row_h[r], b.x, b.x + b.w, True, "bottom-rule", 2.0)
+            if r < len(g["body"]) - 1 and not three:   # 行のあいだの細い罫線（束ねた軸の列の中は引かない）
                 bottom = tops[r] + row_h[r]
                 x1 = b.x
                 nxt = g["body"][r + 1]
@@ -1388,11 +1394,15 @@ class Builder:
             return slide
 
         lab_box, tt_box = self.header(layout) if auto else (None, None)
+        no_title = bool(_p(node).get("no_title")) and not s["title"].strip()   # 題を置かない頁（概要など）
         title = self.title(slide, layout, phs, m, s["title"], sid, box=tt_box)
         head = s["layout"].get("header")  # 目次（章扉・目次）は章の名前の代わりに型の見出しを出す
         self.label(slide, lab_box, title, head or ch.get("name", ""), f"{sid}:header" if head else ch["id"])
         area = self.content_box(layout, title)
-        if lay != "message":
+        if no_title:   # 題の箱は消し、中身を題の位置から始める（罫線も引かない）
+            area = Box(area.x, title.top, area.w, area.y + area.h - title.top)
+            title.element.getparent().remove(title.element)
+        if lay != "message" and not no_title:
             self.rule(slide, title, sid)
             area = self.lead(slide, area, s)
 

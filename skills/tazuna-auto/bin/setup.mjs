@@ -183,7 +183,7 @@ export function todoText(answers, server, dir, ops, cronText) {
     L.push('```');
   } else if (a.schedule === 'manual') L.push(`- 当番を回すとき: \`${A} duty --dir ${dir}\` → \`${A} room --dir ${dir}\`（止まりは ${A} ops で見る）`);
   else L.push('- 定期実行は bootstrap の貼る文で AI が作る');
-  if (a.use === 'auto' && a.schedule === 'claude-ai') L.push('- 定期実行は**回のたびに新しいセッション**（create_new_session_on_fire）で動かし、モデルを必ず明示する: hub 当番は Sonnet・2 時間おき、秘書の写しと token-collect は Haiku、運用の点検・週のリサーチ・週の見直しは Sonnet。受け取り箱（inbox）も Haiku。続くセッションに毎回届く形は、文脈が太って料金が膨らむので使わない',
+  if (a.use === 'auto' && a.schedule === 'claude-ai') L.push('- 定期実行は**その役のスレッドに結び付けた続くセッション**で動かし、モデルは人がそのスレッドで 1 回切り替える（「モデルは Sonnet にして」）: hub 当番は Sonnet・毎時に起こし、重い仕事は偶数時だけ（奇数時は休みの回）、秘書の写しと token-collect は Haiku、運用の点検・週のリサーチ・週の見直しは Sonnet。受け取り箱（inbox）も Haiku。回のたびに新しいセッション（create_new_session_on_fire）は指定に関係なくプロジェクトのモデル（Opus）で動くので使わない。続くセッションは 1 時間より間をあけると読み直しの割引が切れるので、間引くときも毎時に起こして軽い回で終える（2026-12-16 トークン効率の研究: 毎回新しいセッションの定期実行は指定に関係なくプロジェクトのモデル（Opus）で動く。続くセッションは、起きる間隔が 1 時間を超えると読み直しの割引が切れて文脈の全部を書き直す）',
     `- トークンの集計: 毎日 1 回の定期実行「[Scheduled] P0 token-collect」（Haiku・新しいセッション・\`${dir}/ops/token-collect.md\`）が各セッションの料金と文脈を usage ブランチの claude.json に足し、ダッシュボードの Token に出す。週の見込みが brake_pct（既定 80%）を超えると全案件が「つかうな」になる。既定のトークン設定はだいじに（案件ごとにボタンで変える）。しきい値は room.json の usage（fat_tokens 200000・brake_pct 80・token_mode careful）`);
   if (a.dashboard === 'local') L.push(`- \`${A} serve --dir ${dir}\` を立てて ${dashUrl(a, s)} を開く（この PC だけ）`);
   if (a.dashboard === 'workstation') L.push(`- ワークステーションで \`${A} serve --dir ${dir} --host 0.0.0.0 --port ${s.port}\` を立てる`, `- ${dir}/setup.json の server.allow に開いてよい PC の IP を書く（空なら自分だけ）。server.name にワークステーションの名前を書くと URL が出る`, '- 社内の決まりで、その port を開けてよいかを先に確かめる（受け口に本人確認は無い。allow の IP だけが入れる）');
@@ -249,7 +249,7 @@ export const THREAD_RULES = (dir) => [
   '- 答えを受けて出す PR の題にはカードの id を書く',
   '- 役ごとの決まりは、プロジェクトの統括 `.claude/skills/tazuna-auto/roles/project-lead.md`・hub 当番と運用の点検 `' + dir + '/ops/*.md`・秘書 `.claude/skills/tazuna-auto/templates/secretary/duet.md` に書いてある。自分の役のファイルを最初に読む（ダッシュボードの ROLES に一覧）',
   `- 起動したら最初に \`node .claude/skills/tazuna-auto/bin/auto.mjs token-mode <自分の案件かスレッドの code> --dir ${dir}\` で今のトークン設定（ガンガン・だいじに・つかうな）を読み、そのとおりに動く（モデル・定期実行の間隔・まとめ方）。自分のセッション id（get_session）を自分のステータスの \`session\` に 1 回書く。文脈が 20 万トークンを超えたら、要点をステータスに書いて統括に新しいスレッドを頼む`,
-  '- スレッドの作り直し: 役で固定のスレッド（統括・受け取り箱・hub 当番）は同じ名前で定期的に作り直し、引き継ぎは記憶と hub の書類だけにする（受け取り箱は Haiku・hub 当番は Sonnet）。案件ごとのスレッドは PR が 1 つ済んだら閉じ、次の作業は新しいスレッドで。続くセッションを起こす間隔は 55 分以内（読み直しの割引が 1 時間で切れる）か、毎回まっさらにする。モデルは必ず指定する（空だと Opus）',
+  '- スレッドの作り直し: 役で固定のスレッド（統括・受け取り箱・hub 当番）は同じ名前で定期的に作り直し、引き継ぎは記憶と hub の書類だけにする（受け取り箱は Haiku・hub 当番は Sonnet）。案件ごとのスレッドは PR が 1 つ済んだら閉じ、次の作業は新しいスレッドで。続くセッションを起こす間隔は 55 分以内（読み直しの割引が 1 時間で切れる）。それより空くなら起きる回数を減らし、1 回に呼ぶ道具をまとめる。モデルは必ず指定する（空だと Opus）',
   '- 定期実行の名前は「[Scheduled] <プロジェクトの番号> <役の英語名>」にする（例「[Scheduled] P0 hub-duty」「[Scheduled] P0 secretary-copy」）。定期実行が立てたスレッドが、一覧でぱっと見で分かるように',
   '- 定期実行の続くスレッドの題名も同じ印「[Scheduled] <P> <役の英語名>」で始め、ステータスに `scheduled`（いつ起きるかの 1 行。例「7:40・18:40 JST」）を書く。ダッシュボードは「定期待ち」と出し、人の対応待ち（Action Required）に数えない',
   '',

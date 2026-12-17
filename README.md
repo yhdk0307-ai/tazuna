@@ -60,6 +60,7 @@ pip install -r tools/tazuna/docs/requirements.txt            # PPTX・Word を�
 | `skills/tazuna-auto/` | 長い調査・研究を AI が進め続ける型。人は条件ファイル（目的・制約・予算）だけを書き、統括が計画を自分で直す。分岐は戻す手間で進む・並行する・待つを選び、レポートはテーマごとに説明ページ（`tazuna-explain`）1 枚を育て、詳しい根拠は md に置く。ダッシュボード（`auto.mjs room`・手元で開く HTML）で人の番と各案件の今を見る。置き場所は `tazuna/hub/<テーマ>/` | Node 18+ |
 | `skills/tazuna-explain/` | 説明ページ。物語の順（概要 → 前提 → 中身）にカードを並べた HTML 1 枚。レポートから資料（deck.json）や論文調 Word へもつなぐ | Claude Code・Node 18+ |
 | `skills/tazuna-modeling/` | 物理モデルを試験データに合わせて組み、育てる進め方（式を足す・係数を決める・全データと比べる） | Claude Code |
+| `modeling/` | 表（CSV）から短い式を探す道具 `find_formula.py`（記号回帰。使うときだけ PySR を入れる）。進め方は `tazuna-modeling` §10 | Python 3.10+ |
 | `skills/tazuna-wording/` | 日本語の書き方。言い換え表（種の表＋リポジトリの `tazuna/wording.json`）で直し、書き終えたら残りを検索する（`bin/wording.mjs check / add`） | Claude Code・Node 18+ |
 | `install.mjs` | 使う側のリポジトリへ入れる・更新する | Node 18+ |
 | `export/` | このパッケージを作った書き出しスクリプトと明示リスト（参考。使う側では不要） | ― |

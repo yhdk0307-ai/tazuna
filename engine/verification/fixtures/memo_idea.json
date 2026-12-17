@@ -1,0 +1,60 @@
+{
+  "project": {
+    "id": "idea",
+    "title": "memo fixture",
+    "entry": "idea"
+  },
+  "diagrams": [
+    {
+      "meta": {
+        "projection": "flat",
+        "theme": "mono-light",
+        "grid": 20,
+        "id": "idea",
+        "title": "アイデア 2026-12-16"
+      },
+      "layout": {
+        "algorithm": "none"
+      },
+      "nodes": [
+        {
+          "id": "slide",
+          "type": "rect",
+          "label": "",
+          "x": 0,
+          "y": 0,
+          "w": 960,
+          "h": 540,
+          "layer": "base",
+          "style": {
+            "fill": "#ffffff",
+            "stroke": "#b8b8b8"
+          }
+        },
+        {
+          "id": "n1",
+          "type": "rect",
+          "label": "mae",
+          "x": 240,
+          "y": 160,
+          "w": 140,
+          "h": 70,
+          "layer": "base",
+          "style": {
+            "fill": "transparent"
+          }
+        }
+      ],
+      "edges": [],
+      "layers": [
+        {
+          "id": "base",
+          "label": "",
+          "z": 0,
+          "elevation": 0
+        }
+      ],
+      "groups": []
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 // JSON が単一の真実。ここで正規化したモデルを全レンダラ・エディタが共有する。
 
 export const NODE_TYPES = ['block', 'function', 'actor', 'db', 'server', 'device', 'note', 'pictogram', 'circle',
-  'rect', 'rounded', 'ellipse', 'diamond', 'triangle', 'text', 'ink', 'image'];   // §52 基本図形・§157 手描き線と画像
+  'rect', 'rounded', 'ellipse', 'diamond', 'triangle', 'callout', 'text', 'ink', 'image'];   // §52 基本図形・§157 手描き線と画像
 // 抽出器（bin/extract.mjs + rules）が付ける type 群。描画は block と同じだが、インスペクタの type
 // select がこれらを知らないと folder ノードを選んだとき先頭の 'block' が表示され、触ると block へ
 // 上書きされてしまう（G5 で報告した既知の落とし穴）。UI 用の語彙としてここで一元管理する。

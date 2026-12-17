@@ -14,12 +14,11 @@
       "project": "P0",
       "thread": "P0-10",
       "role": "hub-duty",
-      "cron": "16 */2 * * *",
+      "cron": "56 * * * *",
       "prompt": "ops/hub-duty.md",
       "what": "人の答えを拾って担当の印を付け、押したボタンのカードを決め、止まりを数え、main が変わっていれば配信する（決まった処理はスクリプト。AI は PR のマージだけ）",
       "seen": "patrol",
-      "max_gap_h": 5,
-      "new_session": true
+      "max_gap_h": 5
     },
     {
       "id": "morning",
@@ -42,7 +41,7 @@
       "role": "inbox",
       "cron": "CRON_TZ=Asia/Tokyo 40 7,18 * * *",
       "prompt": "ops/inbox.md",
-      "what": "自分宛て（人の答え・プロジェクト間の依頼・IDEA）を読んで実施する。起動用 URL（auto.mjs ring）で起こされるたびに新しいセッションで 1 回だけ起きて読み、答えを担当スレッドへ渡す。朝夕の定期の回は鍵の無い環境の保険",
+      "what": "自分宛て（人の答え・プロジェクト間の依頼・IDEA）を読んで実施する。受け取り箱専用のスレッド（Haiku）に結び付けて作り、起動用 URL（auto.mjs ring）で起こされるたびに 1 回だけ起きて読み、答えを担当スレッドへ渡す。朝夕の定期の回は鍵の無い環境の保険",
       "seen": "handoff",
       "max_gap_h": 14
     }

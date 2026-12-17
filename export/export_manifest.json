@@ -1,7 +1,7 @@
 {
   "_comment": "tazuna の公開パッケージに入れるものの明示リスト（export.mjs が読む）。ファイルは 1 件ずつ、フォルダは拾う名前（拡張子まで）と除外を明示する。** や拡張子なしの * は書けない。ここに無いものは公開リポジトリへ出ない。",
   "name": "tazuna",
-  "version": "1.52.2",
+  "version": "1.64.0",
   "license": { "from": "tools/tazuna/package/LICENSE", "to": "LICENSE" },
   "entries": [
     { "from": "tools/tazuna/package/README.md", "to": "README.md" },
@@ -20,6 +20,7 @@
     { "from": "tools/diagram_engine/icons_build.mjs", "to": "engine/icons_build.mjs" },
     { "from": "tools/diagram_engine/icon_pack_selection.json", "to": "engine/icon_pack_selection.json" },
     { "from": "tools/diagram_engine/interactive/index.html", "to": "engine/interactive/index.html" },
+    { "from": "tools/diagram_engine/interactive/memo.js", "to": "engine/interactive/memo.js" },
     {
       "from": "tools/diagram_engine/src", "to": "engine/src",
       "include": ["*.js", "*.css", "renderers/*.js"],
@@ -93,6 +94,12 @@
                   "tests/samples/py/shop/*.py", "tests/samples/solver/heat/*.py", "tests/samples/robot/*.xml", "tests/samples/robot/face_bot/*.py", "tests/samples/c/*.c", "tests/samples/c/*.h", "tests/samples/js/*.mjs",
                   "tests/samples/tricky/*.c", "tests/samples/tricky/*.mjs",
                   "tests/samples/vba/*.bas", "tests/samples/vba/*.cls"],
+      "exclude": []
+    },
+
+    {
+      "from": "tools/tazuna/modeling", "to": "modeling",
+      "include": ["*.py", "*.md", "tests/*.py", "examples/*.json", "examples/*.csv"],
       "exclude": []
     },
 

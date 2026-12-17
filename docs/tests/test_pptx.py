@@ -822,6 +822,28 @@ class PptxParts(unittest.TestCase):
         self.assertIn("tz:f_trial:legend-ball-1", names)
 
 
+    def test_three_line_table(self):
+        """data.rules = "three" は三線表: 上・見出しの下・下の 3 本だけ（行のあいだの線なし）。文字は箱のまま（人が直せる）。widths で列の幅。"""
+        import part_draw
+        raw = deck_model.load_json(SAMPLE)
+        nodes = {n["id"]: n for n in raw["graph"]["nodes"]}
+        data = {"label_head": "モデル", "cols": ["出力", "電圧"], "rules": "three", "widths": [0.5, 0.25, 0.25], "rows": [
+            {"label": "一定", "cells": ["表せない", "表せない"]}, {"label": "補正あり", "cells": ["表せる", "表せる"]}]}
+        nodes["f_hours"]["props"].update(part="axis_table", data=data)
+        self.assertEqual(part_draw.grid("axis_table", data)["widths"], [0.5, 0.25, 0.25])
+        self.assertIn("pt-three", part_draw.html("axis_table", data))
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "deck.json"
+            p.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
+            with redirect_stdout(io.StringIO()):
+                code, _, _ = build.build(p, Path(t) / "o", config=None, pptx=True, log=lambda *a: None)
+            self.assertEqual(code, 0)
+            from pptx import Presentation
+            names = {sh.name: sh for sl in Presentation(Path(t) / "o" / "deck.pptx").slides for sh in sl.shapes}
+        rules = sorted(n for n in names if n.startswith("tz:f_hours:") and "rule" in n)
+        self.assertEqual(rules, ["tz:f_hours:bottom-rule", "tz:f_hours:head-rule", "tz:f_hours:top-rule"])
+        self.assertTrue({"表せない", "補正あり"} <= {sh.text_frame.text for sh in names.values() if sh.has_text_frame})
+
     def test_chevrons_and_gantt(self):
         from pptx.enum.shapes import MSO_SHAPE
         raw = deck_model.load_json(SAMPLE)

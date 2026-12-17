@@ -288,7 +288,10 @@ export function parseReply(text) {
   // 見出しは「## 直したい所」（旧い記録の見出しも読む。語は人の別アプリの名前なので、書かずにコード値で持つ）
   const pens = (/## (?:直したい所|\u8d64\u30da\u30f3)\n([\s\S]*?)(\n## |$)/.exec(text) || [])[1] || '';
   const note = ((/## ひとこと\n([\s\S]*)$/.exec(text) || [])[1] || '').trim();
-  return { note: note === 'なし' ? '' : note, id: g('explain'), rating: g('rating'), stage: g('stage') === '-' ? null : g('stage') || null, heard: g('heard') || null, seconds: Number(g('seconds')) || null, pens: pens.split('\n').filter((l) => /^- \[/.test(l)).length };
+  // card・quiz・quiz_miss・opened・l3 は 2026-12-13 から（depth_fit Q2）。古い記録には無いので null
+  const list = (k) => { const v = g(k); return v == null ? null : v === '-' ? [] : v.split(',').map((x) => x.trim()).filter(Boolean); };
+  const qz = /^(\d+)\/(\d+)$/.exec(g('quiz') || '');
+  return { note: note === 'なし' ? '' : note, id: g('explain'), rating: g('rating'), stage: g('stage') === '-' ? null : g('stage') || null, card: g('card') === '-' ? null : g('card') || null, quiz: qz ? { ok: Number(qz[1]), of: Number(qz[2]) } : null, quiz_miss: list('quiz_miss')?.map(Number) ?? null, opened: list('opened'), l3: g('l3') == null ? null : Number(g('l3')) || 0, heard: g('heard') || null, seconds: Number(g('seconds')) || null, pens: pens.split('\n').filter((l) => /^- \[/.test(l)).length };
 }
 // レポートへの直し（並び・直し・AI に直させる・メモ・新しいカード）。ページの「AI に送る」が送る 1 通を読む。
 // 題の行は「# レポートへの直し: 題」（旧い記録の題の行も読む）
@@ -316,7 +319,12 @@ export function stats(log) {
   const fresh = unclear.filter((r) => String(r.date || '') > since);
   const fb = {}; for (const r of fresh) if (r.stage) fb[r.stage] = (fb[r.stage] || 0) + 1;
   const card = fresh.length >= 2 || Object.values(fb).some((n) => n >= 2);
-  return { packs: packs.length, passed, rated: rs.length, good, unclear: unclear.length, byStage, pens, card };
+  // どのカードで分からなくなったか・確認問の正答・どこまで降りたか（2026-12-13 から。記録の無い古い評価は数えない）
+  const byCard = {}; for (const r of unclear) if (r.card) byCard[r.card] = (byCard[r.card] || 0) + 1;
+  const qz = rs.filter((r) => r.quiz); const quiz = { rated: qz.length, ok: qz.reduce((a, r) => a + r.quiz.ok, 0), of: qz.reduce((a, r) => a + r.quiz.of, 0) };
+  const qmiss = {}; for (const r of qz) for (const n of r.quiz_miss || []) qmiss[n] = (qmiss[n] || 0) + 1;
+  const dr = rs.filter((r) => Array.isArray(r.opened)); const depth = { rated: dr.length, opened: dr.reduce((a, r) => a + r.opened.length, 0), l3: dr.reduce((a, r) => a + (r.l3 || 0), 0) };
+  return { packs: packs.length, passed, rated: rs.length, good, unclear: unclear.length, byStage, byCard, quiz, qmiss, depth, pens, card };
 }
 
 // ---- CLI ----
@@ -389,7 +397,7 @@ if (isMain) {
       if (seen.has(p)) continue;
       const r = parseReply(git('show', `${ref}:${p}`)); if (!r.id || !r.rating) continue;
       // 送るボタンの二度押しは 1 件に数える（同じ説明・同じ評価・同じ段・同じ文）
-      if ((log.ratings || []).some((x) => x.id === r.id && x.rating === r.rating && x.stage === r.stage && (x.note || '') === r.note && x.pens === r.pens)) { seen.add(p); continue; }
+      if ((log.ratings || []).some((x) => x.id === r.id && x.rating === r.rating && x.stage === r.stage && (x.card || null) === r.card && (x.note || '') === r.note && x.pens === r.pens)) { seen.add(p); continue; }
       const m = /(\d{4})(\d{2})(\d{2})T/.exec(basename(p));
       (log.ratings ||= []).push({ ...r, date: m ? `${m[1]}-${m[2]}-${m[3]}` : '', file: p }); added++;
     }
@@ -398,7 +406,7 @@ if (isMain) {
     const logf = opt('--log'); if (!logf) { console.error('--log が要る'); process.exit(2); }
     const lg = loadLog(logf); const s = stats(lg);
     if (rest.includes('--json')) console.log(JSON.stringify(s));
-    else console.log(`説明 ${s.packs} 件（検査合格 ${s.passed}）　評価 ${s.rated} 件: 分かった ${s.good}・分かりにくい ${s.unclear}${Object.keys(s.byStage).length ? `（${Object.entries(s.byStage).map(([k, v]) => `${k} ${v}`).join('・')}）` : ''}　直したい所 ${s.pens} 件　レポートへの直し ${(lg.edits || []).length} 通（未対応 ${(lg.edits || []).filter((e) => !e.done).length}）${s.card ? '\n→ 決まりを直すカードを出す時（SKILL.md「直し続ける」）' : ''}`);
+    else console.log(`説明 ${s.packs} 件（検査合格 ${s.passed}）　評価 ${s.rated} 件: 分かった ${s.good}・分かりにくい ${s.unclear}${Object.keys(s.byStage).length ? `（${Object.entries(s.byStage).map(([k, v]) => `${k} ${v}`).join('・')}）` : ''}${Object.keys(s.byCard).length ? `　分かりにくいカード: ${Object.entries(s.byCard).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join('・')}` : ''}${s.quiz.rated ? `　確認問 ${s.quiz.ok}/${s.quiz.of}（${s.quiz.rated} 件${Object.keys(s.qmiss).length ? `・外れ ${Object.entries(s.qmiss).map(([k, v]) => `問${k} ${v}`).join('・')}` : ''}）` : ''}${s.depth.rated ? `　詳しくを開いた ${s.depth.opened}・リンク ${s.depth.l3}（${s.depth.rated} 件）` : ''}　直したい所 ${s.pens} 件　レポートへの直し ${(lg.edits || []).length} 通（未対応 ${(lg.edits || []).filter((e) => !e.done).length}）${s.card ? '\n→ 決まりを直すカードを出す時（SKILL.md「直し続ける」）' : ''}`);
   } else {
     console.error('usage: explain.mjs check|build|collect|stats …'); process.exit(2);
   }

@@ -54,10 +54,10 @@ FIG_SOURCES = {"screenshot": "実物のスクショ", "photo": "写真", "genera
 
 WARNING_LEVELS = {
     "W_TODO": "要対応", "W_TITLE_MISSING": "要対応", "W_COLUMNS": "要対応", "W_TIME": "要対応",
-    "W_TITLE_LONG": "確認", "W_LEAD_LONG": "確認", "W_BODY_COUNT": "確認", "W_BODY_LONG": "確認", "W_COLUMN_HEAD_LONG": "確認",
+    "W_TITLE_LONG": "確認", "W_LEAD_LONG": "確認", "W_LEAD_LABEL": "確認", "W_TITLE_ACTION": "確認", "W_BODY_COUNT": "確認", "W_BODY_LONG": "確認", "W_COLUMN_HEAD_LONG": "確認",
     "W_NOTES_LONG": "確認", "W_NO_FIGURE": "確認", "W_NO_SOURCE": "確認", "W_EMPTY_CHAPTER": "確認", "W_SECTION": "確認", "W_SECTION_MISSING": "確認", "W_NO_FROM": "確認",
     "W_UNUSED_EVIDENCE": "参考", "W_TREE_DEEP": "参考", "W_STAGE_MISSING": "参考",
-    "W_SCRIPT_TIME": "要対応", "W_TREE_DRIFT": "確認", "W_CAPTION_DUP": "確認",
+    "W_SCRIPT_TIME": "要対応", "W_TREE_DRIFT": "確認", "W_CAPTION_DUP": "確認", "W_CAPTION_ROLE": "確認", "W_FORM_KIND": "確認", "W_MARK_FIGURE": "確認",
     "W_MULTI_SENTENCE": "確認", "W_TRAILING_PERIOD": "参考", "W_TITLE_DESU_MASU": "確認", "W_CALLOUT_BAND": "確認", "W_PART_UNKNOWN": "要対応", "W_PART_DATA": "要対応",
     "W_HUMAN_CHANGED": "確認",
     "W_EMPTY_BULLET": "確認", "W_WORDING": "確認",
@@ -66,9 +66,18 @@ WARNING_LEVELS = {
 }
 # 文の終わり（後ろにまだ文字が続くもの）。1 項目に何文あるかを数える
 # タイトルの です／ます止め（コンサル資料の規約）
+# 題の主文が「何をしたか」で終わる（作業の報告）。題は読み手が何を信じればよいか（主張）を書く
+TITLE_ACTION_RE = re.compile(r"(評価|比較|検討|同定|分析|検証|実施|調査|整理|測定|算出|導出)(した|する|を行った|を行う|を実施した)$|(表す|示す|求めた|調べた|行った|まとめた)$")
+LEAD_LABEL_RE = re.compile(r"^\s*(なぜ|何故|理由|結論|根拠|ポイント|要点)\s*[:：]")
 DESU_MASU_RE = re.compile(r"(です|ます|でした|ました|ません|でしょう)[。！？!?]?$")
 SENTENCE_END_RE = re.compile(r"[。！？!?](?=\s*\S)")
 DRIFT_MIN = 0.1         # 根拠の言葉（2 文字の組）がこの割合より少ししか題に無ければ W_TREE_DRIFT
+# イラスト・写真・ダイアグラムの注に書いてよいこと: イメージ・例であること、出典。書くことが無ければ注は出さない（props.caption: ""）
+CAPTION_NOTE_RE = re.compile(r"イメージ|例|模式|概念|出典|引用|提供|撮影|※|©|\(c\)", re.I)
+CAPTION_ROLE_TYPES = ("イラスト", "写真", "ダイアグラム")
+# 主張の種類（slide の props.says）→ 合う図の種類。形は木の頁の主張で決まる（量ならグラフ・比べるなら表・順番なら流れ図・形なら絵・結論は文だけ）
+SAYS_FORMS = {"量": ("グラフ",), "比較": ("表",), "手順": ("ダイアグラム",), "構造": ("ダイアグラム", "イラスト"), "形": ("イラスト", "写真"), "結論": ()}
+MARK_RE = re.compile(r"^\s*[❶-❿①-⑩]")
 CAPTION_DUP_MIN = 0.8   # 注釈の言葉がこの割合以上 本文・図の中の 1 つの文にあれば W_CAPTION_DUP
 CAPTION_DUP_CHARS = 12  # これより短い注釈（図の名前）は見ない
 # 研究の説明の作法（tazuna-docs/RESEARCH.md）の検査。型の rules に挙げたものだけ効く
@@ -736,9 +745,14 @@ def plan(raw, typedef):
         if "no_callout_band" in rules and s["callout"]:
             warn("W_CALLOUT_BAND", sid, sid, "下部の結論の行（まとめ）があります（結論はタイトルに書く）")
         if not s["title"].strip():
-            warn("W_TITLE_MISSING", sid, sid, "アクションタイトルがありません")
+            if not props(s["node"]).get("no_title"):   # 概要の頁など題を置かない頁は props.no_title: true
+                warn("W_TITLE_MISSING", sid, sid, "アクションタイトルがありません（題を置かない頁は props.no_title: true）")
         elif chars(s["title"]) > lim.get("title_chars", 10**9):
             warn("W_TITLE_LONG", sid, sid, f"タイトルが {chars(s['title'])} 字です（上限 {lim['title_chars']} 字）")
+        if s["title"].strip() and props(s["node"]).get("layout") != "cover" and TITLE_ACTION_RE.search(s["title"].strip().rstrip("。．.")):
+            warn("W_TITLE_ACTION", sid, sid, "題が「評価した」「比較した」「表す」のような作業の動詞で終わっています（何をしたかでなく、読み手が何を信じればよいかを書く）")
+        if s["lead"] and LEAD_LABEL_RE.match(s["lead"]):
+            warn("W_LEAD_LABEL", sid, sid, "題の下の行が「なぜ:」「結論:」のようなラベルで始まっています（題と役割がダブる。題を単独で通る一文にし、この行は外す）")
         if s["lead"] and chars(s["lead"]) > lim.get("lead_chars", 10**9):
             warn("W_LEAD_LONG", sid, sid, f"結論の行が {chars(s['lead'])} 字です（上限 {lim['lead_chars']} 字）")
         groups = s["columns"] if lay.get("limit_scope") == "column" else [s["body"]]
@@ -823,6 +837,23 @@ def plan(raw, typedef):
             texts = [t.get("name") or "" for t in s["body"]] + [x for x in _strings(props(f).get("data")) if chars(x) >= 6]
             if chars(cap) >= CAPTION_DUP_CHARS and any(overlap(cap, x) >= CAPTION_DUP_MIN for x in texts):
                 warn("W_CAPTION_DUP", f["id"], sid, "図の注釈が図・本文と同じことを書いています（注釈は出典・注意書きなど図に無い情報だけ。無ければ消す）")
+        for f in s["figures"]:
+            fp = props(f)
+            cap = caption_of(f).strip()
+            single = len(s["figures"]) == 1 and fp.get("column") is None and not props(s["node"]).get("figure_grid")   # 列の頭・格子の絵の下の言葉は見出しなので見ない
+            if single and cap and fp.get("image") and fp.get("figure_type") in CAPTION_ROLE_TYPES and not CAPTION_NOTE_RE.search(cap):
+                warn("W_CAPTION_ROLE", f["id"], sid, f"{fp.get('figure_type')}の注「{cap}」は図の説明になっています（注に書くのは、イメージ・例であることと出典だけ。無ければ props.caption を空に）")
+        says = props(s["node"]).get("says")
+        ftypes = [props(f).get("figure_type") for f in s["figures"]]
+        if says is not None:
+            if says not in SAYS_FORMS:
+                warn("W_FORM_KIND", sid, sid, f"主張の種類「{says}」が分かりません（量・比較・手順・構造・形・結論のどれか）")
+            elif not SAYS_FORMS[says] and ftypes:
+                warn("W_FORM_KIND", sid, sid, f"主張の種類が「結論」なのに図があります（一つの結論は文だけで足りる）")
+            elif SAYS_FORMS[says] and not any(t in SAYS_FORMS[says] for t in ftypes):
+                warn("W_FORM_KIND", sid, sid, f"主張の種類「{says}」には{'・'.join(SAYS_FORMS[says])}が合います（今は {'・'.join(t or '?' for t in ftypes) or '図なし'}）")
+        if ftypes and "グラフ" not in ftypes and any(MARK_RE.match(t.get("name") or "") for t in s["body"]):
+            warn("W_MARK_FIGURE", sid, sid, "グラフの無い頁の本文に ❶ が付いています（印はグラフの中の場所を指すときだけ。図と表には付けない）")
         minutes = props(s["node"]).get("minutes")
         rate = lim.get("notes_chars_per_minute")
         spoken = chars(s["notes_text"]) + sum(chars(t.get("name")) for t in s["notes"])
