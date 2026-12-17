@@ -349,6 +349,8 @@ def slide_html(s, plan, total):
     sec = (f'<p class="s-sec" data-id="{sid}" data-part="header">{esc(head)}</p>' if head
            else f'<p class="s-sec" data-id="{esc(ch["id"])}">{rich(ch.get("name"))}</p>')
     title = f'<h2 class="s-title" data-id="{sid}" data-part="title">{rich(s["title"])}</h2>'
+    if p_(node).get("no_title") and not s["title"].strip():  # 題を置かない頁（概要など）: 題の行と罫線を出さない
+        title = ""
     if s.get("lead") and lay != "cover":  # 結論 1 行（型 research）。題の罫線のすぐ下
         title += f'<p class="s-lead" data-id="{sid}" data-part="lead">{rich(s["lead"])}</p>'
     foot = ""  # フッター（資料の題・番号）は描かない。会社のスライドマスタが出す（PPTX と同じ）。番号は発表ビューの HUD
@@ -630,6 +632,7 @@ def build_present(plan, theme, deck_path=None):
             '<div class="tz-edge l"><button type="button" data-dir="prev" aria-label="前へ">◁</button></div>'
             '<div class="tz-edge r"><button type="button" data-dir="next" aria-label="次へ">▷</button></div>')
     body += "\n" + page_edit.data_script(plan, deck_path, present=True)
+    body += page_edit.memo_tag(plan.get("tool_link"), f"page:{deck_path or 'deck.json'}", "slide", bottom=56)   # 手描きメモ（スライドの枠つき・保存先はこのスライド）
     return _page(plan["deck"].get("name", ""), theme, NAV_CSS + PRESENT_CSS + page_edit.EDIT_CSS + page_edit.EDIT_PRESENT_CSS, body,
                  page_edit.EDIT_JS + PRESENT_JS)
 
@@ -831,6 +834,8 @@ def build_review(plan, theme, deck_path=None):
                        f'<div class="rv-side"><p class="rv-meta"><b>{esc(a["no"])}</b> ・ 本編 <a href="#s{src["no"]}">{src["no"]} 枚目</a> から</p></div></article>')
     out.append("</div>")
     out.append(page_edit.data_script(plan, deck_path))
+    if plan.get("tool_link"):   # 手描きメモ（スライドの枠つき・保存先はこのスライド）
+        out.append(page_edit.memo_tag(plan["tool_link"], f"page:{deck_path or 'deck.json'}", "slide"))
     return _page(f'{deck.get("name", "")}（確認）', theme, NAV_CSS + REVIEW_CSS + page_edit.EDIT_CSS + fresh_eye.FRESH_CSS, "\n".join(out),
                  page_edit.EDIT_JS + fresh_eye.FRESH_JS)
 

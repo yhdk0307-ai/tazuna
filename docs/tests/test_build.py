@@ -717,6 +717,45 @@ class ThreeColumns(unittest.TestCase):
         d = {"categories": ["前", "後"], "series": [{"label": "A", "values": [7, 4]}, {"label": "B", "values": [3, 6]}], "show_values": False}
         self.assertEqual([t["t"] for t in part_draw.chart("stacked_bar", d)["texts"]], ["前", "後"])   # 棒の名前だけ
 
+    def test_caption_role_only_notes(self):
+        """画像のある 1 枚の図の注が図の説明なら W_CAPTION_ROLE。「イメージ」や出典、空の注には出ない。"""
+        def put(name, caption=None):
+            def m(raw):
+                f = node_of(raw, "f_arch"); f["name"] = name; f["props"]["image"] = "figures/x.png"
+                if caption is not None: f["props"]["caption"] = caption
+            return m
+        codes = lambda plan: {(x["code"], x["id"]) for x in plan["warnings"]}
+        self.assertIn(("W_CAPTION_ROLE", "f_arch"), codes(build_variant(put("下書き画面"))[0]))
+        self.assertNotIn(("W_CAPTION_ROLE", "f_arch"), codes(build_variant(put("下書き画面", "※ イメージ"))[0]))
+        self.assertNotIn(("W_CAPTION_ROLE", "f_arch"), codes(build_variant(put("下書き画面", ""))[0]))
+
+    def test_form_kind_and_mark(self):
+        """主張の種類 says と図の種類が合わなければ W_FORM_KIND。図・表だけの頁の本文の ❶ は W_MARK_FIGURE。"""
+        codes = lambda plan: {(x["code"], x["id"]) for x in plan["warnings"]}
+        sid = next(e["from"] for e in deck_model.load_json(SAMPLE)["graph"]["edges"] if e["to"] == "f_arch")
+        def put(says, ftype="ダイアグラム", mark=False):
+            def m(raw):
+                node_of(raw, sid)["props"]["says"] = says
+                node_of(raw, "f_arch")["props"]["figure_type"] = ftype
+                if mark:
+                    t = next(node_of(raw, e["to"]) for e in raw["graph"]["edges"] if e["from"] == sid and node_of(raw, e["to"])["props"].get("kind") == "text")
+                    t["name"] = "❶ " + t["name"]
+            return m
+        self.assertIn(("W_FORM_KIND", sid), codes(build_variant(put("比較"))[0]))
+        self.assertNotIn(("W_FORM_KIND", sid), codes(build_variant(put("比較", "表"))[0]))
+        self.assertNotIn(("W_FORM_KIND", sid), codes(build_variant(put("手順"))[0]))
+        self.assertIn(("W_MARK_FIGURE", sid), codes(build_variant(put("手順", mark=True))[0]))
+        self.assertNotIn(("W_MARK_FIGURE", sid), codes(build_variant(put("量", "グラフ", mark=True))[0]))
+
+    def test_title_action_warns_work_verb(self):
+        """題が作業の動詞（比較した・表す）で終わると W_TITLE_ACTION。主張の題・表紙には出ない。"""
+        plan, _ = build_variant(lambda raw: node_of(raw, "s12").update(name="3 つの方式を比較した"))
+        w = {(x["code"], x["id"]) for x in plan["warnings"]}
+        self.assertIn(("W_TITLE_ACTION", "s12"), w)
+        self.assertNotIn("W_TITLE_ACTION", {c for c, _ in w if _ != "s12"})
+        plan2, _ = build_variant(lambda raw: node_of(raw, "s12").update(name="自動化で週次の集計は半日早く終わる"))
+        self.assertNotIn("W_TITLE_ACTION", {x["code"] for x in plan2["warnings"]})
+
     def test_consult_type_rules_and_theme(self):
         """種類 consult: タイトル 40 字・です／ます止め・下部の結論の行に警告。見出しは明朝（型の theme）。技術プレゼンには出ない。"""
         def consult(raw):

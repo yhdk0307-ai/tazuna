@@ -1046,3 +1046,69 @@ g[data-kind="node"] .de-node-shape.de-imp-3:not(.de-selected) { stroke-width: 3.
 /* §159 埋め込み（?embed=1）: 中央の図とツアーの吹き出しだけ。メニュー・左右の窓・つまみ・状態行・説明帯は出さない */
 .de-embed .de-header, .de-embed .de-sidebar, .de-embed .de-hsplit, .de-embed .de-jsonpanel,
 .de-embed .de-status, .de-embed .de-infobar, .de-embed .de-solobar { display: none !important; }
+/* §162 メモの表示（?memo=1）: 描く道具（上）と保存（下）だけ。メニュー・左右の窓・状態行は出さない。色と形は図ツールのボタンと同じ */
+.de-memo .de-header, .de-memo .de-sidebar, .de-memo .de-hsplit, .de-memo .de-jsonpanel,
+.de-memo .de-status, .de-memo .de-infobar, .de-memo .de-solobar { display: none !important; }
+.de-memo .de-tip { display: none !important; }   /* §163 メモでは箱の種類の小窓を出さない（描く邪魔） */
+.de-memo { position: relative; }
+/* 地は発表ビューと同じ（スライドの外は 1 色・光のむらと方眼は出さない） */
+.de-app.de-memo, .de-memo .de-body, .de-memo .de-body .de-viewport, .de-memo .de-body.de-float .de-viewport { background: #F7F6F3 !important; --de-grid: transparent; }
+.de-memo .de-body .de-canvas { background: transparent !important; }
+.de-memobar, .de-memofoot { flex: 0 0 auto; margin: 8px; z-index: 30; display: flex; align-items: center; gap: 6px; padding: 6px; background: var(--de-panel); border: 1px solid var(--de-soft); border-radius: 8px; box-shadow: var(--de-shadow); font-family: var(--de-font); }
+.de-memobar { flex-wrap: wrap; margin-bottom: 0; }
+.de-memofoot { margin-top: 0; }
+.de-memo-gap { flex: 1 1 8px; }
+.de-memo-btn { min-width: 40px; height: 40px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--de-soft); background: var(--de-fill); color: var(--de-ink); border-radius: 6px; font-size: 13px; font-family: var(--de-font); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; touch-action: manipulation; }
+.de-memo-btn:hover { border-color: var(--de-ink); }
+.de-memo-btn[aria-pressed="true"] { background: var(--de-ink); color: var(--de-bg); border-color: var(--de-ink); }
+.de-memo-btn.wide { padding: 0 14px; white-space: nowrap; }
+.de-memo-btn.primary { background: var(--de-accent); border-color: var(--de-accent); color: #fff; font-weight: 600; }
+.de-memo-said { position: absolute; left: 50%; bottom: 68px; transform: translateX(-50%); z-index: 30; padding: 6px 12px; border-radius: 6px; background: var(--de-ink); color: var(--de-bg); font: 13px var(--de-font); max-width: 90%; }
+.de-memo-said:empty { display: none; }
+/* §163 選んだものの帯（描く場所の上に浮かぶ）と、道具の小さな選び窓 */
+.de-memosel { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 31; display: flex; gap: 4px; padding: 4px; max-width: calc(100% - 12px); box-sizing: border-box; overflow-x: auto; background: var(--de-panel); border: 1px solid var(--de-soft); border-radius: 8px; box-shadow: var(--de-shadow); }
+.de-memosel[hidden], .de-memosel .de-memo-btn[hidden] { display: none; }
+.de-memosel .de-memo-btn, .de-memo-pop .de-memo-btn { flex: 0 0 auto; min-width: 34px; width: 34px; height: 34px; padding: 0; }
+.de-memo-pop { position: absolute; z-index: 40; display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; max-width: 200px; background: var(--de-panel); border: 1px solid var(--de-soft); border-radius: 8px; box-shadow: var(--de-shadow); }
+.de-memo-ai { position: absolute; left: 8px; bottom: 8px; z-index: 32; width: min(420px, calc(100% - 16px)); box-sizing: border-box; padding: 8px; display: flex; flex-direction: column; gap: 6px; background: var(--de-panel); border: 1px solid var(--de-soft); border-radius: 8px; box-shadow: var(--de-shadow); }
+.de-memo-ai[hidden], .de-memo-ai [hidden] { display: none !important; }
+.de-memo-ai textarea { width: 100%; box-sizing: border-box; resize: vertical; font: 14px/1.5 inherit; padding: 6px 8px; border: 1px solid var(--de-soft); border-radius: 6px; background: #fff; color: #1c1c1c; }
+.de-memo-ai-hint { font-size: 12px; opacity: .7; }
+.de-memo-ai-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.de-memo-ai-row .de-memo-btn.wide { width: auto; min-width: 64px; height: 34px; padding: 0 12px; }
+.de-memo-ai-said { font-size: 12px; flex: 1 1 160px; }
+.de-memo-ai-said.bad { color: #b3261e; }
+.de-memo-sw { display: block; width: 18px; height: 18px; border-radius: 50%; border: 1px solid #8a8a8a; }
+.de-memo-sw.none { background: linear-gradient(135deg, transparent 45%, #d0342c 45%, #d0342c 55%, transparent 55%); }
+.de-memo-said.bad { background: #b3261e; color: #fff; }
+.de-memo .de-pen-on .de-viewport, .de-memo .de-pen-on svg { touch-action: none; cursor: crosshair; }
+.de-memo g[data-kind="node"].de-faded, .de-memo g[data-kind="edge"].de-faded { opacity: 1; }   /* メモでは選んでも他を薄くしない */
+.de-memo-btn svg { flex: 0 0 auto; }
+.de-memo-btn.has-icon svg, .de-memo-s { display: none; }
+/* 携帯（縦）: 道具 9 つを 1 行に等分。下の列は 閉じる・コピーを絵に、保存を短い字にして 1 行に収める */
+@media (max-width: 560px) {
+  .de-memobar, .de-memofoot { margin: 6px; padding: 4px; gap: 4px; flex-wrap: nowrap; }
+  .de-memobar { margin-bottom: 0; } .de-memofoot { margin-top: 0; }
+  .de-memobar .de-memo-btn { flex: 1 1 0; min-width: 0; height: 36px; padding: 0; }
+  .de-memofoot .de-memo-btn { min-width: 34px; height: 36px; padding: 0 4px; flex: 0 0 auto; }
+  .de-memofoot .de-memo-btn.wide { padding: 0 8px; }
+  .de-memo-btn svg { width: 18px; height: 18px; }
+  .de-memo-btn.has-icon svg { display: block; } .de-memo-btn.has-icon .de-memo-l { display: none; }
+  .de-memo-btn.has-short .de-memo-l { display: none; } .de-memo-btn.has-short .de-memo-s { display: inline; }
+}
+/* 携帯（横）: 高さが足りないので、道具を左の縦 2 列・保存などを右の縦 1 列にして、まん中を全部描く場所にする */
+@media (orientation: landscape) and (max-height: 500px) {
+  .de-app.de-memo { flex-direction: row; }
+  .de-memobar, .de-memofoot { margin: 6px; padding: 4px; gap: 4px; align-self: stretch; }
+  .de-memobar { margin-right: 0; display: grid; grid-template-columns: repeat(2, 36px); grid-auto-rows: 36px; align-content: start; }
+  .de-memofoot { margin-left: 0; flex-direction: column; flex-wrap: wrap; align-items: stretch; align-content: start; }
+  .de-memobar .de-memo-btn, .de-memofoot .de-memo-btn { min-width: 36px; height: 34px; padding: 0 6px; flex: 0 0 auto; }
+  .de-memobar .de-memo-btn { width: 36px; height: 36px; padding: 0; }
+  .de-memo-btn svg { width: 18px; height: 18px; }
+  .de-memo-btn.has-icon svg { display: block; } .de-memo-btn.has-icon .de-memo-l { display: none; }
+  .de-memo-btn.has-short .de-memo-l { display: none; } .de-memo-btn.has-short .de-memo-s { display: inline; }
+  .de-memo-said { bottom: 10px; }
+  .de-memo-ai { left: 6px; bottom: 6px; width: min(270px, 42%); padding: 6px; gap: 4px; }
+  .de-memo-ai:has([data-role="memo-ai-yes"]:not([hidden])) :is(.de-memo-ai-hint, .de-memo-ai-say) { display: none; }
+  .de-memo-ai textarea { font-size: 13px; }
+}

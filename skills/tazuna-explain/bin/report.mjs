@@ -46,6 +46,9 @@ const inl = (t) => {
 };
 
 // ---- 検査 ----
+// 確認問の正解の番号（0 から）。answer は選択肢の文か番号。合わなければ -1
+export function quizAnswer(x) { const ch = arr(x?.choices).map(String); if (typeof x?.answer === 'number') return Number.isInteger(x.answer) && x.answer >= 0 && x.answer < ch.length ? x.answer : -1; return ch.indexOf(String(x?.answer ?? '')); }
+const quizHtml = (qz) => (qz.length ? `<div class="quiz"><b>確認問</b>${qz.map((x, k) => `<fieldset data-q="${k}" data-a="${quizAnswer(x)}"><legend>${k + 1}. ${inl(String(x.q))}</legend>${arr(x.choices).map((c, j) => `<label><input type="radio" name="q${k}" value="${j}"> ${inl(String(c))}</label>`).join('')}</fieldset>`).join('')}</div>` : '');
 export function checkReport(script, { base = '.', root = '.' } = {}) {
   const errors = []; const warnings = [];
   if (!script?.id || !/^[\w.-]+$/.test(String(script.id))) errors.push('id は英数字・_・-・. で書く（記録と返事のフォルダ名になる）');
@@ -58,6 +61,13 @@ export function checkReport(script, { base = '.', root = '.' } = {}) {
     pts.forEach((p) => { if (plain(p).length > REPORT_LIMITS.point) errors.push(`① 概要の ${name}: 1 行 ${REPORT_LIMITS.point} 字まで（「${plain(p).slice(0, 16)}…」${plain(p).length} 字）。数秒で読める短さにする`); });
   }
   if (!OV.some(([k]) => arr(ov[k]).some((p) => /\*\*[^*]+\*\*/.test(p)))) errors.push('① 概要に重要語のハイライト（**語**）が 1 つも無い');
+  // 確認問（quiz: [{ q, choices, answer }]・2〜3 問。answer は正しい選択肢の文か、0 から数えた番号）。評価カードに出し、何問合ったかを記録に残す（2026-12-13 depth_fit Q2）
+  if (script?.quiz !== undefined) {
+    const qz = arr(script.quiz);
+    if (!Array.isArray(script.quiz)) errors.push('quiz は [{ q, choices, answer }] の配列で書く');
+    else if (qz.length < 2 || qz.length > 3) warnings.push(`quiz は 2〜3 問にする（いま ${qz.length} 問）`);
+    qz.forEach((x, k) => { if (!x?.q) errors.push(`quiz ${k + 1}: q（問い）が無い`); const ch = arr(x?.choices); if (ch.length < 2) errors.push(`quiz ${k + 1}: choices は 2 つ以上`); if (quizAnswer(x) < 0) errors.push(`quiz ${k + 1}: answer が choices のどれでもない（選択肢の文か 0 から数えた番号）`); });
+  }
   // 人が直した文（script.human = { 場所: 文のハッシュ }）を AI が書き換えていないか（2026-12-04）。書き換わっていたら人の直しが消えた疑い
   for (const [pth, h] of Object.entries(script?.human || {})) {
     const v = getPath(script, pth);
@@ -352,6 +362,8 @@ export async function reportContext(script, { base = '.', root = '.', tool, engi
 
 // カードごとの更新日時（日本時間）。中身（JSON）のハッシュで前の組み立て（<out>/cards.json）と比べ、変わったカードだけ今の時刻にする。
 // 台本のカードに updated を書けばそれを使う。いちばん新しい日時のカードの足に「最新」を付ける
+// 手描きメモの入口（左下の ✏）。図ツールと同じ場所の memo.js を読む 1 行。保存先は IDEA
+export const memoTag = (tool) => { const t = String(tool || '').split('?')[0].replace(/[^/]*$/, ''); return t ? `\n<script src="${t.replace(/"/g, '')}memo.js" data-to="idea"></script>` : ''; };
 export function cardStamps(script, out, now = new Date()) {
   const jst = new Date(now.getTime() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
   let old = {}; try { old = out && existsSync(join(out, 'cards.json')) ? JSON.parse(readFileSync(join(out, 'cards.json'), 'utf8')).hash || {} : {}; } catch { old = {}; }
@@ -394,7 +406,7 @@ export async function buildReport(script, { base = '.', root = '.', out, tool, e
   const imgs = SECTIONS.slice(1).flatMap((sec) => arr(script[sec.id]).flatMap((c) => arr(c.images)));
   if (imgs.length) { mkdirSync(join(out, 'img'), { recursive: true }); for (const im of imgs) copyFileSync(resolve(base, String(im.file)), join(out, 'img', basename(String(im.file)))); }
   writeFileSync(join(out, 'cards.json'), JSON.stringify(ctx.stampFile, null, 1) + '\n');
-  writeFileSync(join(out, 'index.html'), reportPage({ settabs: setTabs(script.set ? resolve(base, String(script.set)) : (existsSync(resolve(base, 'set.json')) ? resolve(base, 'set.json') : (existsSync(resolve(base, '..', 'set.json')) ? resolve(base, '..', 'set.json') : '')), out), rev: pageRev(script), id: String(script.id), title: String(script.title), lead: String(script.lead || ''), deck: script.deck ? String(script.deck) : '', tree: script.tree ? String(script.tree) : '', paper: script.paper ? String(script.paper) : '' }, cards.join('\n'), report));
+  writeFileSync(join(out, 'index.html'), reportPage({ tool: ctx.tool, settabs: setTabs(script.set ? resolve(base, String(script.set)) : (existsSync(resolve(base, 'set.json')) ? resolve(base, 'set.json') : (existsSync(resolve(base, '..', 'set.json')) ? resolve(base, '..', 'set.json') : '')), out), rev: pageRev(script), id: String(script.id), title: String(script.title), lead: String(script.lead || ''), deck: script.deck ? String(script.deck) : '', tree: script.tree ? String(script.tree) : '', paper: script.paper ? String(script.paper) : '', quiz: quizHtml(arr(script.quiz)) }, cards.join('\n'), report));
   return { ...res, built: true, out };
 }
 
@@ -445,6 +457,7 @@ figure.anim-on g[data-kind="node"],figure.anim-on g[data-kind="edge"]{opacity:.2
 .card.mine{border-style:dashed;border-color:#b9c2bd}.card.mine .ed{outline:none;min-height:1.6em}.card.mine h3.ed:empty::before{content:'題（クリックして書く）';color:var(--sub);font-weight:400}.card.mine p.ed:empty::before{content:'メモ（クリックして書く）';color:var(--sub)}.card.mine .del{all:unset;position:absolute;right:34px;top:8px;cursor:pointer;color:var(--sub)}
 #deckbox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.18);padding:18px 20px;width:min(360px,calc(100vw - 32px));display:flex;flex-direction:column;gap:8px;font-size:14px}#deckbox[hidden]{display:none}#deckbox textarea{min-height:60px;font:inherit;border:1px solid var(--line);border-radius:8px;padding:6px 8px}#deckbox .row{display:flex;gap:8px;justify-content:flex-end}#deckbox .row button{all:unset;cursor:pointer;padding:6px 14px;border-radius:999px;border:1px solid var(--line)}#deckbox .row [data-a=send]{background:var(--hero);color:#fff;border-color:var(--hero)}#deckbox .msg{font-size:12px;color:var(--sub)}.addhint{grid-column:1/-1;font-size:12px;color:var(--sub);text-align:center;padding:6px 0 14px}.side .add{all:unset;cursor:pointer;font-size:12px;letter-spacing:.12em;color:#c9d4cd;border:1px solid #3a4a42;border-radius:999px;padding:6px 14px;text-align:center}.side .add:hover{color:#fff;border-color:var(--mint)}
 .rate label{margin-right:12px}.rate select,.rate textarea{font:inherit;font-size:14px;background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:8px}.rate textarea{width:100%;min-height:56px;margin-top:6px}
+.rate .quiz{margin:2px 0 10px}.rate fieldset{border:0;padding:0;margin:6px 0}.rate legend{font-size:14px;padding:0;margin-bottom:2px}.rate fieldset label{display:block;margin:1px 0}.rate #rcard{display:block;margin-top:6px;max-width:100%}.rate #rcard[hidden]{display:none}
 .rate button{margin-top:8px;font:inherit;padding:7px 18px;border-radius:999px;border:0;background:var(--hero);color:#fff;cursor:pointer}.rate .msg{color:var(--sub);font-size:13px;margin-top:6px}
 details.report .tbl{overflow-x:auto}details.report table{border-collapse:collapse;font-size:13px}details.report th,details.report td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}details.report summary{cursor:pointer;font-weight:700}
 @media (max-width:899px){.shell{display:block}.side{position:sticky;height:auto;padding:0 12px;flex-direction:row;align-items:center;gap:12px;z-index:5;overflow-x:auto;scrollbar-width:none}.side::-webkit-scrollbar{display:none}.side .label,.side .stamp,.brand small{display:none}.brand{font-size:12px;letter-spacing:.24em;flex:none}.toc{flex-direction:row;gap:0}.toc a{padding:12px 8px;border-left:0;border-bottom:2px solid transparent;font-size:11px;letter-spacing:.14em;white-space:nowrap}.toc a:hover,.toc a.on{border-bottom-color:var(--mint)}.toc a small{display:none}.side .add{flex:none;padding:4px 10px;font-size:11px;letter-spacing:.06em}.grid{grid-template-columns:minmax(0,1fr)}.pane{padding:16px}.ov .cols{grid-template-columns:1fr}.ov .cols>div{padding:0!important;border:0!important}}
@@ -461,15 +474,15 @@ ${body}
 <div class="addhint">文はダブルクリック（スマホは長押し）で直せます（直した所は ✎）。右上の 💬 付箋でカードやページ全体に指摘を付け、「直し」から AI に送ります。空いた所をダブルクリックすると、そこにメモのカードを足せます</div>
 <article class="card wide rate" id="rate" data-sec="rate"><h3>分かりましたか？</h3>
 <label><input type="radio" name="r" value="good" checked> 分かった</label><label><input type="radio" name="r" value="unclear"> 分かりにくい</label>
-<select id="rstage"><option value="">（分かりにくかった段）</option>${SECTIONS.map((s) => `<option value="${s.id}">${s.no} ${s.label}</option>`).join('')}</select>
-<textarea id="rnote" placeholder="ひとこと（任意）"></textarea><button id="send" type="button">送る</button><div class="msg" id="msg"></div></article>
+<select id="rcard" hidden><option value="">（分かりにくかったカードを 1 つ選ぶ）</option></select>
+${d.quiz || ''}<textarea id="rnote" placeholder="ひとこと（任意）"></textarea><button id="send" type="button">送る</button><div class="msg" id="msg"></div></article>
 ${reportHtml ? `<details class="report card wide"><summary>詳しく（レポート）</summary>${reportHtml}</details>` : ''}
 </main></div></div>
 <div id="deckbox" hidden><b>このレポートから資料を起こす</b><label><input type="checkbox" value="構成ツリー・ストーリーボード" checked disabled> 構成ツリー・ストーリーボード</label><label><input type="checkbox" value="社内プレゼン PPTX" checked> 社内プレゼン PPTX</label><label><input type="checkbox" value="コンサル風 PPTX"> コンサル風 PPTX</label><label><input type="checkbox" value="論文調 Word"> 論文調 Word</label><textarea placeholder="聞き手・持ち時間・伝えたいこと（任意）"></textarea><div class="row"><button type="button" data-a="send">AI に頼む</button><button type="button" data-a="cancel">やめる</button></div><div class="msg"></div></div>
 <script id="report-meta" type="application/json">${JSON.stringify({ id: d.id, title: d.title, rev: d.rev }).replace(/</g, '\\u003c')}</script>
 <script>
 ${CLIENT}
-</script>
+</script>${memoTag(d.tool)}
 </body></html>
 `;
 }

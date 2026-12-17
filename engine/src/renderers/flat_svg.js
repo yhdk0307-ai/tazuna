@@ -429,6 +429,9 @@ class FlatSVGRenderer {
       }
       this._jumps = crossingJumps(lines);
     }
+    // §163 メモのスライドの枠（id: slide・白い下敷き）は線より先に描く（つなぐ線が枠の下に隠れない）
+    const backdrop = model.nodes.find(n => n.id === 'slide' && this.nodeVisible(n));
+    if (backdrop) this.world.appendChild(this.renderNode(backdrop));
     for (const e of model.edges) {
       if (this._frameMerge.get(e.id) === null) continue;   // §111 枠から 1 本にまとめた残り
       const vis = this.edgeVisibility(e);
@@ -441,7 +444,15 @@ class FlatSVGRenderer {
     if (!this.layerFilter) for (const p of this.renderBusPorts()) this.world.appendChild(p);
     const nodes = [...model.nodes].filter(n => this.nodeVisible(n))
       .sort((a, b) => (layerOrder.get(a.layer) || 0) - (layerOrder.get(b.layer) || 0));
-    for (const n of nodes) this.world.appendChild(this.renderNode(n));
+    for (const n of nodes) {
+      if (n === backdrop) continue;
+      const g = this.renderNode(n);
+      if (n.rotate) {   // §163 回転（度）。箱のまん中を軸に、絵だけを回す（x・y・w・h は回す前のまま）
+        const hh = n.collapsed ? 28 : n.h;
+        g.setAttribute('transform', `${g.getAttribute('transform') || ''} rotate(${Number(n.rotate) || 0} ${n.x + n.w / 2} ${n.y + hh / 2})`.trim());
+      }
+      this.world.appendChild(g);
+    }
     const legend = this.renderLegend();   // §65 図に出ている tag の凡例（右端）
     if (legend) this.world.appendChild(legend);
     this.renderLayerChips();
@@ -853,6 +864,10 @@ class FlatSVGRenderer {
     } else if (node.type === 'diamond') {
       const cx = node.x + node.w / 2, cy = node.y + h / 2;
       g.appendChild(paint(el('path', { ...attrs, d: `M${cx},${node.y} L${node.x + node.w},${cy} L${cx},${node.y + h} L${node.x},${cy} Z` }), style));
+    } else if (node.type === 'callout') {
+      // §163 吹き出し: 上 78% が四角、左下にしっぽ
+      const hb = h * 0.78, x = node.x, y = node.y, w = node.w;
+      g.appendChild(paint(el('path', { ...attrs, d: `M${x},${y} H${x + w} V${y + hb} H${x + w * 0.38} L${x + w * 0.18},${y + h} L${x + w * 0.22},${y + hb} H${x} Z` }), style));
     } else if (node.type === 'triangle') {
       g.appendChild(paint(el('path', { ...attrs, d: `M${node.x + node.w / 2},${node.y} L${node.x + node.w},${node.y + h} L${node.x},${node.y + h} Z` }), style));
     } else if (node.type === 'text') {
@@ -932,7 +947,7 @@ class FlatSVGRenderer {
     }
     if (node.label) {
       const cy = node.collapsed ? node.y + h / 2 + 4.5 * S * fitS : node.y + h / 2 + (showSub ? 8 : 4.5) * S * fitS;
-      const cyT = node.type === 'triangle' ? cy + h * 0.16 : cy;   // §52 三角は重心（下寄り）に文字を置く
+      const cyT = node.type === 'triangle' ? cy + h * 0.16 : node.type === 'callout' ? cy - h * 0.11 : cy;   // §52 三角は重心（下寄り）に文字を置く
       // 入る行数: サブラベルを描いたぶんを引いた高さ / 行高（最低 1 行）
       const maxLines = node.__tierFont ? node.__tierLines + 1 : Math.max(1, Math.floor((h - (showSub ? 20 : 8) * S * fitS) / lineH(fitPx)));
       const drawn = subBelow ? { ...node, label: `${langText(node.label)}\n${langText(node.sublabel)}`, __subBelow: true } : node;
@@ -1302,7 +1317,12 @@ class FlatSVGRenderer {
     for (const n of [...vNodes].reverse()) {
       const h = n.collapsed ? 28 : n.h;
       const dy = this.dyOf(n.layer);
-      if (p.x >= n.x && p.x <= n.x + n.w && p.y >= n.y + dy && p.y <= n.y + dy + h)
+      let q = p;
+      if (n.rotate) {   // §163 回した箱は、点を逆に回してから当てる
+        const a = -(Number(n.rotate) || 0) * Math.PI / 180, cx = n.x + n.w / 2, cy = n.y + dy + h / 2, dx = p.x - cx, dyy = p.y - cy;
+        q = { x: cx + dx * Math.cos(a) - dyy * Math.sin(a), y: cy + dx * Math.sin(a) + dyy * Math.cos(a) };
+      }
+      if (q.x >= n.x && q.x <= n.x + n.w && q.y >= n.y + dy && q.y <= n.y + dy + h)
         return { kind: 'node', id: n.id };
     }
     for (const e of [...this.model.edges].reverse()) {
@@ -1365,7 +1385,7 @@ function inlineThemeVars(rootEl) {
     let rules;
     try { rules = sheet.cssRules; } catch { continue; }
     for (const r of rules || []) {
-      if (r.selectorText && /\.de-(node|port|edge|group|plate|note|caption|canvas|grid-line)/.test(r.selectorText)) css += r.cssText;
+      if (r.selectorText && /\.de-(node|port|edge|group|plate|note|caption|canvas|grid-line|pen-line)/.test(r.selectorText)) css += r.cssText;
     }
   }
   style.textContent = css;

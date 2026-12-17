@@ -291,7 +291,7 @@
     "W_COLUMNS": "要対応",
     "W_TIME": "要対応",
     "W_TITLE_LONG": "確認",
-    "W_LEAD_LONG": "確認",
+    "W_LEAD_LONG": "確認", "W_LEAD_LABEL": "確認", "W_TITLE_ACTION": "確認",
     "W_BODY_COUNT": "確認",
     "W_BODY_LONG": "確認",
     "W_COLUMN_HEAD_LONG": "確認",
@@ -312,7 +312,7 @@
     "W_PART_DATA": "要対応",
     "W_SCRIPT_TIME": "要対応",
     "W_TREE_DRIFT": "確認",
-    "W_CAPTION_DUP": "確認",
+    "W_CAPTION_DUP": "確認", "W_CAPTION_ROLE": "確認", "W_FORM_KIND": "確認", "W_MARK_FIGURE": "確認",
     "W_HUMAN_CHANGED": "確認",
     "W_EMPTY_BULLET": "確認",
     "W_WORDING": "確認",
@@ -353,11 +353,11 @@
     "表"
   ],
   "limits": {
-    "title_chars": 20,
+    "title_chars": 40,
     "body_items": 3,
     "body_item_chars": 30,
     "notes_chars_per_minute": 300,
-    "_comment": "超えたら警告（止めない）。題は短く、結論は 1 行（lead_chars）。数値は図か表に置き、説明文には書かない",
+    "_comment": "超えたら警告（止めない）。題は単独で意味が通る主張の一文（40 字まで）。題の下にラベル付きの行（なぜ: など）は置かない（W_LEAD_LABEL）。数値は図か表に置き、説明文には書かない",
     "lead_chars": 40
   }
 }

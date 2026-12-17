@@ -43,6 +43,9 @@
 矢羽の決まり: 塗りは薄いグレー・枠線なし。強調する段（focus）だけ文字色で塗り、文字を白にする（強調は 1 か所）。
 ガントの決まり: 時間は横軸。棒は濃いグレー、focus の行だけ文字色。マイルストーンは ▲ と名前を棒の上の段に。
 表の決まり（どの部品でも同じ）: 見出しの行は太字で下に太い罫線・行のあいだは細い罫線・最後の行の下には罫線なし・縞模様なし・塗った箱なし。
+  表の部品（axis_table・comparison_table・harvey_ball_table・issue_cause_solution）は data の "rules": "three" で論文の三線表になる:
+  見出しの上と表の下に太い黒線・見出しの下に細い黒線だけ（行のあいだの線なし）。技術資料・論文の表はこれ。画像にせず文字のまま描くので、人が直せる。
+  "widths": [列の幅の比…]（任意・列の数と同じ長さ）で列の幅を決められる（どの表の部品でも）。
 文字は本文の大きさ（type_scale.body。遠くの席からも読める）、見出しの列（軸・項目）は太字。凡例だけキャプションの大きさ。
 """
 import html as _html
@@ -196,6 +199,14 @@ def _levels(data):
 
 
 def grid(part_id, data):
+    g = _grid(part_id, data)
+    w = data.get("widths")   # 列の幅の比（任意・列の数と同じ長さのときだけ使う）
+    if isinstance(w, list) and len(w) == len(g["widths"]) and all(isinstance(x, (int, float)) and x > 0 for x in w):
+        g["widths"] = [float(x) for x in w]
+    return g
+
+
+def _grid(part_id, data):
     """表を「列の幅の比・見出しの行・行（セルの並び）」にする。HTML と PPTX が同じものを描く。
     セル: {"t": 文字, "b": 太字か, "ball": 0〜4 か None, "span": 束ねる行の数（0 = 上のセルに含まれる）}"""
     if part_id == "issue_cause_solution":
@@ -328,7 +339,8 @@ def html(part_id, data):
     if g["legend"]:
         legend = '<div class="pt-legend">' + "".join(f'<span>{_ball_svg(v)}{e(t)}</span>' for v, t in g["legend"]) + "</div>"
     rows = f"auto repeat({n},minmax(auto,{ROW_MAX_CQW}cqw))"
-    return (f'<div class="pt pt-{e(part_id)}"><div class="pt-grid" style="grid-template-columns:{cols};grid-template-rows:{rows};flex:1;max-height:max-content">'
+    three = " pt-three" if data.get("rules") == "three" else ""
+    return (f'<div class="pt pt-{e(part_id)}{three}"><div class="pt-grid" style="grid-template-columns:{cols};grid-template-rows:{rows};flex:1;max-height:max-content">'
             f'{"".join(cells)}</div>{legend}</div>')
 
 
@@ -590,6 +602,12 @@ PART_CSS = """
 .pt-h{font-weight:700;padding:.35cqw 0;border-bottom:2px solid var(--ink)}
 .pt-c{padding:.45cqw 0;border-bottom:1px solid var(--line)}
 .pt-c.pt-last{border-bottom:0}
+/* 三線表（data.rules = "three"）: 見出しの上と表の下に太い線・見出しの下に細い線だけ。線が列の間で切れないよう列の間は余白で空ける */
+.pt-three .pt-grid{column-gap:0}
+.pt-three .pt-h,.pt-three .pt-c{padding-right:1.2cqw}
+.pt-three .pt-h{border-top:2.5px solid var(--ink);border-bottom:1px solid var(--ink)}
+.pt-three .pt-c{border-bottom:0}
+.pt-three .pt-c.pt-last{border-bottom:2.5px solid var(--ink)}
 .pt-b{font-weight:700}
 .pt-ball{display:flex;align-items:center}
 .pt .hb{width:1.6em;height:1.6em;color:var(--ink);flex:none}

@@ -314,3 +314,23 @@ console.log('ok tazuna-explain');
   prev.graph.nodes[0].label = '人が直した'; d = deckDiff(prev, next); assert.deepEqual(d.edited, ['s1']); assert.equal(d.deck.graph.nodes[0].label, '人が直した');
   console.log('ok deck の差と取り込み直し');
 }
+{ // 評価に「どこで分からないか」を残す: card・確認問（quiz）・詳しく/リンクを開いた記録（2026-12-13 depth_fit Q2）
+  const { quizAnswer } = await import('../bin/report.mjs');
+  assert.equal(quizAnswer({ choices: ['あ', 'い'], answer: 'い' }), 1); assert.equal(quizAnswer({ choices: ['あ', 'い'], answer: 0 }), 0); assert.equal(quizAnswer({ choices: ['あ'], answer: 'う' }), -1);
+  const q2 = [{ q: '何をした？', choices: ['A', 'B'], answer: 'B' }, { q: '次は？', choices: ['C', 'D', 'E'], answer: 2 }];
+  { const s = rpt(); s.quiz = q2; assert.equal(rerr(s).length, 0, '2 問の quiz は通る'); }
+  { const s = rpt(); s.quiz = [{ q: 'x', choices: ['a', 'b'], answer: 'z' }, ...q2]; assert.ok(rerr(s).some((e) => /quiz 1: answer/.test(e)), '答えが選択肢に無いと落ちる'); }
+  { const s = rpt(); s.quiz = [q2[0]]; assert.ok(checkReport(s, opt).warnings.some((w) => /2〜3 問/.test(w)), '1 問は警告'); }
+  const s = rpt(); s.quiz = q2; const out = join(dir, 'rquiz');
+  assert.ok((await buildReport(s, { ...opt, out, engineDir: join(dir, 'no-engine'), mdLite, planDiagram })).built);
+  const h = readFileSync(join(out, 'index.html'), 'utf8');
+  assert.ok(h.includes('id="rcard"') && h.includes('data-a="1"') && h.includes('data-a="2"') && h.includes('name="q1"'), '評価カードにカードの選択と確認問が出る');
+  assert.ok(h.includes("'card: '") && h.includes("'quiz: '") && h.includes("'opened: '") && h.includes("'l3: '"), '送る記録に card・quiz・opened・l3 の行');
+  const rep = parseReply('---\nexplain: t1\nkind: explain\n---\nrating: unclear\nstage: findings\ncard: findings:1\nquiz: 1/2\nquiz_miss: 2\nopened: findings:0,results:0\nl3: 3\nheard: -\nseconds: 80\n\n## 直したい所\n- なし\n\n## ひとこと\nなし');
+  assert.deepEqual([rep.card, rep.quiz, rep.quiz_miss, rep.opened, rep.l3], ['findings:1', { ok: 1, of: 2 }, [2], ['findings:0', 'results:0'], 3]);
+  const old = parseReply('---\nexplain: t1\nkind: explain\n---\nrating: good\nstage: -\nheard: -\nseconds: 5\n\n## ひとこと\nなし');
+  assert.deepEqual([old.card, old.quiz, old.opened, old.l3], [null, null, null, null], '古い記録は null');
+  const st = stats({ packs: [], ratings: [rep, { ...rep, quiz: { ok: 2, of: 2 }, quiz_miss: [], opened: [], l3: 0 }, old] });
+  assert.deepEqual([st.byCard, st.quiz, st.qmiss, st.depth], [{ 'findings:1': 2 }, { rated: 2, ok: 3, of: 4 }, { 2: 1 }, { rated: 2, opened: 2, l3: 3 }]);
+  console.log('ok 評価の card・quiz・opened・l3');
+}

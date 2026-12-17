@@ -1,0 +1,8 @@
+{
+  "table": "decay.csv",
+  "target": "y",
+  "inputs": ["x", "g"],
+  "holdout": { "column": "g", "values": [3] },
+  "outside": { "column": "g", "values": [6] },
+  "niterations": 40
+}

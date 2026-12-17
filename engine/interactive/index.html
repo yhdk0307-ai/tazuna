@@ -1060,6 +1060,72 @@ g[data-kind="node"] .de-node-shape.de-imp-3:not(.de-selected) { stroke-width: 3.
 /* §159 埋め込み（?embed=1）: 中央の図とツアーの吹き出しだけ。メニュー・左右の窓・つまみ・状態行・説明帯は出さない */
 .de-embed .de-header, .de-embed .de-sidebar, .de-embed .de-hsplit, .de-embed .de-jsonpanel,
 .de-embed .de-status, .de-embed .de-infobar, .de-embed .de-solobar { display: none !important; }
+/* §162 メモの表示（?memo=1）: 描く道具（上）と保存（下）だけ。メニュー・左右の窓・状態行は出さない。色と形は図ツールのボタンと同じ */
+.de-memo .de-header, .de-memo .de-sidebar, .de-memo .de-hsplit, .de-memo .de-jsonpanel,
+.de-memo .de-status, .de-memo .de-infobar, .de-memo .de-solobar { display: none !important; }
+.de-memo .de-tip { display: none !important; }   /* §163 メモでは箱の種類の小窓を出さない（描く邪魔） */
+.de-memo { position: relative; }
+/* 地は発表ビューと同じ（スライドの外は 1 色・光のむらと方眼は出さない） */
+.de-app.de-memo, .de-memo .de-body, .de-memo .de-body .de-viewport, .de-memo .de-body.de-float .de-viewport { background: #F7F6F3 !important; --de-grid: transparent; }
+.de-memo .de-body .de-canvas { background: transparent !important; }
+.de-memobar, .de-memofoot { flex: 0 0 auto; margin: 8px; z-index: 30; display: flex; align-items: center; gap: 6px; padding: 6px; background: var(--de-panel); border: 1px solid var(--de-soft); border-radius: 8px; box-shadow: var(--de-shadow); font-family: var(--de-font); }
+.de-memobar { flex-wrap: wrap; margin-bottom: 0; }
+.de-memofoot { margin-top: 0; }
+.de-memo-gap { flex: 1 1 8px; }
+.de-memo-btn { min-width: 40px; height: 40px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--de-soft); background: var(--de-fill); color: var(--de-ink); border-radius: 6px; font-size: 13px; font-family: var(--de-font); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; touch-action: manipulation; }
+.de-memo-btn:hover { border-color: var(--de-ink); }
+.de-memo-btn[aria-pressed="true"] { background: var(--de-ink); color: var(--de-bg); border-color: var(--de-ink); }
+.de-memo-btn.wide { padding: 0 14px; white-space: nowrap; }
+.de-memo-btn.primary { background: var(--de-accent); border-color: var(--de-accent); color: #fff; font-weight: 600; }
+.de-memo-said { position: absolute; left: 50%; bottom: 68px; transform: translateX(-50%); z-index: 30; padding: 6px 12px; border-radius: 6px; background: var(--de-ink); color: var(--de-bg); font: 13px var(--de-font); max-width: 90%; }
+.de-memo-said:empty { display: none; }
+/* §163 選んだものの帯（描く場所の上に浮かぶ）と、道具の小さな選び窓 */
+.de-memosel { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 31; display: flex; gap: 4px; padding: 4px; max-width: calc(100% - 12px); box-sizing: border-box; overflow-x: auto; background: var(--de-panel); border: 1px solid var(--de-soft); border-radius: 8px; box-shadow: var(--de-shadow); }
+.de-memosel[hidden], .de-memosel .de-memo-btn[hidden] { display: none; }
+.de-memosel .de-memo-btn, .de-memo-pop .de-memo-btn { flex: 0 0 auto; min-width: 34px; width: 34px; height: 34px; padding: 0; }
+.de-memo-pop { position: absolute; z-index: 40; display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; max-width: 200px; background: var(--de-panel); border: 1px solid var(--de-soft); border-radius: 8px; box-shadow: var(--de-shadow); }
+.de-memo-ai { position: absolute; left: 8px; bottom: 8px; z-index: 32; width: min(420px, calc(100% - 16px)); box-sizing: border-box; padding: 8px; display: flex; flex-direction: column; gap: 6px; background: var(--de-panel); border: 1px solid var(--de-soft); border-radius: 8px; box-shadow: var(--de-shadow); }
+.de-memo-ai[hidden], .de-memo-ai [hidden] { display: none !important; }
+.de-memo-ai textarea { width: 100%; box-sizing: border-box; resize: vertical; font: 14px/1.5 inherit; padding: 6px 8px; border: 1px solid var(--de-soft); border-radius: 6px; background: #fff; color: #1c1c1c; }
+.de-memo-ai-hint { font-size: 12px; opacity: .7; }
+.de-memo-ai-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.de-memo-ai-row .de-memo-btn.wide { width: auto; min-width: 64px; height: 34px; padding: 0 12px; }
+.de-memo-ai-said { font-size: 12px; flex: 1 1 160px; }
+.de-memo-ai-said.bad { color: #b3261e; }
+.de-memo-sw { display: block; width: 18px; height: 18px; border-radius: 50%; border: 1px solid #8a8a8a; }
+.de-memo-sw.none { background: linear-gradient(135deg, transparent 45%, #d0342c 45%, #d0342c 55%, transparent 55%); }
+.de-memo-said.bad { background: #b3261e; color: #fff; }
+.de-memo .de-pen-on .de-viewport, .de-memo .de-pen-on svg { touch-action: none; cursor: crosshair; }
+.de-memo g[data-kind="node"].de-faded, .de-memo g[data-kind="edge"].de-faded { opacity: 1; }   /* メモでは選んでも他を薄くしない */
+.de-memo-btn svg { flex: 0 0 auto; }
+.de-memo-btn.has-icon svg, .de-memo-s { display: none; }
+/* 携帯（縦）: 道具 9 つを 1 行に等分。下の列は 閉じる・コピーを絵に、保存を短い字にして 1 行に収める */
+@media (max-width: 560px) {
+  .de-memobar, .de-memofoot { margin: 6px; padding: 4px; gap: 4px; flex-wrap: nowrap; }
+  .de-memobar { margin-bottom: 0; } .de-memofoot { margin-top: 0; }
+  .de-memobar .de-memo-btn { flex: 1 1 0; min-width: 0; height: 36px; padding: 0; }
+  .de-memofoot .de-memo-btn { min-width: 34px; height: 36px; padding: 0 4px; flex: 0 0 auto; }
+  .de-memofoot .de-memo-btn.wide { padding: 0 8px; }
+  .de-memo-btn svg { width: 18px; height: 18px; }
+  .de-memo-btn.has-icon svg { display: block; } .de-memo-btn.has-icon .de-memo-l { display: none; }
+  .de-memo-btn.has-short .de-memo-l { display: none; } .de-memo-btn.has-short .de-memo-s { display: inline; }
+}
+/* 携帯（横）: 高さが足りないので、道具を左の縦 2 列・保存などを右の縦 1 列にして、まん中を全部描く場所にする */
+@media (orientation: landscape) and (max-height: 500px) {
+  .de-app.de-memo { flex-direction: row; }
+  .de-memobar, .de-memofoot { margin: 6px; padding: 4px; gap: 4px; align-self: stretch; }
+  .de-memobar { margin-right: 0; display: grid; grid-template-columns: repeat(2, 36px); grid-auto-rows: 36px; align-content: start; }
+  .de-memofoot { margin-left: 0; flex-direction: column; flex-wrap: wrap; align-items: stretch; align-content: start; }
+  .de-memobar .de-memo-btn, .de-memofoot .de-memo-btn { min-width: 36px; height: 34px; padding: 0 6px; flex: 0 0 auto; }
+  .de-memobar .de-memo-btn { width: 36px; height: 36px; padding: 0; }
+  .de-memo-btn svg { width: 18px; height: 18px; }
+  .de-memo-btn.has-icon svg { display: block; } .de-memo-btn.has-icon .de-memo-l { display: none; }
+  .de-memo-btn.has-short .de-memo-l { display: none; } .de-memo-btn.has-short .de-memo-s { display: inline; }
+  .de-memo-said { bottom: 10px; }
+  .de-memo-ai { left: 6px; bottom: 6px; width: min(270px, 42%); padding: 6px; gap: 4px; }
+  .de-memo-ai:has([data-role="memo-ai-yes"]:not([hidden])) :is(.de-memo-ai-hint, .de-memo-ai-say) { display: none; }
+  .de-memo-ai textarea { font-size: 13px; }
+}
 
 html, body { margin: 0; height: 100%; overflow: hidden; }
 </style>
@@ -1079,13 +1145,13 @@ window.__DE_THREE_NS__={ACESFilmicToneMapping:et,AddEquation:y,AddOperation:J,Ad
 })();
 </script>
 <script type="module">
-window.__DE_BUILD__ = '547e15b';   // §40.7 版の指紋（Help に出る）
+window.__DE_BUILD__ = 'e8ee6ac';   // §40.7 版の指紋（Help に出る）
 // ═══ src/model.js ═══
 // model.js — ダイアグラムモデルのロード/検証/正規化/参照解決
 // JSON が単一の真実。ここで正規化したモデルを全レンダラ・エディタが共有する。
 
 const NODE_TYPES = ['block', 'function', 'actor', 'db', 'server', 'device', 'note', 'pictogram', 'circle',
-  'rect', 'rounded', 'ellipse', 'diamond', 'triangle', 'text', 'ink', 'image'];   // §52 基本図形・§157 手描き線と画像
+  'rect', 'rounded', 'ellipse', 'diamond', 'triangle', 'callout', 'text', 'ink', 'image'];   // §52 基本図形・§157 手描き線と画像
 // 抽出器（bin/extract.mjs + rules）が付ける type 群。描画は block と同じだが、インスペクタの type
 // select がこれらを知らないと folder ノードを選んだとき先頭の 'block' が表示され、触ると block へ
 // 上書きされてしまう（G5 で報告した既知の落とし穴）。UI 用の語彙としてここで一元管理する。
@@ -7971,6 +8037,9 @@ class FlatSVGRenderer {
       }
       this._jumps = crossingJumps(lines);
     }
+    // §163 メモのスライドの枠（id: slide・白い下敷き）は線より先に描く（つなぐ線が枠の下に隠れない）
+    const backdrop = model.nodes.find(n => n.id === 'slide' && this.nodeVisible(n));
+    if (backdrop) this.world.appendChild(this.renderNode(backdrop));
     for (const e of model.edges) {
       if (this._frameMerge.get(e.id) === null) continue;   // §111 枠から 1 本にまとめた残り
       const vis = this.edgeVisibility(e);
@@ -7983,7 +8052,15 @@ class FlatSVGRenderer {
     if (!this.layerFilter) for (const p of this.renderBusPorts()) this.world.appendChild(p);
     const nodes = [...model.nodes].filter(n => this.nodeVisible(n))
       .sort((a, b) => (layerOrder.get(a.layer) || 0) - (layerOrder.get(b.layer) || 0));
-    for (const n of nodes) this.world.appendChild(this.renderNode(n));
+    for (const n of nodes) {
+      if (n === backdrop) continue;
+      const g = this.renderNode(n);
+      if (n.rotate) {   // §163 回転（度）。箱のまん中を軸に、絵だけを回す（x・y・w・h は回す前のまま）
+        const hh = n.collapsed ? 28 : n.h;
+        g.setAttribute('transform', `${g.getAttribute('transform') || ''} rotate(${Number(n.rotate) || 0} ${n.x + n.w / 2} ${n.y + hh / 2})`.trim());
+      }
+      this.world.appendChild(g);
+    }
     const legend = this.renderLegend();   // §65 図に出ている tag の凡例（右端）
     if (legend) this.world.appendChild(legend);
     this.renderLayerChips();
@@ -8395,6 +8472,10 @@ class FlatSVGRenderer {
     } else if (node.type === 'diamond') {
       const cx = node.x + node.w / 2, cy = node.y + h / 2;
       g.appendChild(paint(el('path', { ...attrs, d: `M${cx},${node.y} L${node.x + node.w},${cy} L${cx},${node.y + h} L${node.x},${cy} Z` }), style));
+    } else if (node.type === 'callout') {
+      // §163 吹き出し: 上 78% が四角、左下にしっぽ
+      const hb = h * 0.78, x = node.x, y = node.y, w = node.w;
+      g.appendChild(paint(el('path', { ...attrs, d: `M${x},${y} H${x + w} V${y + hb} H${x + w * 0.38} L${x + w * 0.18},${y + h} L${x + w * 0.22},${y + hb} H${x} Z` }), style));
     } else if (node.type === 'triangle') {
       g.appendChild(paint(el('path', { ...attrs, d: `M${node.x + node.w / 2},${node.y} L${node.x + node.w},${node.y + h} L${node.x},${node.y + h} Z` }), style));
     } else if (node.type === 'text') {
@@ -8474,7 +8555,7 @@ class FlatSVGRenderer {
     }
     if (node.label) {
       const cy = node.collapsed ? node.y + h / 2 + 4.5 * S * fitS : node.y + h / 2 + (showSub ? 8 : 4.5) * S * fitS;
-      const cyT = node.type === 'triangle' ? cy + h * 0.16 : cy;   // §52 三角は重心（下寄り）に文字を置く
+      const cyT = node.type === 'triangle' ? cy + h * 0.16 : node.type === 'callout' ? cy - h * 0.11 : cy;   // §52 三角は重心（下寄り）に文字を置く
       // 入る行数: サブラベルを描いたぶんを引いた高さ / 行高（最低 1 行）
       const maxLines = node.__tierFont ? node.__tierLines + 1 : Math.max(1, Math.floor((h - (showSub ? 20 : 8) * S * fitS) / lineH(fitPx)));
       const drawn = subBelow ? { ...node, label: `${langText(node.label)}\n${langText(node.sublabel)}`, __subBelow: true } : node;
@@ -8844,7 +8925,12 @@ class FlatSVGRenderer {
     for (const n of [...vNodes].reverse()) {
       const h = n.collapsed ? 28 : n.h;
       const dy = this.dyOf(n.layer);
-      if (p.x >= n.x && p.x <= n.x + n.w && p.y >= n.y + dy && p.y <= n.y + dy + h)
+      let q = p;
+      if (n.rotate) {   // §163 回した箱は、点を逆に回してから当てる
+        const a = -(Number(n.rotate) || 0) * Math.PI / 180, cx = n.x + n.w / 2, cy = n.y + dy + h / 2, dx = p.x - cx, dyy = p.y - cy;
+        q = { x: cx + dx * Math.cos(a) - dyy * Math.sin(a), y: cy + dx * Math.sin(a) + dyy * Math.cos(a) };
+      }
+      if (q.x >= n.x && q.x <= n.x + n.w && q.y >= n.y + dy && q.y <= n.y + dy + h)
         return { kind: 'node', id: n.id };
     }
     for (const e of [...this.model.edges].reverse()) {
@@ -8907,7 +8993,7 @@ function inlineThemeVars(rootEl) {
     let rules;
     try { rules = sheet.cssRules; } catch { continue; }
     for (const r of rules || []) {
-      if (r.selectorText && /\.de-(node|port|edge|group|plate|note|caption|canvas|grid-line)/.test(r.selectorText)) css += r.cssText;
+      if (r.selectorText && /\.de-(node|port|edge|group|plate|note|caption|canvas|grid-line|pen-line)/.test(r.selectorText)) css += r.cssText;
     }
   }
   style.textContent = css;
@@ -13071,7 +13157,7 @@ const BASIC_SHAPES = [
   { type: 'triangle', label: 'Triangle', glyph: '<path d="M12 4 L21 19 L3 19 Z"/>' },
   { type: 'text', label: 'Text', glyph: '<path d="M6 6 H18 M12 6 V19" />' },
 ];
-const BASIC_SIZE = { rect: [140, 70], rounded: [140, 70], circle: [90, 90], ellipse: [140, 84], diamond: [110, 110], triangle: [110, 96], text: [140, 40] };
+const BASIC_SIZE = { rect: [140, 70], rounded: [140, 70], circle: [90, 90], ellipse: [140, 84], diamond: [110, 110], triangle: [110, 96], callout: [150, 96], text: [140, 40] };
 
 // §59 Palette のモード。一番上の切り替えで出し分ける（端末に記憶）
 const PALETTE_MODES = [['basic', 'Basic'], ['system', 'System'], ['templates', 'Templates']];
@@ -13487,6 +13573,10 @@ class DiagramEditor {
     // §159 埋め込み（?embed=1）: 中央の図とツアーの吹き出しだけを出す。テーマはライト固定
     const ek = options.embed ?? (() => { try { return new URLSearchParams(location.search).get('embed'); } catch { return null; } })();
     this.embed = ek === true || ek === '1' || ek === 'true';
+    // §162 メモの表示（?memo=1）: 描く道具と保存だけを出す軽い画面。テーマはライト固定
+    const mk = options.memo ?? (() => { try { return new URLSearchParams(location.search).get('memo'); } catch { return null; } })();
+    this.memo = mk === true || mk === '1' || mk === 'true';
+    this.penShape = 'free';   // §162 ペンの種類: free（手描き）・line（直線）・arrow（矢印）
     this.buildUI();
     if (this.solo) this.buildSoloBar();
     this.bindEvents();
@@ -14786,6 +14876,7 @@ class DiagramEditor {
   buildUI() {
     this.root.classList.add('de-app');
     if (this.embed) this.root.classList.add('de-embed');
+    if (this.memo) this.root.classList.add('de-memo');
     this.watchAppHeight();
     // ヘッダ（最上部メニューバー → アイコンバー。§39 でパンくず専用行は撤去）
     this.header = document.createElement('div'); this.header.className = 'de-header';
@@ -15095,7 +15186,7 @@ class DiagramEditor {
   // normalize() が未宣言の図へ補う既定値 'mono-light' と区別する。this.explicitTheme 参照）＞
   // プロジェクト単位（project.theme）＞ 端末のローカル既定（localStorage）＞ ライト（既定）。
   resolveTheme() {
-    if (this.embed) return 'light';   // §159
+    if (this.embed || this.memo) return 'light';   // §159・§162
     const mt = this.model?.meta?.theme;
     if (this.explicitTheme?.has(this.currentId) && (mt === 'mono-dark' || mt === 'mono-light')) {
       return mt === 'mono-dark' ? 'dark' : 'light';
@@ -17463,6 +17554,8 @@ class DiagramEditor {
   disarm() {
     this.armedType = null; this.armedEdge = null; this.edgeSource = null;
     for (const x of this.paletteRoot?.querySelectorAll('.armed') || []) x.classList.remove('armed');
+    this.body?.classList.remove('de-pen-on');
+    this.memoSync?.();
   }
 
   onWheel(e) {
@@ -17537,6 +17630,8 @@ class DiagramEditor {
       if (this.renderer.setView) this.drag = { mode: 'pan', start: { x: e.clientX, y: e.clientY }, view: this.renderer.getView(), sx: e.clientX, sy: e.clientY };
       return;
     }
+    // §162 消しゴム: 押したまま なぞった線・図形を 1 つずつ消す（離したときに 1 回分として記録）
+    if (this.armedType === 'erase') { this.drag = { mode: 'erase', n: 0 }; this.eraseAt(e.clientX, e.clientY); return; }
     // §157 ペン: 押したところから線を描き始める（ペンは描き終えても続けて使える）
     if (this.armedType === 'ink') {
       const p = this.renderer.toLogical(e.clientX, e.clientY);
@@ -17549,6 +17644,10 @@ class DiagramEditor {
     }
     // ノード追加モード
     if (this.armedType) {
+      if (this.memo && this.armedType === 'text') {   // §163 箱の上で「文字」を押したら、その箱の字を書く（別の部品にしない＝動かしても字がついてくる）
+        const hit = this.renderer.hitTest?.(e.clientX, e.clientY), box = hit?.kind === 'node' ? nodeById(this.model, hit.id) : null;
+        if (box && box.id !== 'slide' && !['ink', 'image', 'text'].includes(box.type)) { this.disarm(); this.select({ kind: 'node', id: box.id }); setTimeout(() => this.inlineEdit(box), 60); return; }
+      }
       const p = this.renderer.toLogical(e.clientX, e.clientY);
       this.addNode(this.armedType, p);
       this.closeDrawerOnPhone();
@@ -18144,10 +18243,11 @@ class DiagramEditor {
       });
       return;
     }
+    if (this.drag.mode === 'erase') { this.eraseAt(e.clientX, e.clientY); return; }
     if (this.drag.mode === 'pen') {
       const p = this.renderer.toLogical(e.clientX, e.clientY), d = this.drag, q = d.pts[d.pts.length - 1];
       if (Math.hypot(p.x - q[0], p.y - q[1]) >= 2) d.pts.push([p.x, p.y]);
-      d.path.setAttribute('d', d.pts.map((t, i) => `${i ? 'L' : 'M'}${t[0].toFixed(1)},${t[1].toFixed(1)}`).join(' '));
+      d.path.setAttribute('d', this.penPoints(d.pts).map((t, i) => `${i ? 'L' : 'M'}${t[0].toFixed(1)},${t[1].toFixed(1)}`).join(' '));
       return;
     }
     if (this.drag.mode === 'segment') {
@@ -18220,7 +18320,8 @@ class DiagramEditor {
     const d = this.drag;
     this.drag = null;
     if (!d) return;
-    if (d.mode === 'pen') { d.path.remove(); this.addInk(d.pts); return; }
+    if (d.mode === 'pen') { d.path.remove(); this.addInk(this.penPoints(d.pts)); return; }
+    if (d.mode === 'erase') { if (d.n) this.commit(); return; }
     if (d.mode === 'platenav') {
       // ほぼ無移動ならプレート→単層ページ遷移（ドラッグだったら何もしない）
       if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 5) this.renderer.enterLayer(d.groupId);
@@ -18406,6 +18507,17 @@ class DiagramEditor {
     this.penBtn?.setAttribute('aria-pressed', on ? 'true' : 'false');
     this.body?.classList.toggle('de-pen-on', !!on);
     this.setStatus(on ? 'ペン: キャンバスに描けます（もう一度押すか Esc でやめる）' : '');
+    this.memoSync?.();
+  }
+  // §162 ペンの種類で点の並びを決める。直線は始点と終点、矢印はそれに矢じり（ひと筆で戻る 5 点）。形は ink のまま
+  penPoints(pts) {
+    if (this.penShape === 'free' || !pts || pts.length < 2) return pts;
+    const a = pts[0], b = pts[pts.length - 1];
+    if (this.penShape === 'line') return [a, b];
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 4) return [a, b];
+    const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, h = Math.min(16, L / 2), w = h * 0.5;
+    const bx = b[0] - ux * h, by = b[1] - uy * h;
+    return [a, b, [bx - uy * w, by + ux * w], b, [bx + uy * w, by - ux * w]];
   }
   // §157 手描きの線を 1 本の箱（type: ink）にする。点は箱の左上からの座標。inkSize は描いたときの箱の大きさ
   addInk(pts) {
@@ -18475,6 +18587,414 @@ class DiagramEditor {
     return 'copied';
   }
 
+  // ─── §162 メモの表示（?memo=1） ───
+  // 白紙で開き、上に道具の列・下に保存の列だけを出す。描いたものは §157 と同じ箱（ink・基本図形）で残る
+  startMemo({ bg = '', to = '', re = '' } = {}) {
+    this.memo = true; this.root.classList.add('de-memo');
+    this.memoTo = to || 'idea';
+    this.memoRe = /^\d{4}-\d\d-\d\d_\d{6}$/.test(re) ? re : '';   // §164 続きを描く: 書き換える前のメモ（IDEA のフォルダ名）
+    if (!this.ideaMode) this.newIdea();
+    if (this.locked) this.setLocked(false, { persist: false });   // §164 前のメモ（?src=）を開いたときも、すぐ描ける（錠の設定は残さない）
+    this.buildMemoBar();
+    this.setMemoSlide(true);   // いつもスライドの枠（16:9）で開く（bg は前の版の入口が付ける・読まない）
+    this.setMemoTool('pen');
+  }
+  buildMemoBar() {
+    if (this.memoBar) return;
+    const I = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+    const mk = (cls, before) => { const d = document.createElement('div'); d.className = cls; if (before && before.parentNode === this.root) this.root.insertBefore(d, before); else this.root.appendChild(d); return d; };
+    const btn = (bar, role, title, html, fn) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'de-memo-btn'; b.dataset.role = role;
+      b.title = title; b.setAttribute('aria-label', title); b.innerHTML = html; b.addEventListener('click', fn); bar.appendChild(b); return b;
+    };
+    const top = this.memoBar = mk('de-memobar', this.body);
+    const glyph = Object.fromEntries(BASIC_SHAPES.map(x => [x.type, x.glyph]));
+    const tools = [
+      ['select', '選ぶ・動かす', '<path d="M6 4 L6 18 L10 14 L13 20 L15 19 L12 13 L18 13 Z"/>'],
+      ['pen', 'ペン（手描き）', '<path d="M4 18 C8 10, 12 20, 20 6"/>'],
+      ['line', '直線', '<path d="M5 19 L19 5"/>'],
+      ['arrow', '矢印', '<path d="M5 19 L19 5 M11 5 H19 V13"/>'],
+      ['shape', '図形（四角・丸・三角・ひし形・吹き出し・円柱）', '<rect x="3" y="4" width="11" height="9"/><circle cx="15.5" cy="15.5" r="5.5"/>'],
+      ['text', '文字（箱の上で押すと、その箱の字になる）', glyph.text],
+      ['connect', 'つなぐ線（箱を 2 つ順に押す。箱を動かすと線もついてくる）', '<rect x="3" y="5" width="6" height="5"/><rect x="15" y="14" width="6" height="5"/><path d="M9 7.5 H12 V16.5 H15"/>'],
+      ['erase', '消しゴム（なぞった線・図形を消す）', '<path d="M4 16 L13 7 L19 13 L12 20 H8 Z M9.5 10.5 L15.5 16.5 M12 20 H20"/>'],
+    ];
+    for (const [k, title, g] of tools) btn(top, `memo-${k}`, title, I(g), (ev) => (k === 'shape' ? this.memoShapePop(ev.currentTarget) : this.setMemoTool(k))).dataset.tool = k;
+    btn(top, 'memo-image', '画像を入れる', I('<rect x="3" y="5" width="18" height="14"/><circle cx="8.5" cy="10" r="1.6"/><path d="M3 17 L9 12 L13 15 L16 13 L21 17"/>'), () => this.memoPickImage());
+    btn(top, 'memo-ai', 'AI に頼む（言葉で頼むと、AI が箱と線で描く）', I('<path d="M4 5 H20 V16 H11 L7 20 V16 H4 Z"/><path d="M8 9 H16 M8 12.5 H13"/>'), () => this.memoAiToggle());
+    this.memoShape = 'rect';
+    this.buildMemoSel(I);
+    // 下の列: 閉じる・画像をコピー｜戻す・やり直す・消す｜保存。狭い画面（携帯）では字を絵と短い字に替える（theme.css）
+    const bot = this.memoFoot = mk('de-memofoot');
+    const wide = (role, text, fn, { icon = '', short = '' } = {}) => {
+      const b = btn(bot, role, text, `${icon ? I(icon) : ''}<span class="de-memo-l">${text}</span>${short ? `<span class="de-memo-s">${short}</span>` : ''}`, fn);
+      b.classList.add('wide'); if (icon) b.classList.add('has-icon'); if (short) b.classList.add('has-short'); return b;
+    };
+    wide('memo-close', '閉じる', () => this.closeMemo(), { icon: '<path d="M6 6 L18 18 M18 6 L6 18"/>' });
+    wide('memo-copy', '画像をコピー', () => this.copyMemoImage(), { icon: '<rect x="8" y="8" width="12" height="12" rx="1"/><path d="M16 8 V4 H4 V16 H8"/>' });
+    btn(bot, 'memo-undo', '戻す', I('<path d="M9 7 L4 12 L9 17 M4 12 H14 a5 5 0 0 1 0 10 H11"/>'), () => this.undo());
+    btn(bot, 'memo-redo', 'やり直す', I('<path d="M15 7 L20 12 L15 17 M20 12 H10 a5 5 0 0 0 0 10 H13"/>'), () => this.redo());
+    btn(bot, 'memo-del', '選んだものを消す', I('<path d="M5 7 H19 M9 7 V4 H15 V7 M7 7 L8 20 H16 L17 7"/>'), () => this.deleteSelection?.());
+    const gap2 = document.createElement('span'); gap2.className = 'de-memo-gap'; bot.appendChild(gap2);
+    // 保存先: 資料のスライドから開いたとき（to が page:…）は、保存のときに選ぶ（IDEA か、そのスライドか）
+    if (/^page:/.test(this.memoTo)) {
+      wide('memo-save-idea', 'IDEA へ保存', () => this.saveMemo('idea'), { short: 'IDEA へ' });
+      wide('memo-save', 'このスライドへ保存', () => this.saveMemo('page'), { short: 'スライドへ' }).classList.add('primary');
+    } else wide('memo-save', '保存', () => this.saveMemo('idea')).classList.add('primary');
+    // 画面の向き・大きさが変わったら、スライドの枠を描く場所いっぱいに合わせ直す（携帯を横にすると枠が左下へ外れて描けなかった）
+    if (typeof ResizeObserver !== 'undefined' && this.viewport) { let t = 0; new ResizeObserver(() => { clearTimeout(t); t = setTimeout(() => { if (!this.drag) this.renderer?.fit?.(); }, 120); }).observe(this.viewport); }
+    this.memoSaid = document.createElement('div'); this.memoSaid.className = 'de-memo-said'; this.memoSaid.setAttribute('role', 'status'); this.root.appendChild(this.memoSaid);
+  }
+  setMemoTool(k) {
+    if (k === 'pen' || k === 'line' || k === 'arrow') { this.penShape = k === 'pen' ? 'free' : k; this.setPen(true); }
+    else if (k === 'connect') { this.disarm(); this.penShape = 'free'; this.armedEdge = 'line'; this.edgeRoute = 'straight'; this.lineStyle = { line: 'solid', head: 'arrow' }; }
+    else { this.disarm(); this.penShape = 'free'; if (k !== 'select') this.armedType = k === 'shape' ? this.memoShape : k; if (k === 'erase') this.body?.classList.add('de-pen-on'); }
+    this.memoSync();
+  }
+  // ─── §163 メモの道具（PowerPoint 並み）: 図形の種類・選んだものの帯（色・太さ・複製・重なり順・回転・グループ・整列）・画像 ───
+  // ─── §165 AI に頼む（💬）: 言葉と今の図を送り、返ってきた箱と線を薄く重ねて見せ、「入れる／やめる」を人が選ぶ ───
+  // 送り先はページが用意する window.lifeReply.draw(payload) → { ok, note, nodes, edges, remove }。無ければ依頼文をコピーし、AI の返事（JSON）を貼って入れる
+  memoAiToggle(open) {
+    if (!this.memoAi) {
+      const d = document.createElement('div'); d.className = 'de-memo-ai'; d.hidden = true;
+      d.innerHTML = '<div class="de-memo-ai-hint"></div><textarea class="de-memo-ai-say" rows="2" placeholder="AI に頼む（例: 受注から出荷までの流れを箱と矢印で）"></textarea>'
+        + '<div class="de-memo-ai-row"><button type="button" class="de-memo-btn wide primary" data-role="memo-ai-send">頼む</button><button type="button" class="de-memo-btn wide primary" data-role="memo-ai-yes" hidden>入れる</button><button type="button" class="de-memo-btn wide" data-role="memo-ai-no" hidden>やめる</button><button type="button" class="de-memo-btn wide" data-role="memo-ai-nudge" hidden>急かす</button><span class="de-memo-ai-said"></span></div>'
+        + '<textarea class="de-memo-ai-paste" rows="2" placeholder="AI の返事（JSON）をここに貼る" hidden></textarea><div class="de-memo-ai-row"><button type="button" class="de-memo-btn wide" data-role="memo-ai-paste" hidden>貼った返事を図に入れる</button></div>';
+      for (const ev of ['pointerdown', 'keydown', 'keyup', 'wheel']) d.addEventListener(ev, e => e.stopPropagation());
+      const q = r => d.querySelector(`[data-role="${r}"]`);
+      q('memo-ai-send').addEventListener('click', () => this.memoAiSend());
+      q('memo-ai-yes').addEventListener('click', () => this.memoAiSettle(true));
+      q('memo-ai-no').addEventListener('click', () => this.memoAiSettle(false));
+      q('memo-ai-nudge').addEventListener('click', () => this.memoAiNudge());
+      q('memo-ai-paste').addEventListener('click', () => { let j = null; try { const t = d.querySelector('.de-memo-ai-paste').value; j = JSON.parse((/```(?:json)?\n([\s\S]*?)\n```/.exec(t) || [, t])[1]); } catch { /* 下で知らせる */ } if (j) this.memoAiPreview(j); else this.memoAiSay('貼った文を図として読めませんでした', true); });
+      this.body.appendChild(d); this.memoAi = d;
+    }
+    const on = open ?? this.memoAi.hidden; this.memoAi.hidden = !on;
+    this.memoBar?.querySelector('[data-role="memo-ai"]')?.setAttribute('aria-pressed', on ? 'true' : 'false');
+    if (on) { this.memoAiHint(); setTimeout(() => this.memoAi.querySelector('.de-memo-ai-say').focus(), 30); }
+    if (on && !this.memoAiWaiting && !this.memoAiPending) { try { const w = JSON.parse(localStorage.getItem('de-memo-ai-wait') || 'null'); if (w && w.path && Date.now() - w.at < 40 * 60000 && window.lifeReply?.drawn) this.memoAiWait(w); } catch { /* 覚えが無い */ } }
+  }
+  memoAiHint() { if (this.memoAi && !this.memoAi.hidden) { const n = this.memoTargets().length; this.memoAi.querySelector('.de-memo-ai-hint').textContent = n ? `選んだ ${n} 個について頼みます（清書・置き換えもできます）` : '図ぜんたいについて頼みます（部品を選んでから頼むと、その部分だけ）'; } }
+  memoAiSay(text, bad = false) { const e = this.memoAi?.querySelector('.de-memo-ai-said'); if (e) { e.textContent = text; e.classList.toggle('bad', !!bad); } }
+  memoAiPayload(say) {
+    const ns = this.model.nodes.filter(n => n.id !== 'slide');
+    return { say, nodes: ns.map(n => ({ id: n.id, type: n.type, label: n.label || '', x: Math.round(n.x), y: Math.round(n.y), w: Math.round(n.w), h: Math.round(n.h), ...(n.rotate ? { rotate: n.rotate } : {}) })),
+      edges: this.model.edges.map(e => ({ from: e.from.split(':')[0], to: e.to.split(':')[0] })), selected: this.memoTargets().map(n => n.id) };
+  }
+  async memoAiSend() {
+    const say = this.memoAi.querySelector('.de-memo-ai-say').value.trim();
+    if (!say) { this.memoAiSay('頼みたいことを書いてください', true); return 'empty'; }
+    if (this.memoAiPending) this.memoAiSettle(false);
+    const payload = this.memoAiPayload(say), hook = typeof window !== 'undefined' ? window.lifeReply : null;
+    if (hook && typeof hook.draw === 'function') {
+      const btn = this.memoAi.querySelector('[data-role="memo-ai-send"]'); btn.disabled = true; this.memoAiSay('AI が描いています…（10〜30 秒）');
+      try {
+        const j = await hook.draw(payload);
+        if (j && j.ok) { this.memoAiPreview(j); return 'drawn'; }
+        this.memoAiSay(j?.message || `AI に頼めませんでした（${j?.error || '通信'}）`, true);
+        if (j?.error !== 'no-key' && j?.error !== 'access') return 'failed';   // 鍵が無い・入れない所は、下のコピーの道へ
+      } catch (e) { this.memoAiSay(`AI に頼めませんでした（${e?.message || e}）。依頼文をコピーします`, true); }
+      finally { btn.disabled = false; }
+    }
+    // その場で返す受け口は無いが「AI に送る」道がある所: 頼みを担当の AI へ送り、返事が置かれるのを待つ（数分）
+    if (hook && typeof hook.send === 'function' && typeof hook.drawn === 'function') {
+      try { const r = await hook.send(this.memoAiMail([{ kind: 'draw', say, ...this.memoAiPage().slide }], payload), { kind: 'page-edit', filename: 'page-edit_memo-ai.md', done: '担当の AI に頼みました', fail: 'AI に送れませんでした' });
+        if (r && r.path) { this.memoAiWait({ path: r.path, at: Date.now() }); return 'sent'; } } catch { /* 下のコピーの道へ */ }
+    }
+    // 受け口が無い所: 依頼文と図をコピーし、AI のチャットに貼ってもらう。返事（JSON）を貼れば同じように入る
+    const text = `# 図を描いてください（手描きメモからの依頼）\n\nスライド（横 960・縦 540・左上が 0,0）に、下の頼みの図を箱と線で足してください。返事は JSON だけを \`\`\`json で囲んで返します。\n\n- nodes: 足す箱 [{ "id": "a1", "type": "rect|rounded|ellipse|triangle|diamond|callout|db|text", "label": "字", "x": 0, "y": 0, "w": 150, "h": 70, "fill": "", "stroke": "" }]（今ある部品と重ねない・箱どうしは 40 以上あける）\n- edges: 足す矢印 [{ "from": "id", "to": "id" }]（足す箱か今ある箱の id）\n- remove: 消す部品の id（selected の中だけ）\n- note: ひとこと\n\n## 頼みと今の図\n\n\`\`\`json\n${JSON.stringify(payload)}\n\`\`\`\n`;
+    await this.copyOrDownload(text, 'memo-ai.md', '依頼文をコピーしました（AI のチャットに貼り、返事を下の欄に貼ってください）');
+    for (const r of ['.de-memo-ai-paste', '[data-role="memo-ai-paste"]']) this.memoAi.querySelector(r).hidden = false;
+    this.memoAiSay('依頼文をコピーしました。AI のチャットに貼り、返事を下の欄に貼ってください');
+    return 'copied';
+  }
+  // ─── 「AI に送る」道: 頼みの文（ページの直しと同じ形。1 つ目の json が宛先と頼み、2 つ目が今の図）・待つ・急かす ───
+  memoAiPage() { const m = /^page:([^#]+)(?:#(.*))?$/.exec(String(this.memoTo || '')); return { page: m ? m[1] : '', slide: m && m[2] ? { slide: m[2] } : {} }; }
+  memoAiMail(items, payload) { return `# 手描きメモから AI への頼み\n\n\`\`\`json\n${JSON.stringify({ page: this.memoAiPage().page, items })}\n\`\`\`\n${payload ? `\n\`\`\`json\n${JSON.stringify(payload)}\n\`\`\`\n` : ''}`; }
+  // 待つ: 15 秒おきに返事を見に行く（40 分まで）。待っている頼みは端末に覚え、メモを開き直しても続きから待つ
+  memoAiWait(w) {
+    clearInterval(this.memoAiTimer); this.memoAiWaiting = w;
+    try { localStorage.setItem('de-memo-ai-wait', JSON.stringify(w)); } catch { /* 覚えられなくても待てる */ }
+    const nb = this.memoAi?.querySelector('[data-role="memo-ai-nudge"]'); if (nb) nb.hidden = false;
+    const tell = () => this.memoAiSay(`担当の AI に頼みました（${Math.max(0, Math.round((Date.now() - w.at) / 60000))} 分たちました。数分で案が出ます。描き続けて大丈夫です。急ぐときは「急かす」か、担当スレッドに「メモを見て」）`);
+    tell();
+    this.memoAiTimer = setInterval(() => this.memoAiPoll(tell), this.memoAiEvery || 15000);
+  }
+  async memoAiPoll(tell) {
+    const w = this.memoAiWaiting, hook = typeof window !== 'undefined' ? window.lifeReply : null; if (!w || !hook?.drawn) return 'none';
+    if (Date.now() - w.at > 40 * 60000) { this.memoAiDone(); this.memoAiSay('返事が届きませんでした。もう一度頼んでください', true); return 'late'; }
+    let j = null; try { j = await hook.drawn(w.path); } catch { /* 次の回でまた見る */ }
+    if (this.memoAiWaiting !== w) return 'gone';
+    if (j && j.ok && !j.pending) { this.memoAiDone(); this.memoAiToggle(true); this.memoAiPreview(j); return 'drawn'; }
+    tell?.(); return 'pending';
+  }
+  memoAiDone() { clearInterval(this.memoAiTimer); this.memoAiWaiting = null; try { localStorage.removeItem('de-memo-ai-wait'); } catch { /* 無くてよい */ } const nb = this.memoAi?.querySelector('[data-role="memo-ai-nudge"]'); if (nb) nb.hidden = true; }
+  // 急かす: 担当をその場で起こし直す（受け渡しが途中で落ちたときの保険。1 分に 1 回まで）
+  async memoAiNudge() {
+    const w = this.memoAiWaiting, hook = typeof window !== 'undefined' ? window.lifeReply : null; if (!w || !hook?.send) return 'none';
+    if (Date.now() - (w.nudged || 0) < 60000) { this.memoAiSay('さっき急かしました。1 分ほど待ってください'); return 'recent'; }
+    w.nudged = Date.now();
+    try { await hook.send(this.memoAiMail([{ kind: 'nudge', record: w.path }]), { kind: 'page-edit', filename: 'page-edit_memo-ai.md', done: '担当の AI を起こし直しました', fail: '急かせませんでした' }); this.memoAiSay('担当の AI を起こし直しました'); return 'nudged'; } catch { return 'failed'; }
+  }
+  // 返事を確かめる（知らない形・今ある id・枠の外・知らない id の線・選んでいない部品を消す指示は落とす）
+  memoAiClean(res) {
+    const SH = ['rect', 'rounded', 'ellipse', 'triangle', 'diamond', 'callout', 'db', 'text'], have = new Map(this.model.nodes.map(n => [n.id, n])), sel = new Set(this.memoTargets().map(n => n.id));
+    const num = (v, d) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : d), col = c => (/^#[0-9a-fA-F]{6}$/.test(String(c || '')) ? String(c) : '');
+    const nodes = [], seen = new Set();
+    for (const n of Array.isArray(res?.nodes) ? res.nodes : []) {
+      if (!n || typeof n.id !== 'string' || !n.id || have.has(n.id) || seen.has(n.id) || !SH.includes(n.type) || nodes.length >= 60) continue;
+      const w = Math.min(Math.max(num(n.w, 150), 20), 960), h = Math.min(Math.max(num(n.h, 70), 20), 540);
+      seen.add(n.id); nodes.push({ id: n.id, type: n.type, label: String(n.label || '').slice(0, 200), x: Math.min(Math.max(num(n.x, 0), 0), 960 - w), y: Math.min(Math.max(num(n.y, 0), 0), 540 - h), w, h, fill: col(n.fill), stroke: col(n.stroke) });
+    }
+    const remove = [...new Set((Array.isArray(res?.remove) ? res.remove : []).filter(id => sel.has(id)))], gone = new Set(remove);
+    const end = id => seen.has(id) || (have.has(id) && id !== 'slide' && !gone.has(id) && !['ink', 'image'].includes(have.get(id).type));
+    const edges = (Array.isArray(res?.edges) ? res.edges : []).filter(e => e && end(e.from) && end(e.to) && e.from !== e.to).slice(0, 120);
+    return { note: String(res?.note || '').slice(0, 200), nodes, edges, remove };
+  }
+  // 案を薄く重ねる（まだ「戻す」の 1 回分にしない）。入れる／やめるは memoAiSettle
+  memoAiPreview(res) {
+    if (this.memoAiPending) this.memoAiSettle(false);
+    const c = this.memoAiClean(res);
+    if (!c.nodes.length && !c.remove.length && !c.edges.length) { this.memoAiSay(c.note || 'AI は何も描きませんでした', true); return; }
+    const map = new Map(), added = [], addedEdges = [], layer = this.model.layers[0].id;
+    for (const n of c.nodes) {
+      const id = freshId(this.model, 'n'); map.set(n.id, id); added.push(id);
+      this.model.nodes.push({ id, type: n.type, label: n.label, x: n.x, y: n.y, w: n.w, h: n.h, layer, ports: [], style: { fill: n.fill || 'transparent', ...(n.stroke ? { stroke: n.stroke } : {}), ...(n.fill && n.fill !== '#ffffff' ? { textColor: '#ffffff' } : {}), opacity: 0.45 } });
+    }
+    for (const e of c.edges) { const id = freshId(this.model, 'e'); addedEdges.push(id); this.model.edges.push({ id, from: map.get(e.from) || e.from, to: map.get(e.to) || e.to, kind: 'straight', line: 'solid', arrowStart: 'none', arrowEnd: 'arrow', style: { opacity: 0.45 } }); }
+    const gone = new Set(c.remove);
+    for (const n of this.model.nodes) if (gone.has(n.id)) n.style = { ...(n.style || {}), opacity: 0.2 };   // 消す部品は、もっと薄く
+    this.memoAiPending = { added, addedEdges, remove: c.remove };
+    this.select(null); this.renderer.update(this.model);
+    for (const [r, h] of [['memo-ai-send', true], ['memo-ai-yes', false], ['memo-ai-no', false]]) this.memoAi.querySelector(`[data-role="${r}"]`).hidden = h;
+    const cost = Number.isFinite(res?.usd) ? `（今回 ${res.usd} ドル・今月 ${Math.round((res.month_usd || 0) * 100) / 100}／${res.cap_usd} ドル）` : '';
+    this.memoAiSay(`${c.note || 'AI の案です'} — 薄い部品が案です。入れますか？${cost}`);
+  }
+  memoAiSettle(yes) {
+    const p = this.memoAiPending; if (!p) return; this.memoAiPending = null;
+    const A = new Set(p.added), AE = new Set(p.addedEdges), R = new Set(p.remove), clear = o => { if (o.style) { delete o.style.opacity; if (!Object.keys(o.style).length) delete o.style; } };
+    if (yes) {
+      this.model.edges = this.model.edges.filter(e => !R.has(e.from.split(':')[0]) && !R.has(e.to.split(':')[0]));
+      this.model.nodes = this.model.nodes.filter(n => !R.has(n.id));
+      for (const n of this.model.nodes) if (A.has(n.id)) clear(n);
+      for (const e of this.model.edges) if (AE.has(e.id)) clear(e);
+      this.commit(); this.setMulti(p.added);
+      this.memoAi.querySelector('.de-memo-ai-say').value = '';
+    } else {
+      this.model.edges = this.model.edges.filter(e => !AE.has(e.id));
+      this.model.nodes = this.model.nodes.filter(n => !A.has(n.id));
+      for (const n of this.model.nodes) if (R.has(n.id)) clear(n);
+      this.renderer.update(this.model);
+    }
+    for (const [r, h] of [['memo-ai-send', false], ['memo-ai-yes', true], ['memo-ai-no', true]]) this.memoAi.querySelector(`[data-role="${r}"]`).hidden = h;
+    this.memoAiSay(yes ? '図に入れました（「戻す」で取り消せます）。続けて描き足すか、もう一度頼めます' : 'やめました。頼み方を変えてもう一度どうぞ');
+  }
+
+  memoPop(anchor, build) {
+    this.root.querySelector('.de-memo-pop')?.remove();
+    const pop = document.createElement('div'); pop.className = 'de-memo-pop';
+    build(pop, () => pop.remove());
+    this.root.appendChild(pop);
+    const r = anchor.getBoundingClientRect(), R = this.root.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    pop.style.left = `${Math.max(4, Math.min(r.left - R.left, R.width - w - 4))}px`;
+    pop.style.top = `${r.bottom - R.top + 4 + h > R.height ? Math.max(4, r.top - R.top - h - 4) : r.bottom - R.top + 4}px`;
+    const off = (ev) => { if (!pop.contains(ev.target) && ev.target !== anchor && !anchor.contains(ev.target)) { pop.remove(); document.removeEventListener('pointerdown', off, true); } };
+    setTimeout(() => document.addEventListener('pointerdown', off, true), 0);
+    return pop;
+  }
+  memoPopBtn(pop, role, title, html, fn) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'de-memo-btn'; b.dataset.role = role; b.title = title; b.setAttribute('aria-label', title); b.innerHTML = html; b.addEventListener('click', fn); pop.appendChild(b); return b;
+  }
+  memoShapePop(anchor) {
+    const I = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+    const shapes = [['rect', '四角', '<rect x="3" y="6" width="18" height="12"/>'], ['rounded', '角丸の四角', '<rect x="3" y="6" width="18" height="12" rx="4"/>'], ['ellipse', '丸', '<circle cx="12" cy="12" r="8"/>'], ['triangle', '三角', '<path d="M12 4 L21 19 L3 19 Z"/>'],
+      ['diamond', 'ひし形', '<path d="M12 3 L21 12 L12 21 L3 12 Z"/>'], ['callout', '吹き出し', '<path d="M3 5 H21 V16 H11 L7 20 L8 16 H3 Z"/>'], ['db', '円柱', '<path d="M4 7 a8 3 0 0 1 16 0 v10 a8 3 0 0 1 -16 0 z M4 7 a8 3 0 0 0 16 0"/>']];
+    this.memoPop(anchor, (pop, close) => { for (const [k, title, g] of shapes) this.memoPopBtn(pop, `memo-${k}`, title, I(g), () => { this.memoShape = k; close(); this.setMemoTool('shape'); }); });
+  }
+  memoPickImage() {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    inp.addEventListener('change', () => { const f = inp.files?.[0]; if (f) this.addImage(f, { x: 480, y: 270 }).then(() => this.setMemoTool('select')).catch(() => this.memoSay('画像を入れられませんでした', true)); });
+    inp.click();
+  }
+  // 選んだものの帯: 描く場所の上に浮かぶ。何も選んでいなければ出さない
+  buildMemoSel(I) {
+    const bar = this.memoSel = document.createElement('div'); bar.className = 'de-memosel'; bar.hidden = true; this.body.appendChild(bar);
+    const b = (role, title, html, fn, need = 1) => { const x = this.memoPopBtn(bar, role, title, html, fn); x.dataset.need = String(need); return x; };
+    const COLORS = ['#1c1c1c', '#d0342c', '#e8862e', '#2e9e6b', '#2f6fd0', '#8a4fc4', '#8a8a8a', '#ffffff'];
+    const sw = (c) => (c === 'none' ? '<span class="de-memo-sw none"></span>' : `<span class="de-memo-sw" style="background:${c}"></span>`);
+    const colorPop = (anchor, key) => this.memoPop(anchor, (pop, close) => { for (const c of [...COLORS, 'none']) this.memoPopBtn(pop, `memo-${key}-${c.replace('#', '')}`, c === 'none' ? 'なし' : c, sw(c), () => { this.memoStyle(key, c); close(); }); });
+    b('memo-stroke', '線と字の色', I('<path d="M5 19 L8 12 L16 4 L20 8 L12 16 Z"/><path d="M4 22 H20" stroke-width="3"/>'), (ev) => colorPop(ev.currentTarget, 'stroke'));
+    b('memo-fill', '塗りの色', I('<path d="M5 12 L12 5 L19 12 L12 19 Z"/><path d="M8.5 12 H15.5 L12 15.5 Z" fill="currentColor"/>'), (ev) => colorPop(ev.currentTarget, 'fill'));
+    b('memo-width', '線の太さ', I('<path d="M4 6 H20" stroke-width="1"/><path d="M4 12 H20" stroke-width="2.5"/><path d="M4 18.5 H20" stroke-width="4.5"/>'), (ev) => this.memoPop(ev.currentTarget, (pop, close) => { for (const w of [1, 2, 3, 5, 8]) this.memoPopBtn(pop, `memo-width-${w}`, `太さ ${w}`, `<svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 12 H21" stroke="currentColor" stroke-width="${w}"/></svg>`, () => { this.memoStyle('strokeWidth', w); close(); }); }));
+    b('memo-font', '字の大きさ', I('<path d="M3 19 L7 8 L11 19 M4.5 15 H9.5"/><path d="M13 19 L17.5 5 L22 19 M14.6 14 H20.4"/>'), (ev) => this.memoPop(ev.currentTarget, (pop, close) => { for (const [f, t] of [[14, '小'], [20, '中'], [28, '大'], [40, '特大']]) this.memoPopBtn(pop, `memo-font-${f}`, `字 ${t}`, `<span style="font-size:13px">${t}</span>`, () => { this.memoStyle('fontSize', f); close(); }); }));
+    b('memo-dup', '複製', I('<rect x="8" y="8" width="12" height="12" rx="1"/><path d="M16 8 V4 H4 V16 H8"/>'), () => { if (this.copySelection()) this.pasteClipboard(); });
+    b('memo-front', '前へ（いちばん上に重ねる）', I('<rect x="9" y="9" width="11" height="11" fill="currentColor"/><path d="M4 15 V4 H15"/>'), () => this.memoOrder(true));
+    b('memo-back', '後ろへ（いちばん下に重ねる）', I('<rect x="4" y="4" width="11" height="11"/><path d="M9 20 H20 V9"/>'), () => this.memoOrder(false));
+    b('memo-rot-l', '左へ 15° 回す', I('<path d="M5 9 A8 8 0 1 1 4 13"/><path d="M5 4 V9 H10"/>'), () => this.memoRotate(-15));
+    b('memo-rot-r', '右へ 15° 回す', I('<path d="M19 9 A8 8 0 1 0 20 13"/><path d="M19 4 V9 H14"/>'), () => this.memoRotate(15));
+    b('memo-group', 'グループにする・解く', I('<rect x="3" y="3" width="18" height="18" stroke-dasharray="3 2"/><rect x="6" y="7" width="6" height="5"/><rect x="12" y="12" width="6" height="5"/>'), () => this.memoGroup());
+    b('memo-align', 'そろえる・等間隔に並べる', I('<path d="M4 3 V21"/><rect x="7" y="6" width="12" height="4"/><rect x="7" y="14" width="7" height="4"/>'), (ev) => this.memoPop(ev.currentTarget, (pop, close) => {
+      for (const [k, t, g] of [['left', '左にそろえる', '<path d="M4 3 V21"/><rect x="7" y="6" width="12" height="4"/><rect x="7" y="14" width="7" height="4"/>'], ['cx', '左右のまん中にそろえる', '<path d="M12 3 V21"/><rect x="5" y="6" width="14" height="4"/><rect x="8" y="14" width="8" height="4"/>'], ['right', '右にそろえる', '<path d="M20 3 V21"/><rect x="5" y="6" width="12" height="4"/><rect x="10" y="14" width="7" height="4"/>'],
+        ['top', '上にそろえる', '<path d="M3 4 H21"/><rect x="6" y="7" width="4" height="12"/><rect x="14" y="7" width="4" height="7"/>'], ['cy', '上下のまん中にそろえる', '<path d="M3 12 H21"/><rect x="6" y="5" width="4" height="14"/><rect x="14" y="8" width="4" height="8"/>'], ['bottom', '下にそろえる', '<path d="M3 20 H21"/><rect x="6" y="5" width="4" height="12"/><rect x="14" y="10" width="4" height="7"/>'],
+        ['dx', '横に等間隔', '<path d="M3 4 V20 M21 4 V20"/><rect x="6.5" y="8" width="4" height="8"/><rect x="13.5" y="8" width="4" height="8"/>'], ['dy', '縦に等間隔', '<path d="M4 3 H20 M4 21 H20"/><rect x="8" y="6.5" width="8" height="4"/><rect x="8" y="13.5" width="8" height="4"/>']])
+        this.memoPopBtn(pop, `memo-align-${k}`, t, I(g), () => { this.memoAlign(k); close(); });
+    }), 2);
+    // 選ぶたびに帯を合わせる。グループの 1 つを選んだら、仲間も一緒に選ぶ
+    const sel = this.select.bind(this);
+    this.select = (s0, opt = {}) => {
+      const r = sel(s0, opt);
+      if (!opt.keepMulti && s0?.kind === 'node') { const n = nodeById(this.model, s0.id); if (n?.group) { const ids = this.model.nodes.filter(x => x.group === n.group).map(x => x.id); if (ids.length > 1) this.setMulti([...ids.filter(i => i !== n.id), n.id]); } }
+      this.memoSelSync(); return r;
+    };
+    // 携帯: 箱を 2 回続けて押すと字を書ける（ダブルクリックと同じ）
+    let last = { id: '', t: 0 };
+    this.viewport.addEventListener('pointerup', (e) => {
+      if (e.pointerType !== 'touch' || this.armedType || this.armedEdge) return;
+      const hit = this.renderer.hitTest?.(e.clientX, e.clientY), id = hit?.kind === 'node' && hit.id !== 'slide' ? hit.id : '';
+      if (id && id === last.id && e.timeStamp - last.t < 450) { const n = nodeById(this.model, id); if (n && !['ink', 'image'].includes(n.type)) setTimeout(() => { if (!this.viewport.querySelector('.de-inline-edit')) this.inlineEdit(n); }, 80); last = { id: '', t: 0 }; }
+      else last = { id, t: e.timeStamp };
+    });
+  }
+  memoTargets() { return this.selectedNodes().filter(n => n.id !== 'slide'); }
+  memoSelSync() {
+    this.memoAiHint?.();
+    if (!this.memoSel) return;
+    const n = this.memoTargets().length, edge = this.selection?.kind === 'edge';
+    this.memoSel.hidden = !(n || edge);
+    for (const x of this.memoSel.querySelectorAll('.de-memo-btn')) { const role = x.dataset.role; x.hidden = edge ? !['memo-stroke', 'memo-width'].includes(role) : n < Number(x.dataset.need || 1); }
+  }
+  memoKeep(ids, edgeId) { if (edgeId) this.select({ kind: 'edge', id: edgeId }); else this.setMulti(ids); }
+  // 色・太さ・字の大きさ。字だけの部品は「線の色」が字の色になる。'none' は 塗りなし／線なし
+  memoStyle(key, val) {
+    const ns = this.memoTargets(), e = this.selection?.kind === 'edge' ? this.model.edges.find(x => x.id === this.selection.id) : null;
+    if (!ns.length && !e) return;
+    for (const n of ns) {
+      const st = { ...(n.style || {}) };
+      if (key === 'stroke') { if (n.type === 'text') st.textColor = val === 'none' ? undefined : val; else { st.stroke = val === 'none' ? 'transparent' : val; if (val !== 'none') st.textColor = val; } }
+      else if (key === 'fill') st.fill = val === 'none' ? 'transparent' : val;
+      else st[key] = val;
+      n.style = st;
+    }
+    if (e && (key === 'stroke' || key === 'strokeWidth') && val !== 'none') e.style = { ...(e.style || {}), [key]: val };
+    const ids = ns.map(n => n.id); this.commit(); this.memoKeep(ids, e?.id);
+  }
+  memoOrder(front) {
+    const ns = this.memoTargets(); if (!ns.length) return;
+    const ids = new Set(ns.map(n => n.id)), rest = this.model.nodes.filter(n => !ids.has(n.id)), mine = this.model.nodes.filter(n => ids.has(n.id));
+    const k = rest.findIndex(n => n.id === 'slide') + 1;   // スライドの枠はいつもいちばん下
+    this.model.nodes = front ? [...rest, ...mine] : [...rest.slice(0, k), ...mine, ...rest.slice(k)];
+    this.commit(); this.memoKeep([...ids]);
+  }
+  memoRotate(deg) {
+    const ns = this.memoTargets(); if (!ns.length) return;
+    for (const n of ns) { const r = (((Number(n.rotate) || 0) + deg) % 360 + 360) % 360; if (r) n.rotate = r; else delete n.rotate; }
+    this.commit(); this.memoKeep(ns.map(n => n.id));
+  }
+  memoGroup() {
+    const ns = this.memoTargets(); if (!ns.length) return;
+    const gs = new Set(ns.map(n => n.group || ''));
+    if (ns.length > 1 && !(gs.size === 1 && !gs.has(''))) { let i = 1; const used = new Set(this.model.nodes.map(n => n.group)); while (used.has(`g${i}`)) i++; for (const n of ns) n.group = `g${i}`; this.memoSay('グループにしました'); }
+    else { for (const n of ns) delete n.group; this.memoSay('グループを解きました'); }
+    this.commit(); this.memoKeep(ns.map(n => n.id));
+  }
+  memoAlign(how) {
+    const ns = this.memoTargets(); if (ns.length < 2) return;
+    const x0 = Math.min(...ns.map(n => n.x)), x1 = Math.max(...ns.map(n => n.x + n.w)), y0 = Math.min(...ns.map(n => n.y)), y1 = Math.max(...ns.map(n => n.y + n.h));
+    const spread = (ax, sz) => { const o = [...ns].sort((a, b) => (a[ax] + a[sz] / 2) - (b[ax] + b[sz] / 2)); if (o.length < 3) return; const total = o.reduce((t, n) => t + n[sz], 0), gap = ((ax === 'x' ? x1 - x0 : y1 - y0) - total) / (o.length - 1); let at = ax === 'x' ? x0 : y0; for (const n of o) { n[ax] = Math.round(at); at += n[sz] + gap; } };
+    for (const n of ns) {
+      if (how === 'left') n.x = x0; else if (how === 'right') n.x = x1 - n.w; else if (how === 'cx') n.x = Math.round((x0 + x1) / 2 - n.w / 2);
+      else if (how === 'top') n.y = y0; else if (how === 'bottom') n.y = y1 - n.h; else if (how === 'cy') n.y = Math.round((y0 + y1) / 2 - n.h / 2);
+    }
+    if (how === 'dx') spread('x', 'w'); if (how === 'dy') spread('y', 'h');
+    this.commit(); this.memoKeep(ns.map(n => n.id));
+  }
+  // 消しゴム: その位置の線・図形を 1 つ消す（スライドの枠は消えない）。押している間は何度でも
+  eraseAt(cx, cy) {
+    const h = this.renderer.hitTest?.(cx, cy); if (!h || h.kind !== 'node' || h.id === 'slide') return false;
+    const i = this.model.nodes.findIndex(n => n.id === h.id); if (i < 0) return false;
+    this.model.nodes.splice(i, 1);
+    this.model.edges = (this.model.edges || []).filter(ed => ed.from?.node !== h.id && ed.to?.node !== h.id);
+    if (this.drag?.mode === 'erase') this.drag.n++;
+    this.select(null); this.renderer.render?.();
+    return true;
+  }
+  // 道具の列の「いま持っている道具」の印を合わせる（箱を置いた後・Esc の後は「選ぶ」に戻る）
+  memoSync() {
+    if (!this.memoBar) return;
+    const SH = ['rect', 'rounded', 'ellipse', 'triangle', 'diamond', 'callout', 'db'];
+    const cur = this.armedEdge ? 'connect' : this.armedType === 'ink' ? (this.penShape === 'free' ? 'pen' : this.penShape) : SH.includes(this.armedType) ? 'shape' : (this.armedType || 'select');
+    for (const b of this.memoBar.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', b.dataset.tool === cur ? 'true' : 'false');
+  }
+  // スライドの枠: 960×540 の白い四角（id: slide）をいちばん下に置く。掴めない（描くための下敷き）。図にも残るので AI に枠が伝わる
+  setMemoSlide(on) {
+    const i = this.model.nodes.findIndex(n => n.id === 'slide');
+    if (on && i < 0) this.model.nodes.unshift({ id: 'slide', type: 'rect', label: '', x: 0, y: 0, w: 960, h: 540, layer: this.model.layers[0].id, ports: [], style: { fill: '#ffffff', stroke: '#b8b8b8' } });
+    if (!on && i >= 0) this.model.nodes.splice(i, 1);
+    this.memoSlide = !!on;
+    this.commit();
+    const R = this.renderer;
+    if (R && !R.__memoHit && R.hitTest) { const ht = R.hitTest.bind(R); R.hitTest = (x, y) => { const h = ht(x, y); return h && h.id === 'slide' ? null : h; }; R.__memoHit = true; }
+    R?.fit?.();
+    this.memoSync();
+  }
+  memoSay(text, bad = false) { if (this.memoSaid) { this.memoSaid.textContent = text; this.memoSaid.classList.toggle('bad', !!bad); } this.setStatus(text, bad); }
+  // 開いた元のページへ知らせる（別タブで開いたときは opener、重ねて開いたときは parent）
+  memoTell(event, extra = {}) { try { const w = window.parent && window.parent !== window ? window.parent : window.opener; if (w) w.postMessage({ type: 'de:memo', event, ...extra }, location.origin); } catch { /* 元のページが無い */ } }
+  // 閉じる: 別タブならそのタブを閉じる（自分で開いたタブは閉じられないので、その旨を出す）
+  closeMemo() {
+    this.memoTell('close');
+    if (window.parent === window) { try { window.close(); } catch { /* 閉じられない */ } setTimeout(() => this.memoSay('このタブを閉じてください'), 300); }
+  }
+  memoCount() { return this.model.nodes.filter(n => n.id !== 'slide').length; }
+  // 保存: 題・行き先・絵（SVG）・図の JSON を 1 通にして受け口へ（無ければコピー）。行き先は開いた画面が ?to= で渡す
+  //   where 'idea' = IDEA に置く（担当が拾って清書）／'page' = そのスライドの直しとして資料の担当へ届ける（ページの直しと同じ道・すぐ起きる）
+  async saveMemo(where = 'idea') {
+    if (this.memoAiPending) this.memoAiSettle(false);   // §165 入れると決めていない AI の案は保存しない
+    if (!this.memoCount()) { this.memoSay('まだ何も描いていません', true); return 'empty'; }
+    const d = new Date(), z = (n) => String(n).padStart(2, '0');
+    const title = `手描きメモ ${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`;
+    if (this.project?.project) this.project.project.title = title;
+    this.select(null);
+    const svg = this.renderer.exportSVG?.() || '';
+    const json = this.projectJSON();
+    const pm = /^page:([^#]+)(?:#(.*))?$/.exec(this.memoTo);
+    const toPage = where === 'page' && pm;
+    const draw = `${svg ? `\`\`\`svg\n${svg}\n\`\`\`\n\n` : ''}\`\`\`json\n${json}\n\`\`\`\n`;
+    const text = toPage
+      ? `# ページへの手描きメモ: ${title}\n\n正本: \`${pm[1]}\`${pm[2] ? `　スライド: \`${pm[2]}\`` : ''}\n\n\`\`\`json\n${JSON.stringify({ page: pm[1], items: [{ kind: 'memo', slide: pm[2] || '', title }] })}\n\`\`\`\n\n## やること\n\n下の手描き（GRAPH_CONTRACT §162。ink＝手描きの線、id: slide＝スライドの枠）を清書した図にして、このスライドに入れる。\n\n${draw}`
+      : `# ${title}\n\n手描きメモ（GRAPH_CONTRACT §162。ink＝手描きの線、id: slide＝スライドの枠）。\n\n宛先: ${this.memoTo}\n\n${this.memoRe ? `続き: ${this.memoRe}\n\n` : ''}${draw}`;
+    if (text.length > 250 * 1024) { this.memoSay(`大きすぎて保存できません（${Math.round(text.length / 1024)} KB・上限 250 KB）`, true); return 'too-large'; }
+    const hook = typeof window !== 'undefined' ? window.lifeReply : null;
+    if (hook && typeof hook.send === 'function') {
+      try {
+        if (toPage) await hook.send(text, { kind: 'page-edit', filename: `page-edit_${(pm[1].split('/').slice(-2, -1)[0] || 'page').replace(/[^A-Za-z0-9_.-]/g, '_')}.md`, done: '保存しました' });
+        else await hook.send(text, { kind: 'idea', sheet: 'ideas', done: '保存しました' });
+        this.memoSay(toPage ? '保存しました。資料の担当が清書してスライドに入れます' : this.memoRe ? '保存しました。前のメモを書き換えます' : '保存しました。AI が拾って清書します');
+        this.memoTell('saved', { title, to: this.memoTo, where: toPage ? 'page' : 'idea' });
+        if (window.parent === window && window.opener) setTimeout(() => { try { window.close(); } catch { /* 閉じられない */ } }, 1400);   // 別タブは元のページへ戻る
+        return 'sent';
+      }
+      catch (e) { this.memoSay(`送れませんでした（${e?.message || e}）。コピーに切り替えます`, true); }
+    }
+    await this.copyOrDownload(text, 'memo.md', 'メモをコピーしました（AI のチャットに貼ってください）');
+    this.memoTell('copied', { title, to: this.memoTo });
+    return 'copied';
+  }
+  // 画像（PNG）をクリップボードへ。チャットにそのまま貼れる。使えない端末ではファイルにする
+  async copyMemoImage() {
+    this.select(null);
+    const svg = this.renderer.exportSVG?.(); if (!svg) { this.memoSay('画像にできませんでした', true); return 'none'; }
+    const blob = await new Promise((ok) => {
+      const img = new Image();
+      img.onload = () => { const k = 2, c = document.createElement('canvas'); c.width = Math.max(1, img.naturalWidth * k); c.height = Math.max(1, img.naturalHeight * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); c.toBlob(ok, 'image/png'); };
+      img.onerror = () => ok(null);
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    });
+    if (!blob) { this.memoSay('画像にできませんでした', true); return 'none'; }
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); this.memoSay('画像をコピーしました（チャットに貼れます）'); return 'copied'; }
+    catch { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'memo.png'; a.click(); this.memoSay('画像をファイルにしました'); return 'file'; }
+  }
+
   addNode(type, p) {
     const g = this.model.meta.grid;
     const bs = BASIC_SIZE[type];
@@ -18490,9 +19010,11 @@ class DiagramEditor {
         { id: 'out', side: 'right', offset: 0.5, kind: 'out' },
       ],
     };
+    if (this.memo) { node.ports = []; node.style = { ...(node.style || {}), fill: 'transparent' }; node.label = ''; }   // §162 メモの図形は中を塗らない（下の線が見える）・つなぐ点は付けない
     this.model.nodes.push(node);
     this.select({ kind: 'node', id });
     this.commit();
+    if (this.memo && type === 'text') { setTimeout(() => this.inlineEdit(node, ''), 60); return; }   // §162 メモの文字は置いたらすぐ打てる（携帯はキーで始められない）
     if (type === 'pictogram' || type === 'actor') {
       this.setStatus('インスペクタの検索ボックスでアイコンを選択（例: ポンプ / circuit / auto）');
       // pointerup 後のブラウザ既定フォーカス処理に上書きされないよう遅延させる
@@ -18902,11 +19424,11 @@ class DiagramEditor {
     if (this.selection?.kind !== 'node') return;
     const n = nodeById(this.model, this.selection.id);
     if (!n || n.__derived || n.collapsed) return;
-    const k = this.renderer.getView?.().k || 1, s = (this._pointerType === 'touch' ? 16 : 8) / k;
+    const k = this.renderer.getView?.().k || 1, s0 = this._pointerType === 'touch' ? 16 : 8, s = (this.memo ? Math.max(6, Math.min(s0, Math.min(n.w, n.h) * k / 4)) : s0) / k;   // §163 小さく見える箱ではつまみも小さく（箱が隠れない）
     // §64 ハンドルにも箱の id を持たせる（埋め込み表示のコメントは付けた要素の CSS セレクタを持ってくる。
     // 選択中はハンドルの上に付くことがあるので、ハンドルからも箱が分かるように）
     const ids = { 'data-id': n.id, ...(n.entityId ? { 'data-entity': n.entityId } : {}) };
-    const g = el('g', { id: 'de-rs-handles', ...ids });
+    const g = el('g', { id: 'de-rs-handles', ...ids, ...(n.rotate ? { transform: `rotate(${n.rotate} ${n.x + n.w / 2} ${n.y + n.h / 2 + (this.renderer.dyOf?.(n.layer) || 0)})` } : {}) });   // §163 回した箱はつまみも一緒に回す
     const CUR = { nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize', n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize' };
     for (const [dir, x, y] of this.resizeHandleSpots(n)) {
       g.appendChild(el('rect', { class: 'de-rs-handle', ...ids, 'data-dir': dir, x: x - s / 2, y: y - s / 2, width: s, height: s, cursor: CUR[dir] }));
@@ -18915,11 +19437,18 @@ class DiagramEditor {
     this.rsHandles = { id: n.id };
   }
 
+  // §163 回した箱（rotate）の上の点を、回す前の向きへ戻す（つまみの当たりと大きさ変えに使う）
+  unrotatePoint(n, p) {
+    if (!n?.rotate) return p;
+    const t = -n.rotate * Math.PI / 180, cx = n.x + n.w / 2, cy = n.y + n.h / 2 + (this.renderer.dyOf?.(n.layer) || 0), dx = p.x - cx, dy = p.y - cy;
+    return { x: cx + dx * Math.cos(t) - dy * Math.sin(t), y: cy + dx * Math.sin(t) + dy * Math.cos(t) };
+  }
+
   hitResizeHandle(clientX, clientY) {
     if (!this.rsHandles) return null;
     const n = nodeById(this.model, this.rsHandles.id);
     if (!n) return null;
-    const p = this.renderer.toLogical(clientX, clientY);
+    const p = this.unrotatePoint(n, this.renderer.toLogical(clientX, clientY));
     const tol = (this._pointerType === 'touch' ? 18 : 7) / (this.renderer.getView?.().k || 1);
     for (const [dir, x, y] of this.resizeHandleSpots(n)) {
       if (Math.abs(p.x - x) <= tol && Math.abs(p.y - y) <= tol) return { id: n.id, dir };
@@ -18930,7 +19459,7 @@ class DiagramEditor {
   // 掴んだ辺・角だけを動かす（反対側は固定）。最小 20。円は真円のまま（大きい方の変化に合わせる）
   resizeTo(e) {
     const d = this.drag, n = nodeById(this.model, d.id), o = d.orig;
-    const p = this.renderer.toLogical(e.clientX, e.clientY);
+    const p = this.unrotatePoint(n, this.renderer.toLogical(e.clientX, e.clientY));
     const g = this.model.meta.grid, MIN = 20;
     let x0 = o.x, y0 = o.y, x1 = o.x + o.w, y1 = o.y + o.h;
     const dy = this.renderer.dyOf?.(n.layer) || 0, py = p.y - dy;
@@ -20077,6 +20606,8 @@ try {
   }
   // §157 ?new … 白紙の新しい図（アイデアを描いて AI へ送る入口）。?src= があればそちらが先
   if (!srcLoaded && new URLSearchParams(location.search).has('new')) { editor.newIdea(); srcLoaded = true; }
+  // §162 ?memo=1 … メモの表示（描く道具と保存だけ・いつもスライドの枠）。保存の行き先は ?to= か #to=（# なら入口が先読みした同じ URL で開ける）
+  if (editor.memo) { const q = new URLSearchParams(location.search); if (srcLoaded && !editor.ideaMode) editor.ideaMode = true; const h = new URLSearchParams(location.hash.replace(/^#/, '')); editor.startMemo({ to: q.get('to') || h.get('to') || '', re: q.get('re') || h.get('re') || '' }); srcLoaded = true; }
   if (!srcLoaded) {
     if (embeddedProj) editor.loadProject(embeddedProj.textContent);
     else if (embedded) editor.loadProject(embedded.textContent);

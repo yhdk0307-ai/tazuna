@@ -62,7 +62,12 @@
 
   // ---- 根拠と図の説明を開く・閉じる（既定はタイトル＋図だけ。2026-12-08 人）----
   const setOpen = (c, on) => { c.classList.toggle('open', on); const b = c.querySelector('.more'); if (b) b.setAttribute('aria-expanded', String(on)); };
-  grid.addEventListener('click', (e) => { const b = e.target.closest('.more'); if (!b) return; const c = b.closest('.card'); setOpen(c, !c.classList.contains('open')); pack(); });
+  // 読み手がどこまで降りたかを数える（人の手間なし。評価を送るときに opened・l3 の行になる。2026-12-13 depth_fit Q2）
+  //   opened = 自分で「詳しく」を開いたカード（「すべて開く」は数えない）／ l3 = カードの 🔗（場所・ソースの行）を開いた数＋カードの中のリンク（図ツールで開く・本文のリンク）を押した数
+  const opened = new Set(); let l3 = 0;
+  grid.addEventListener('click', (e) => { const a = e.target.closest('.card[data-key] a[href]'); if (a && !a.closest('figure.img') && a.getAttribute('href') !== '#') l3++; });
+  grid.addEventListener('toggle', (e) => { if (e.target.matches && e.target.matches('.card[data-key] details.lk') && e.target.open) l3++; }, true); // 🔗（場所＝ソースの場所）を開いた
+  grid.addEventListener('click', (e) => { const b = e.target.closest('.more'); if (!b) return; const c = b.closest('.card'); const on = !c.classList.contains('open'); setOpen(c, on); if (on && c.dataset.key) opened.add(c.dataset.key); pack(); });
   const oa = $('#openall'); if (oa) oa.addEventListener('click', () => { const on = oa.textContent === 'すべて開く'; cardsAll().forEach((c) => c.querySelector('.more') && setOpen(c, on)); oa.textContent = on ? 'すべて閉じる' : 'すべて開く'; pack(); });
 
   // ---- 図の拡大・縮小・横送り（2026-12-12 別 PC の指摘: 横長・縦長の図が縮んで読めない）----
@@ -434,9 +439,19 @@
   links.forEach((a) => a.addEventListener('click', (e) => { const t = grid.querySelector('[data-sec="' + a.dataset.sec + '"]'); if (t) { e.preventDefault(); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }));
 
   // ---- 分かりましたか（評価）----
+  // 「分かりにくい」ならカードを 1 つ選ぶのを必須にする（段ではなくカード。card: 行に残す）。確認問（台本の quiz）があれば何問合ったかを残す（2026-12-13 depth_fit Q2）
+  const rcard = $('#rcard');
+  const fillCards = () => { const keep = rcard.value; rcard.length = 1; for (const c of cardsAll()) if (!c.classList.contains('mine')) rcard.append(mk('option', { value: c.dataset.key, text: (c.dataset.key === 'overview:0' ? '概要' : (c.querySelector('.chip')?.textContent || '').replace(/^⋮⋮/, '').split(' · ')[0] + ' · ' + title(c)) })); rcard.value = keep; };
+  const showCard = () => { const u = document.querySelector('input[name=r]:checked')?.value === 'unclear'; if (u) fillCards(); rcard.hidden = !u; };
+  document.querySelectorAll('input[name=r]').forEach((x) => x.addEventListener('change', showCard));
   $('#send').onclick = async () => {
     const r = document.querySelector('input[name=r]:checked').value;
-    const text = ['---', 'explain: ' + ID, 'kind: explain', '---', '', '# 説明の評価: ' + TITLE, '', 'rating: ' + r, 'stage: ' + ($('#rstage').value || '-'), 'heard: -', 'seconds: ' + Math.round((Date.now() - t0) / 1000), '', '## 直したい所', '- なし', '', '## ひとこと', $('#rnote').value.trim() || 'なし'].join('\n');
+    const card = r === 'unclear' ? rcard.value : '';
+    if (r === 'unclear' && !card) { $('#msg').textContent = '分かりにくかったカードを 1 つ選んでください'; rcard.focus(); return; }
+    const qs = [...document.querySelectorAll('.rate .quiz fieldset')];
+    const miss = qs.filter((f) => f.querySelector('input:checked')?.value !== f.dataset.a).map((f) => Number(f.dataset.q) + 1);
+    const stage = card ? (cardOf(card)?.dataset.sec || '-') : '-';
+    const text = ['---', 'explain: ' + ID, 'kind: explain', '---', '', '# 説明の評価: ' + TITLE, '', 'rating: ' + r, 'stage: ' + stage, 'card: ' + (card || '-'), ...(qs.length ? ['quiz: ' + (qs.length - miss.length) + '/' + qs.length, 'quiz_miss: ' + (miss.join(',') || '-')] : []), 'opened: ' + ([...opened].join(',') || '-'), 'l3: ' + l3, 'heard: -', 'seconds: ' + Math.round((Date.now() - t0) / 1000), '', '## 直したい所', '- なし', '', '## ひとこと', $('#rnote').value.trim() || 'なし'].join('\n');
     await deliver(text, 'explain', $('#msg'), $('#send'));
   };
 })();

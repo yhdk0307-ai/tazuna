@@ -179,6 +179,8 @@ try {
   }
   // §157 ?new … 白紙の新しい図（アイデアを描いて AI へ送る入口）。?src= があればそちらが先
   if (!srcLoaded && new URLSearchParams(location.search).has('new')) { editor.newIdea(); srcLoaded = true; }
+  // §162 ?memo=1 … メモの表示（描く道具と保存だけ・いつもスライドの枠）。保存の行き先は ?to= か #to=（# なら入口が先読みした同じ URL で開ける）
+  if (editor.memo) { const q = new URLSearchParams(location.search); if (srcLoaded && !editor.ideaMode) editor.ideaMode = true; const h = new URLSearchParams(location.hash.replace(/^#/, '')); editor.startMemo({ to: q.get('to') || h.get('to') || '', re: q.get('re') || h.get('re') || '' }); srcLoaded = true; }
   if (!srcLoaded) {
     if (embeddedProj) editor.loadProject(embeddedProj.textContent);
     else if (embedded) editor.loadProject(embedded.textContent);
@@ -276,6 +278,8 @@ if (args[0] === '--release') {
   }
   mkdirSync(join(ROOT, 'interactive'), { recursive: true });
   writeFileSync(join(ROOT, 'interactive/index.html'), full);
+  // §162 メモの入口（左下の ✏）。ページ側は <script src="…/memo.js"> の 1 行で使う。図ツールと同じ場所に置く
+  writeFileSync(join(ROOT, 'interactive/memo.js'), readFileSync(join(ROOT, 'src/memo_launcher.js'), 'utf8'));
   console.log(`interactive/index.html: ${(full.length / 1024).toFixed(0)} KB（公開スライス・唯一のコミット生成物）`);
 
   // Artifact 公開用の body 断片（ローカル一時・.gitignore）。

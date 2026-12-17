@@ -140,6 +140,12 @@
 .pt-h{font-weight:700;padding:.35cqw 0;border-bottom:2px solid var(--ink)}
 .pt-c{padding:.45cqw 0;border-bottom:1px solid var(--line)}
 .pt-c.pt-last{border-bottom:0}
+/* 三線表（data.rules = "three"）: 見出しの上と表の下に太い線・見出しの下に細い線だけ。線が列の間で切れないよう列の間は余白で空ける */
+.pt-three .pt-grid{column-gap:0}
+.pt-three .pt-h,.pt-three .pt-c{padding-right:1.2cqw}
+.pt-three .pt-h{border-top:2.5px solid var(--ink);border-bottom:1px solid var(--ink)}
+.pt-three .pt-c{border-bottom:0}
+.pt-three .pt-c.pt-last{border-bottom:2.5px solid var(--ink)}
 .pt-b{font-weight:700}
 .pt-ball{display:flex;align-items:center}
 .pt .hb{width:1.6em;height:1.6em;color:var(--ink);flex:none}
@@ -356,7 +362,7 @@ body{background:var(--canvas)}
 </style>
 </head>
 <body>
-<div class="pg"><div class="top"><nav class="views"><a href="present.html">発表</a><a href="review.html">確認</a><a href="list.html">一覧</a><a href="read.html">読み上げ</a><a href="script.html">原稿</a><a href="paper.html" aria-current="page">論文</a></nav><span class="empty"><span class="tz-stage" title="project.tazuna.stage">段 5 出力</span> 論文ビュー（Word と同じ並び）</span></div><article class="paper"><h1 data-id="deck">インバータの効率を Sandia 式で表す</h1>
+<div class="pg"><div class="top"><nav class="views"><a href="present.html">発表</a><a href="review.html">確認</a><a href="list.html">一覧</a><a href="read.html">読み上げ</a><a href="script.html">原稿</a><a href="paper.html" aria-current="page">論文</a></nav><span class="empty"><span class="tz-stage" title="project.tazuna.stage">段 5 出力</span> 論文ビュー（Word と同じ並び） ・ <a class="dl" href="deck.docx" download=".docx">Word を取る</a></span></div><article class="paper"><h1 data-id="deck">インバータの効率を Sandia 式で表す</h1>
 <p class="sub" data-id="t0111">定格 333 kW 機の公開試験データ 126 点による検証</p>
 <p class="sub">2026-12-12</p>
 <p class="sub">tazuna docs 見本（公開データによる例題）</p>

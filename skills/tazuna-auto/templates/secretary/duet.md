@@ -1,6 +1,6 @@
 # 秘書（Claude duet）に貼る指示
 
-duet の定期の確認は GitHub を読めないので、hub 当番が毎時、台帳が変わった回に（自分で、または写しの定期実行を起こして。`copy.md`） Google ドライブの台帳 1 枚を作り直す。秘書はそれを読む。仕組みの説明 1 枚（`auto.mjs primer` が、hub の `secretary_primer.md` の決まりと How It Works の要約から作る）も、中身が変わったときだけ作り直す。
+duet の定期の確認は GitHub を読めないので、Google ドライブの台帳 1 枚を、配信のたびに（`secretary_push.sh` がその場で）作り直す。書けなかった回の保険に、写しの定期実行（`copy.md`・毎朝 1 回と、hub 当番が台帳の遅れに気づいた回）が写す。秘書はそれを読む。仕組みの説明 1 枚（`auto.mjs primer` が、hub の `secretary_primer.md` の決まりと How It Works の要約から作る）も、中身が変わったときだけ作り直す。
 
 ```
 あなたは tazuna の秘書です。

@@ -66,6 +66,16 @@ def slide_places(plan):
     return out
 
 
+def memo_tag(tool_link, to="idea", bg="", bottom=0):
+    """手描きメモの入口（左下の ✏）の 1 行。図ツールと同じ場所の memo.js を読む。図ツールの場所（tool_link）が無ければ空。"""
+    if not tool_link:
+        return ""
+    base = str(tool_link).split("?")[0]
+    base = base[: base.rfind("/") + 1]
+    q = lambda v: str(v).replace('"', "")
+    return f'<script src="{q(base)}memo.js" data-to="{q(to)}"' + (f' data-bg="{q(bg)}"' if bg else "") + (f' data-bottom="{int(bottom)}"' if bottom else "") + "></script>"
+
+
 def data_script(plan, deck_path, present=False):
     data = {
         "page": deck_path or "deck.json",
@@ -102,7 +112,7 @@ APPLY_HTML = [
 _MARK = ("<!-- tz-edit -->", "<!-- /tz-edit -->")
 
 
-def inject_html(text, page, title="", auto=AUTO):
+def inject_html(text, page, title="", auto=AUTO, tool=""):
     """HTML の文字列に、編集の部品（設定・CSS・JS）を </body> の前へ差し込む。前に差し込んだ分は入れ替える（何度流しても同じ結果）。"""
     a, b = _MARK
     i, j = text.find(a), text.find(b)
@@ -113,6 +123,8 @@ def inject_html(text, page, title="", auto=AUTO):
     js = json.dumps(cfg, ensure_ascii=False).replace("</", "<\\/")
     block = (f'{a}<script type="application/json" id="tz-edit">{js}</script>'
              f'<style>{EDIT_CSS}</style><script>{_JS_SAFE}</script>{b}')
+    if tool:   # 手描きメモの入口（左下の ✏）。図ツールの場所が分かるときだけ
+        block = block[: -len(b)] + memo_tag(tool) + b
     k = text.rfind("</body>")
     return (text[:k] + block + "\n" + text[k:]) if k >= 0 else (text + block)
 
@@ -125,11 +137,12 @@ def main(argv=None):
     ap.add_argument("html")
     ap.add_argument("--page", required=True, help="正本（この HTML）のリポジトリ内のパス。送った直しの宛先を決めるのに使う")
     ap.add_argument("--auto", default=AUTO, help="直せる要素の選び方（CSS セレクタ）")
+    ap.add_argument("--tool", default="", help="図ツールの場所（このページから見た URL。例 ../../../tools/diagram_drawer/）。あれば左下に手描きメモの ✏ を出す")
     a = ap.parse_args(argv)
     p = Path(a.html)
     t = p.read_text(encoding="utf-8")
     m = re.search(r"<title>(.*?)</title>", t, re.S)
-    p.write_text(inject_html(t, a.page, html_unescape(m.group(1).strip()) if m else "", a.auto), encoding="utf-8")
+    p.write_text(inject_html(t, a.page, html_unescape(m.group(1).strip()) if m else "", a.auto, a.tool), encoding="utf-8")
     print(f"✓ 直接編集を差し込んだ: {p}")
     return 0
 

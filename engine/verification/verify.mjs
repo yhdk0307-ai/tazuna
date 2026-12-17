@@ -6405,6 +6405,248 @@ await ledgerPage.close();
   await g161.close();
 }
 
+// §162 メモの表示: ?memo=1 は道具と保存だけ → 手描き・矢印・四角 → 保存（受け口は偽物）。スライドの枠は掴めない
+{
+  const g162 = await browser.newPage({ viewport: { width: 1100, height: 700 } });
+  g162.on('pageerror', e => errors.push('g162: ' + e.message.slice(0, 160)));
+  await g162.addInitScript(() => { window.__sent = []; window.lifeReply = { send: (t, o) => { window.__sent.push({ t, o }); return Promise.resolve({ ok: true }); } }; });
+  await g162.goto(`${BASE}${APP}?memo=1&to=idea`); await g162.waitForTimeout(1000);
+  const open = await g162.evaluate(() => ({ hdr: getComputedStyle(document.querySelector('.de-header')).display, side: getComputedStyle(document.querySelector('.de-sidebar')).display,
+    tools: [...document.querySelectorAll('.de-memobar [data-tool]')].map(b => b.dataset.tool).join(','), pen: window.diagramEditor.armedType, slide: window.diagramEditor.model.nodes.map(n => n.id).join(','), theme: window.diagramEditor.resolveTheme(),
+    bg: getComputedStyle(document.querySelector('.de-viewport')).backgroundImage + '|' + getComputedStyle(document.querySelector('.de-viewport')).backgroundColor, title: !!document.querySelector('.de-memo-title'), saves: [...document.querySelectorAll('.de-memofoot [data-role^="memo-save"]')].length }));
+  ok('§162 ?memo=1 はメニューと左右の窓を出さず、道具 8 つ＋画像とペンを持った白紙で開く（いつもスライドの枠・地は 1 色・題の欄なし・保存は 1 つ）',
+    open.hdr === 'none' && open.side === 'none' && open.tools === 'select,pen,line,arrow,shape,text,connect,erase' && open.pen === 'ink' && open.slide === 'slide' && open.theme === 'light' && open.bg === 'none|rgb(247, 246, 243)' && !open.title && open.saves === 1, JSON.stringify(open));
+  const vb = await (await g162.$('.de-viewport')).boundingBox();
+  const cx = vb.x + vb.width / 2, cy = vb.y + vb.height / 2;
+  await g162.mouse.move(cx - 100, cy); await g162.mouse.down();
+  for (let i = 0; i <= 20; i++) await g162.mouse.move(cx - 100 + i * 8, cy + 30 * Math.sin(i / 3));
+  await g162.mouse.up();
+  await g162.click('[data-role="memo-arrow"]');
+  await g162.mouse.move(cx - 60, cy + 80); await g162.mouse.down(); await g162.mouse.move(cx + 20, cy + 100, { steps: 5 }); await g162.mouse.up();
+  await g162.click('[data-role="memo-line"]');
+  await g162.mouse.move(cx - 60, cy + 120); await g162.mouse.down(); await g162.mouse.move(cx + 20, cy + 140, { steps: 5 }); await g162.mouse.up();
+  await g162.click('[data-role="memo-shape"]'); await g162.click('.de-memo-pop [data-role="memo-rect"]'); await g162.mouse.click(cx + 90, cy + 100);
+  const drawn = await g162.evaluate(() => { const E = window.diagramEditor; return { nodes: E.model.nodes.map(n => n.type + (n.points ? n.points.length : '')).join(','), rect: E.model.nodes.at(-1).style?.fill, ports: E.model.nodes.at(-1).ports.length,
+    tool: document.querySelector('.de-memobar [aria-pressed="true"][data-tool]')?.dataset.tool }; });
+  ok('§162 手描き・矢印（5 点）・直線（2 点）は ink、四角は塗らない箱。箱を置いたら「選ぶ」に戻る',
+    /^rect,ink\d+,ink5,ink2,rect$/.test(drawn.nodes) && drawn.rect === 'transparent' && drawn.ports === 0 && drawn.tool === 'select', JSON.stringify(drawn));
+  await g162.mouse.move(vb.x + 40, vb.y + vb.height / 2); await g162.mouse.down(); await g162.mouse.move(vb.x + 120, vb.y + vb.height / 2 + 40, { steps: 4 }); await g162.mouse.up();
+  const still = await g162.evaluate(() => { const n = window.diagramEditor.model.nodes[0]; return { id: n.id, x: n.x, y: n.y, sel: window.diagramEditor.selection?.id || null }; });
+  ok('§162 スライドの枠（id: slide・960×540）は掴めず動かない', still.id === 'slide' && still.x === 0 && still.y === 0 && still.sel !== 'slide', JSON.stringify(still));
+  await g162.click('[data-role="memo-text"]'); await g162.mouse.click(cx - 150, cy - 120); await g162.waitForTimeout(250);
+  const typing = await g162.evaluate(() => ({ ed: !!window.diagramEditor.inlineEditor, tag: document.activeElement?.tagName }));
+  await g162.keyboard.type('あ'); await g162.keyboard.press('Escape'); await g162.waitForTimeout(100);
+  await g162.evaluate(() => { const E = window.diagramEditor; const i = E.model.nodes.findIndex(n => n.type === 'text'); if (i >= 0) { E.model.nodes.splice(i, 1); E.commit(); } });
+  ok('§162 文字は置いたらすぐ打てる（入力欄が開く）', typing.ed && typing.tag === 'TEXTAREA', JSON.stringify(typing));
+  // 消しゴム: 直線の上を縦になぞると、その 1 本だけ消える。戻すで帰る（上で画面を動かしたので、線の今の位置を図から取る）
+  await g162.click('[data-role="memo-erase"]');
+  const lp = await g162.evaluate(() => { const E = window.diagramEditor, n = E.model.nodes.find(x => x.points?.length === 2), v = E.renderer.getView(), r = E.viewport.getBoundingClientRect(); return { x: r.left + v.x + (n.x + n.w / 2) * v.k, y: r.top + v.y + (n.y + n.h / 2) * v.k }; });
+  await g162.mouse.move(lp.x, lp.y - 20); await g162.mouse.down(); await g162.mouse.move(lp.x, lp.y + 20, { steps: 8 }); await g162.mouse.up();
+  const er = await g162.evaluate(() => { const E = window.diagramEditor; const a = E.model.nodes.map(n => n.type + (n.points ? n.points.length : '')).join(','); E.undo(); return { a, b: E.model.nodes.map(n => n.type + (n.points ? n.points.length : '')).join(','), tool: document.querySelector('.de-memobar [aria-pressed="true"][data-tool]')?.dataset.tool }; });
+  ok('§162 消しゴムは、なぞった線を 1 本だけ消す（枠は残る・戻すで帰る・道具は持ったまま）', /^rect,ink\d+,ink5,rect$/.test(er.a) && /^rect,ink\d+,ink5,ink2,rect$/.test(er.b) && er.tool === 'erase', JSON.stringify(er));
+  await g162.click('[data-role="memo-save"]'); await g162.waitForTimeout(300);
+  const sent = await g162.evaluate(() => { const s = window.__sent[0]; const m = s && /```json\n([\s\S]*)\n```/.exec(s.t); const j = m && JSON.parse(m[1]); return s && { o: s.o, title: s.t.split('\n')[0], to: /\n宛先: (\S+)/.exec(s.t)?.[1], svg: /```svg\n<svg[\s\S]*?<\/svg>\n```/.test(s.t), pen: /\.de-pen-line\s*\{[^}]*stroke/.test(s.t), n: j?.diagrams?.[0]?.nodes?.length, said: document.querySelector('.de-memo-said').textContent }; });
+  ok('§162 保存は kind: idea で、題・宛先・絵（SVG）・図の JSON を 1 通に入れ、画面に結果を出す',
+    sent?.o?.kind === 'idea' && sent.o.sheet === 'ideas' && /^# 手描きメモ \d{4}-\d\d-\d\d \d\d:\d\d$/.test(sent.title) && sent.to === 'idea' && sent.svg && sent.pen && sent.n === 5 && /保存しました/.test(sent.said), JSON.stringify(sent));
+  // 資料のスライドから開いたとき（to が page:…）は、保存のときに行き先を選ぶ
+  await g162.goto('about:blank'); await g162.goto(`${BASE}${APP}?memo=1#to=${encodeURIComponent('page:docs/talks/demo/deck.json#s2')}`); await g162.waitForTimeout(1000);   // 入口（memo.js）と同じ渡し方（# に行き先）
+  await g162.evaluate(() => { window.__sent.length = 0; });
+  await g162.mouse.move(cx - 100, cy); await g162.mouse.down(); await g162.mouse.move(cx, cy + 40, { steps: 6 }); await g162.mouse.up();
+  const btns = await g162.evaluate(() => [...document.querySelectorAll('.de-memofoot [data-role^="memo-save"] .de-memo-l')].map(b => b.textContent).join('|'));
+  await g162.click('[data-role="memo-save"]'); await g162.waitForTimeout(300);
+  await g162.click('[data-role="memo-save-idea"]'); await g162.waitForTimeout(300);
+  const two = await g162.evaluate(() => { const [a, b] = window.__sent; const j = a && JSON.parse((/```json\n([\s\S]*?)\n```/.exec(a.t) || [])[1] || 'null'); return { ka: a?.o?.kind, fa: a?.o?.filename, page: j?.page, item: j?.items?.[0]?.kind, slide: j?.items?.[0]?.slide, svg: /```svg\n<svg/.test(a?.t || ''), kb: b?.o?.kind, sb: b?.o?.sheet, to: /\n宛先: (\S+)/.exec(b?.t || '')?.[1] }; });
+  ok('§162 スライドから開くと保存が 2 つ: 「このスライドへ」はページの直しの道（正本・スライド・絵つき）、「IDEA へ」は今までどおり',
+    btns === 'IDEA へ保存|このスライドへ保存' && two.ka === 'page-edit' && two.fa === 'page-edit_demo.md' && two.page === 'docs/talks/demo/deck.json' && two.item === 'memo' && two.slide === 's2' && two.svg && two.kb === 'idea' && two.sb === 'ideas' && two.to === 'page:docs/talks/demo/deck.json#s2', btns + ' ' + JSON.stringify(two));
+  // 携帯: 縦は道具も下の列も 1 行。横にしたら枠を描く場所に合わせ直し、道具は左右の縦の列へ
+  await g162.setViewportSize({ width: 390, height: 700 }); await g162.waitForTimeout(500);
+  const geo = () => g162.evaluate(() => { const E = window.diagramEditor, r = E.viewport.getBoundingClientRect(), v = E.renderer.getView(), q = s => document.querySelector(s).getBoundingClientRect();
+    const rows = s => new Set([...document.querySelectorAll(s + ' .de-memo-btn')].map(b => Math.round(b.getBoundingClientRect().top))).size;
+    const over = [...document.querySelectorAll('.de-memofoot .de-memo-btn, .de-memobar .de-memo-btn')].filter(b => b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > innerWidth + 1).length;
+    return { top: rows('.de-memobar'), foot: rows('.de-memofoot'), over, in: v.x >= -1 && v.y >= -1 && v.x + 960 * v.k <= r.width + 1 && v.y + 540 * v.k <= r.height + 1, fill: Math.max(960 * v.k / r.width, 540 * v.k / r.height) > 0.9, barL: q('.de-memobar').right <= r.left + 1, footR: q('.de-memofoot').left >= r.right - 1, vw: Math.round(r.width) }; });
+  const port = await geo();
+  await g162.setViewportSize({ width: 760, height: 340 }); await g162.waitForTimeout(600);
+  const land = await geo();
+  ok('§162 携帯の縦: 道具は 1 行・下の列も 1 行で、字がはみ出さない。スライドの枠は描く場所の中', port.top === 1 && port.foot === 1 && port.over === 0 && port.in && port.fill, JSON.stringify(port));
+  ok('§162 携帯の横: 道具は左・保存は右の縦の列になり、枠は向きを変えた後も描く場所いっぱいに合う', land.barL && land.footR && land.over === 0 && land.in && land.fill && land.vw > 500, JSON.stringify(land));
+  await g162.close();
+}
+
+// §163 メモの道具: 箱の字が箱と動く・図形の窓・つなぐ線・色と太さ・回す・複製と重なり・グループ・そろえる・保存した絵・携帯の帯
+{
+  const g163 = await browser.newPage({ viewport: { width: 1100, height: 700 } });
+  g163.on('pageerror', e => errors.push('g163: ' + e.message.slice(0, 160)));
+  await g163.addInitScript(() => { window.__sent = []; window.lifeReply = { send: (t, o) => { window.__sent.push({ t, o }); return Promise.resolve({ ok: true }); } }; });
+  await g163.goto(`${BASE}${APP}?memo=1&to=idea`); await g163.waitForTimeout(1000);
+  const vb = await (await g163.$('.de-viewport')).boundingBox();
+  const cx = vb.x + vb.width / 2, cy = vb.y + vb.height / 2;
+  const at = i => g163.evaluate(i => { const E = window.diagramEditor, n = E.model.nodes.filter(x => x.id !== 'slide')[i], v = E.renderer.getView(), r = E.viewport.getBoundingClientRect(); return { x: r.left + v.x + (n.x + n.w / 2) * v.k, y: r.top + v.y + (n.y + n.h / 2) * v.k }; }, i);
+  const put = async (k, x, y) => { await g163.click('[data-role="memo-shape"]'); await g163.click(`.de-memo-pop [data-role="memo-${k}"]`); await g163.mouse.click(x, y); };
+  await g163.click('[data-role="memo-shape"]'); await g163.waitForTimeout(100);
+  const pop = await g163.evaluate(() => [...document.querySelectorAll('.de-memo-pop [data-role]')].map(b => b.dataset.role.replace('memo-', '')).join(','));
+  await g163.keyboard.press('Escape'); await g163.mouse.click(cx + 380, cy + 230);
+  await put('rect', cx - 150, cy - 60);
+  // 箱の上で「文字」→ 新しい部品を置かず、箱の字になる。動かすと字もついてくる
+  await g163.click('[data-role="memo-text"]'); await g163.mouse.click(cx - 150, cy - 60); await g163.waitForTimeout(300);
+  await g163.keyboard.type('hako'); await g163.keyboard.press('Enter'); await g163.waitForTimeout(150);
+  const a0 = await at(0);
+  await g163.mouse.move(a0.x, a0.y); await g163.mouse.down(); await g163.mouse.move(a0.x + 30, a0.y + 60, { steps: 5 }); await g163.mouse.up();
+  const box = await g163.evaluate(() => { const ns = window.diagramEditor.model.nodes.filter(n => n.id !== 'slide'); return { n: ns.length, type: ns[0].type, label: ns[0].label, y: ns[0].y, texts: ns.filter(n => n.type === 'text').length }; });
+  ok('§163 図形の窓は 7 種。箱の上で「文字」を使うと箱の字になり、箱を動かすと字も動く（文字の部品は増えない）',
+    pop === 'rect,rounded,ellipse,triangle,diamond,callout,db' && box.n === 1 && box.type === 'rect' && box.label === 'hako' && box.texts === 0 && box.y > 200, pop + ' ' + JSON.stringify(box));
+  // 吹き出し・円柱・ひし形を置き、つなぐ線で 1 本
+  await put('callout', cx + 60, cy - 120); await put('db', cx + 240, cy - 120); await put('diamond', cx - 330, cy - 120);
+  await g163.click('[data-role="memo-connect"]');
+  const a = await at(0), b = await at(1);
+  await g163.mouse.click(a.x, a.y); await g163.waitForTimeout(80); await g163.mouse.click(b.x, b.y); await g163.waitForTimeout(150);
+  const con = await g163.evaluate(() => { const E = window.diagramEditor, e = E.model.edges[0], ns = E.model.nodes.filter(n => n.id !== 'slide'); return { types: ns.map(n => n.type).join(','), labels: ns.slice(1).map(n => n.label).join('|'), e: e && [e.from === ns[0].id, e.to === ns[1].id, e.kind, e.arrowEnd].join(','), path: (() => { const ed = document.querySelector('.de-viewport path.de-edge'), sl = document.querySelector('.de-viewport g[data-id="slide"]'); return !!ed && !!sl && !!(sl.compareDocumentPosition(ed) & Node.DOCUMENT_POSITION_FOLLOWING); })(), tool: document.querySelector('.de-memobar [aria-pressed="true"][data-tool]')?.dataset.tool }; });
+  ok('§163 吹き出し・円柱・ひし形は字なしで置け、つなぐ線は元→先の順に押すとまっすぐな矢印を 1 本引いて（スライドの枠より上に描く）「選ぶ」に戻る',
+    con.types === 'rect,callout,db,diamond' && con.labels === '||' && con.e === 'true,true,straight,arrow' && con.path && con.tool === 'select', JSON.stringify(con));
+  // 選んだものの帯: 色・塗り・太さ・字の大きさ・回す
+  await g163.mouse.click(cx + 380, cy + 230); await g163.waitForTimeout(80);
+  const hid = await g163.evaluate(() => getComputedStyle(document.querySelector('.de-memosel')).display);
+  await g163.mouse.click(a.x, a.y); await g163.waitForTimeout(120);
+  const bar = await g163.evaluate(() => ({ disp: getComputedStyle(document.querySelector('.de-memosel')).display, align: getComputedStyle(document.querySelector('[data-role="memo-align"]')).display, tip: getComputedStyle(document.querySelector('.de-tip')).display }));
+  const pick = async (role, item) => { await g163.click(`[data-role="${role}"]`); await g163.click(`.de-memo-pop [data-role="${item}"]`); };
+  await pick('memo-fill', 'memo-fill-e8862e'); await pick('memo-stroke', 'memo-stroke-2f6fd0'); await pick('memo-width', 'memo-width-5'); await pick('memo-font', 'memo-font-28');
+  await g163.click('[data-role="memo-rot-r"]'); await g163.click('[data-role="memo-rot-r"]'); await g163.waitForTimeout(80);
+  const sty = await g163.evaluate(() => { const E = window.diagramEditor, n = E.model.nodes.find(x => x.label === 'hako'); return { s: [n.style.fill, n.style.stroke, n.style.strokeWidth, n.style.fontSize].join(','), rot: n.rotate, tf: document.querySelector(`.de-viewport g[data-id="${n.id}"]`)?.getAttribute('transform') || '', hs: document.querySelector('#de-rs-handles')?.getAttribute('transform') || '', sel: E.selection?.id === n.id }; });
+  ok('§163 帯は選んだ間だけ出る。色・塗り・太さ・字の大きさが style に入り、回すと rotate（15° ずつ）で箱もつまみも回る（選んだまま）',
+    hid === 'none' && bar.disp !== 'none' && bar.align === 'none' && bar.tip === 'none' && sty.s === '#e8862e,#2f6fd0,5,28' && sty.rot === 30 && /rotate\(30 /.test(sty.tf) && /rotate\(30 /.test(sty.hs) && sty.sel, hid + JSON.stringify(bar) + JSON.stringify(sty));
+  // 回した箱も、見えている所を押せば選べる（当たりも回る）
+  const hit = await g163.evaluate(() => { const E = window.diagramEditor, n = E.model.nodes.find(x => x.label === 'hako'), c = { x: n.x + n.w / 2, y: n.y + n.h / 2 }, t = 30 * Math.PI / 180, d = n.w / 2 - 6;
+    const inside = { x: c.x + d * Math.cos(t), y: c.y + d * Math.sin(t) }, outside = { x: n.x + n.w - 3, y: n.y + 3 }; const v = E.renderer.getView(), r = E.viewport.getBoundingClientRect(), h = p => E.renderer.hitTest(r.left + v.x + p.x * v.k, r.top + v.y + p.y * v.k)?.id || null; return { in: h(inside), out: h(outside), id: n.id }; });
+  ok('§163 回した箱の当たりは絵と同じ（回した先の端は当たり、回す前の角は外れる）', hit.in === hit.id && hit.out !== hit.id, JSON.stringify(hit));
+  // 複製・重なり・そろえる・グループ
+  await g163.click('[data-role="memo-dup"]'); await g163.waitForTimeout(100);
+  const dup = await g163.evaluate(() => { const E = window.diagramEditor, ns = E.model.nodes.filter(n => n.label === 'hako'); return { n: ns.length, rot: ns[1]?.rotate, fill: ns[1]?.style?.fill }; });
+  await g163.evaluate(() => { const E = window.diagramEditor; E.setMulti(E.model.nodes.filter(n => ['callout', 'db', 'diamond'].includes(n.type)).map(n => n.id)); E.memoSelSync(); });
+  const alignShown = await g163.evaluate(() => getComputedStyle(document.querySelector('[data-role="memo-align"]')).display);
+  await pick('memo-align', 'memo-align-top'); await pick('memo-align', 'memo-align-dx');
+  const al = await g163.evaluate(() => { const ns = window.diagramEditor.model.nodes.filter(n => ['callout', 'db', 'diamond'].includes(n.type)).sort((a, b) => a.x - b.x); return { ys: new Set(ns.map(n => n.y)).size, gaps: [ns[1].x - ns[0].x - ns[0].w, ns[2].x - ns[1].x - ns[1].w] }; });
+  await g163.click('[data-role="memo-group"]'); await g163.click('[data-role="memo-back"]'); await g163.waitForTimeout(80);
+  await g163.mouse.click(cx + 380, cy + 230); await g163.waitForTimeout(80);
+  const d0 = await g163.evaluate(() => { const E = window.diagramEditor, n = E.model.nodes.find(x => x.type === 'diamond'), v = E.renderer.getView(), r = E.viewport.getBoundingClientRect(); return { x: r.left + v.x + (n.x + 6) * v.k, y: r.top + v.y + (n.y + n.h / 2) * v.k }; });
+  await g163.mouse.click(d0.x, d0.y); await g163.waitForTimeout(100);
+  const grp = await g163.evaluate(() => { const E = window.diagramEditor; return { order: E.model.nodes.map(n => n.type).join(','), g: new Set(E.model.nodes.filter(n => n.group).map(n => n.group)).size, gn: E.model.nodes.filter(n => n.group).length, multi: (E.multi || []).length }; });
+  ok('§163 複製は書式と向きごと写す。そろえる（上・横に等間隔）、グループは 1 つ押すと全部が選ばれ、後ろへはスライドの枠のすぐ上',
+    dup.n === 2 && dup.rot === 30 && dup.fill === '#e8862e' && alignShown !== 'none' && al.ys === 1 && Math.abs(al.gaps[0] - al.gaps[1]) <= 1 && /^rect,(callout|db|diamond),(callout|db|diamond),(callout|db|diamond),rect,rect$/.test(grp.order) && grp.g === 1 && grp.gn === 3 && grp.multi === 3, JSON.stringify({ dup, alignShown, al, grp }));
+  // 保存した絵にも色と向きが出る
+  await g163.mouse.click(cx + 380, cy + 230); await g163.click('[data-role="memo-save"]'); await g163.waitForTimeout(300);
+  const sv = await g163.evaluate(() => { const s = window.__sent[0]; const svg = s && (/```svg\n([\s\S]*?)\n```/.exec(s.t) || [])[1] || ''; const j = s && JSON.parse((/```json\n([\s\S]*)\n```/.exec(s.t) || [])[1] || 'null'); const n = j?.diagrams?.[0]?.nodes?.find(x => x.label === 'hako'); return { rot: /rotate\(30 /.test(svg), fill: /#e8862e/i.test(svg), hs: /de-rs-handle/.test(svg), jrot: n?.rotate, edges: j?.diagrams?.[0]?.edges?.length }; });
+  ok('§163 保存した絵（SVG）と図の JSON に、色・向き・つなぐ線が入る（つまみは入らない）', sv.rot && sv.fill && !sv.hs && sv.jrot === 30 && sv.edges === 1, JSON.stringify(sv));
+  // 携帯の縦: 帯は道具の列の下に 1 行（横へ送れる）。箱を 2 回続けて押すと字を書ける
+  const sp = await browser.newPage({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+  sp.on('pageerror', e => errors.push('g163sp: ' + e.message.slice(0, 160)));
+  await sp.goto(`${BASE}${APP}?memo=1&to=idea`); await sp.waitForTimeout(900);
+  await sp.tap('[data-role="memo-shape"]'); await sp.tap('.de-memo-pop [data-role="memo-rect"]'); await sp.tap('.de-viewport'); await sp.waitForTimeout(300);
+  const spb = await sp.evaluate(() => { const q = s => document.querySelector(s).getBoundingClientRect(), s = q('.de-memosel'), t = q('.de-memobar'); const rows = new Set([...document.querySelectorAll('.de-memosel .de-memo-btn')].filter(b => getComputedStyle(b).display !== 'none').map(b => Math.round(b.getBoundingClientRect().top))).size; return { below: s.top >= t.bottom - 1, inW: s.left >= 0 && s.right <= innerWidth + 1, rows, h: Math.round(s.height) }; });
+  const vr = await (await sp.$('.de-viewport')).boundingBox();
+  await sp.touchscreen.tap(vr.x + vr.width / 2, vr.y + vr.height / 2); await sp.waitForTimeout(120); await sp.touchscreen.tap(vr.x + vr.width / 2, vr.y + vr.height / 2); await sp.waitForTimeout(350);
+  const spt = await sp.evaluate(() => document.activeElement?.tagName);
+  ok('§163 携帯の縦: 帯は道具の列の下に 1 行で画面の幅に収まる。箱を 2 回続けて押すと字を書ける', spb.below && spb.inW && spb.rows === 1 && spb.h < 70 && spt === 'TEXTAREA', JSON.stringify(spb) + ' ' + spt);
+  await sp.close(); await g163.close();
+}
+
+// §164 続きを描く（?memo=1&src=…#re=<前のメモ>）と、入口 memo.js の行き先の自動決め（data-to="auto"）
+{
+  const FIX = APP.replace(/interactive\/index\.html$/, 'verification/fixtures/');
+  const g164 = await browser.newPage({ viewport: { width: 1100, height: 700 } });
+  g164.on('pageerror', e => errors.push('g164: ' + e.message.slice(0, 160)));
+  await g164.addInitScript(() => { window.__sent = []; window.lifeReply = { send: (t, o) => { window.__sent.push({ t, o }); return Promise.resolve({ ok: true }); } }; });
+  await g164.goto(`${BASE}${APP}?memo=1&src=../verification/fixtures/memo_idea.json#to=idea&re=2026-12-14_090000`); await g164.waitForTimeout(1300);
+  const re0 = await g164.evaluate(() => { const E = window.diagramEditor; return { bar: !!document.querySelector('.de-memobar'), hdr: getComputedStyle(document.querySelector('.de-header')).display, nodes: E.model.nodes.map(n => n.id + ':' + (n.label || '')).join(','), slides: E.model.nodes.filter(n => n.id === 'slide').length, re: E.memoRe }; });
+  const vb = await (await g164.$('.de-viewport')).boundingBox();
+  await g164.mouse.move(vb.x + vb.width / 2 + 150, vb.y + vb.height / 2 + 120); await g164.mouse.down(); await g164.mouse.move(vb.x + vb.width / 2 + 230, vb.y + vb.height / 2 + 150, { steps: 6 }); await g164.mouse.up();
+  await g164.click('[data-role="memo-save"]'); await g164.waitForTimeout(300);
+  const re1 = await g164.evaluate(() => { const s = window.__sent[0]; const j = s && JSON.parse((/```json\n([\s\S]*)\n```/.exec(s.t) || [])[1] || 'null'); return s && { kind: s.o.kind, re: /\n続き: (\S+)\n/.exec(s.t)?.[1], n: j?.diagrams?.[0]?.nodes?.map(n => n.type).join(','), said: document.querySelector('.de-memo-said')?.textContent || '' }; });
+  ok('§164 ?memo=1&src=…#re=<前のメモ> は前のメモをメモの表示で開き（枠は 1 つ）、描き足して保存すると「続き: <前のメモ>」つきで送る',
+    re0.bar && re0.hdr === 'none' && /slide:,n\d+:mae/.test(re0.nodes) && re0.slides === 1 && re0.re === '2026-12-14_090000' && re1?.kind === 'idea' && re1.re === '2026-12-14_090000' && /^rect,rect,ink\d*$/.test(re1.n) && /書き換え/.test(re1.said), JSON.stringify({ re0, re1 }));
+  await g164.goto('about:blank'); await g164.goto(`${BASE}${APP}?memo=1#to=idea&re=${encodeURIComponent('../x')}`); await g164.waitForTimeout(900);
+  const bad = await g164.evaluate(() => window.diagramEditor.memoRe);
+  ok('§164 re は IDEA のフォルダ名の形（日付_時刻）だけを受ける', bad === '', JSON.stringify(bad));
+  // 入口: data-to="auto" は、ページの編集の設定（#tz-edit の page）が deck.json ならそのスライドへ、無ければ IDEA
+  const opened = async (file) => { await g164.goto(`${BASE}${FIX}memo_host/${file}`); await g164.waitForSelector('.tz-memo-fab'); await g164.evaluate(() => { window.scrollTo(0, document.body.scrollHeight); window.__url = ''; window.open = (u) => { window.__url = u; return { closed: false, close() {} }; }; });
+    await g164.waitForTimeout(100); await g164.click('.tz-memo-fab'); return g164.evaluate(() => ({ url: decodeURIComponent(window.__url), bottom: getComputedStyle(document.querySelector('.tz-memo-fab')).bottom })); };
+  const deckPage = await opened('present.html'), plain = await opened('plain.html');
+  ok('§164 入口（memo.js）の data-to="auto": 資料のページは「page:<正本>#<見えているスライド>」で開き ✏ を帯の上へ、設定の無いページは IDEA',
+    /interactive\/(index\.html)?\?memo=1#to=page:docs\/talks\/demo\/deck\.json#s2$/.test(deckPage.url) && deckPage.bottom === '56px' && /\?memo=1#to=idea$/.test(plain.url) && plain.bottom === '14px', JSON.stringify({ deckPage, plain }));
+  await g164.close();
+}
+
+// §165 AI に頼む（💬）: 言葉と今の図を送る → 返事を確かめて薄く重ねる → 入れる／やめる。受け口が無ければ依頼文のコピーと貼り付け
+{
+  const g165 = await browser.newPage({ viewport: { width: 1100, height: 700 } });
+  g165.on('pageerror', e => errors.push('g165: ' + e.message.slice(0, 160)));
+  await g165.addInitScript(() => { window.__asked = []; window.__sent = [];
+    window.lifeReply = { send: (t, o) => { window.__sent.push({ t, o }); return Promise.resolve({ ok: true }); },
+      draw: (p) => { window.__asked.push(p); if (/だめ/.test(p.say)) return Promise.resolve({ ok: false, error: 'cap', message: '今月の上限に達しました' });
+        const have = p.nodes[0]?.id; return Promise.resolve({ ok: true, note: '流れを 2 つ足しました', usd: 0.03, month_usd: 0.5, cap_usd: 6.5,
+          nodes: [{ id: 'a1', type: 'rounded', label: '受注', x: 500, y: 100, w: 150, h: 70, fill: '', stroke: '' }, { id: 'a2', type: 'db', label: '保存', x: 2000, y: 100, w: 150, h: 70, fill: '#e8862e', stroke: '' }, { id: 'a3', type: 'star', label: 'x', x: 0, y: 0, w: 10, h: 10 }, { id: have, type: 'rect', label: 'かぶる', x: 0, y: 0, w: 10, h: 10 }],
+          edges: [{ from: 'a1', to: 'a2' }, { from: have, to: 'a1' }, { from: 'a1', to: 'zz' }], remove: p.selected.concat(['slide']) }); } }; });
+  await g165.goto(`${BASE}${APP}?memo=1&to=idea`); await g165.waitForTimeout(1000);
+  const vb = await (await g165.$('.de-viewport')).boundingBox();
+  await g165.click('[data-role="memo-shape"]'); await g165.click('.de-memo-pop [data-role="memo-rect"]'); await g165.mouse.click(vb.x + vb.width / 2 - 250, vb.y + vb.height / 2);
+  await g165.mouse.click(vb.x + vb.width - 60, vb.y + vb.height - 60);   // 選ぶのをやめる
+  await g165.click('[data-role="memo-ai"]'); await g165.waitForTimeout(100);
+  const hint0 = await g165.evaluate(() => document.querySelector('.de-memo-ai-hint').textContent);
+  await g165.fill('.de-memo-ai-say', '受注から保存までの流れ'); await g165.click('[data-role="memo-ai-send"]'); await g165.waitForTimeout(250);
+  const pv = await g165.evaluate(() => { const E = window.diagramEditor, p = window.__asked[0], ns = E.model.nodes.filter(n => n.id !== 'slide'); const vis = r => !document.querySelector(`[data-role="${r}"]`).hidden;
+    return { asked: [p.say, p.nodes.length, p.nodes[0].type, 'style' in p.nodes[0], p.selected.length].join(','), types: ns.map(n => n.type).join(','), op: ns.slice(1).map(n => n.style.opacity).join(','), x2: ns[2].x, fill2: ns[2].style.fill, edges: E.model.edges.length, eop: E.model.edges.map(e => e.style?.opacity).join(','), slide: !!E.model.nodes.find(n => n.id === 'slide'),
+      btn: [vis('memo-ai-send'), vis('memo-ai-yes'), vis('memo-ai-no')].join(','), said: document.querySelector('.de-memo-ai-said').textContent, undo: E.history?.length ?? E.undoStack?.length ?? null }; });
+  ok('§165 「頼む」は言葉と今の図（字・位置・大きさだけ）を送り、返事を確かめて（知らない形・かぶる id・知らない id の線・選んでいない部品を消す指示は落とす・枠の中へ寄せる）薄く重ねる',
+    /図ぜんたい/.test(hint0) && pv.asked === '受注から保存までの流れ,1,rect,false,0' && pv.types === 'rect,rounded,db' && pv.op === '0.45,0.45' && pv.x2 === 810 && pv.fill2 === '#e8862e' && pv.edges === 2 && pv.eop === '0.45,0.45' && pv.slide && pv.btn === 'false,true,true' && /流れを 2 つ足しました/.test(pv.said) && /0\.03 ドル/.test(pv.said), JSON.stringify(pv));
+  await g165.click('[data-role="memo-ai-no"]'); await g165.waitForTimeout(100);
+  const no = await g165.evaluate(() => { const E = window.diagramEditor; return { n: E.model.nodes.length, e: E.model.edges.length }; });
+  await g165.click('[data-role="memo-ai-send"]'); await g165.waitForTimeout(250); await g165.click('[data-role="memo-ai-yes"]'); await g165.waitForTimeout(150);
+  const yes = await g165.evaluate(() => { const E = window.diagramEditor, ns = E.model.nodes.filter(n => n.id !== 'slide'); const r = { n: ns.length, e: E.model.edges.length, op: ns.map(n => n.style?.opacity).filter(x => x != null).length + E.model.edges.filter(e => e.style?.opacity != null).length, multi: (E.multi || []).length, say: document.querySelector('.de-memo-ai-say').value }; E.undo(); r.undo = E.model.nodes.filter(n => n.id !== 'slide').length; E.redo(); return r; });
+  ok('§165 「やめる」は案を消して元の図に戻し、「入れる」は濃くして図に入れる（戻す 1 回分・入れた部品を選んだ状態）', no.n === 2 && no.e === 0 && yes.n === 3 && yes.e === 2 && yes.op === 0 && yes.multi === 2 && yes.say === '' && yes.undo === 1, JSON.stringify({ no, yes }));
+  // 選んでから頼むと、その部品だけを置き換えられる（消す部品はもっと薄く見せ、入れると消える）。断られたら理由を出す。案のまま保存しても案は入らない
+  const a0 = await g165.evaluate(() => { const E = window.diagramEditor, n = E.model.nodes.find(x => x.type === 'rect' && x.id !== 'slide'), v = E.renderer.getView(), r = E.viewport.getBoundingClientRect(); return { x: r.left + v.x + (n.x + n.w / 2) * v.k, y: r.top + v.y + (n.y + n.h / 2) * v.k, id: n.id }; });
+  await g165.click('[data-role="memo-select"]'); await g165.mouse.click(a0.x, a0.y); await g165.waitForTimeout(100);
+  const hint1 = await g165.evaluate(() => document.querySelector('.de-memo-ai-hint').textContent);
+  await g165.fill('.de-memo-ai-say', '清書して'); await g165.click('[data-role="memo-ai-send"]'); await g165.waitForTimeout(250);
+  const rp = await g165.evaluate((id) => { const E = window.diagramEditor; return { sel: window.__asked.at(-1).selected.join(), op: E.model.nodes.find(n => n.id === id)?.style?.opacity }; }, a0.id);
+  await g165.click('[data-role="memo-save"]'); await g165.waitForTimeout(300);
+  const sv = await g165.evaluate((id) => { const s = window.__sent[0]; const j = s && JSON.parse((/```json\n([\s\S]*)\n```/.exec(s.t) || [])[1] || 'null'); const ns = j?.diagrams?.[0]?.nodes || []; return { n: ns.length, kept: ns.some(n => n.id === id), op: ns.filter(n => n.style?.opacity != null).length }; }, a0.id);
+  await g165.fill('.de-memo-ai-say', 'だめな頼み'); await g165.click('[data-role="memo-ai-send"]'); await g165.waitForTimeout(200);
+  const bad = await g165.evaluate(() => ({ said: document.querySelector('.de-memo-ai-said').textContent, cls: document.querySelector('.de-memo-ai-said').className, paste: document.querySelector('.de-memo-ai-paste').hidden }));
+  ok('§165 選んでから頼むとその部品が送られ、消す案はもっと薄く見せる。決めていない案は保存に入らない。断られたら理由を赤で出す（コピーの道には落とさない）',
+    /選んだ 1 個/.test(hint1) && rp.sel === a0.id && rp.op === 0.2 && sv.n === 4 && sv.kept && sv.op === 0 && /上限/.test(bad.said) && /bad/.test(bad.cls) && bad.paste, JSON.stringify({ hint1, rp, sv, bad }));
+  // 受け口が無い所: 依頼文をコピーし、貼った返事（JSON）を同じように重ねる
+  const g165b = await browser.newPage({ viewport: { width: 1100, height: 700 } });
+  await g165b.addInitScript(() => { window.__copied = ''; Object.defineProperty(navigator, 'clipboard', { value: { writeText: (t) => { window.__copied = t; return Promise.resolve(); } }, configurable: true }); });
+  await g165b.goto(`${BASE}${APP}?memo=1&to=idea`); await g165b.waitForTimeout(1000);
+  await g165b.click('[data-role="memo-ai"]'); await g165b.fill('.de-memo-ai-say', '箱を 1 つ'); await g165b.click('[data-role="memo-ai-send"]'); await g165b.waitForTimeout(300);
+  const cp = await g165b.evaluate(() => ({ text: window.__copied, paste: !document.querySelector('.de-memo-ai-paste').hidden }));
+  await g165b.fill('.de-memo-ai-paste', '```json\n{"note":"1 つ","nodes":[{"id":"a1","type":"rect","label":"箱","x":100,"y":100,"w":150,"h":70,"fill":"","stroke":""}],"edges":[],"remove":[]}\n```'); await g165b.click('[data-role="memo-ai-paste"]'); await g165b.waitForTimeout(150);
+  await g165b.click('[data-role="memo-ai-yes"]'); await g165b.waitForTimeout(100);
+  const pasted = await g165b.evaluate(() => window.diagramEditor.model.nodes.filter(n => n.id !== 'slide').map(n => n.type + ':' + n.label + ':' + (n.style?.opacity ?? '')).join(','));
+  ok('§165 受け口が無い所は依頼文（頼みと今の図の JSON つき）をコピーし、AI の返事（JSON）を貼ると同じように図に入る',
+    /図を描いてください/.test(cp.text) && /"say":"箱を 1 つ"/.test(cp.text) && cp.paste && pasted === 'rect:箱:', JSON.stringify({ len: cp.text.length, paste: cp.paste, pasted }));
+  // 「AI に送る」道（その場で返す受け口は無い）: 頼みを送る → 待つ（急かせる）→ 返事が置かれたら薄い案
+  const g165c = await browser.newPage({ viewport: { width: 1100, height: 700 } });
+  g165c.on('pageerror', e => errors.push('g165c: ' + e.message.slice(0, 160)));
+  await g165c.addInitScript(() => { window.__sent = []; window.__polls = 0;
+    window.lifeReply = { send: (t, o) => { window.__sent.push({ t, o }); return Promise.resolve({ ok: true, path: 'docs/reviews/replies/page-edit_memo-ai/20261216T020000Z_page-edit.md' }); },
+      drawn: (path) => { window.__polls++; return Promise.resolve(window.__ready ? { ok: true, note: '担当が描きました', nodes: [{ id: 'b1', type: 'rounded', label: '案', x: 300, y: 200, w: 150, h: 70, fill: '', stroke: '' }], edges: [], remove: [] } : { ok: true, pending: true, path }); } }; });
+  await g165c.goto(`${BASE}${APP}?memo=1&to=page:docs/talks/demo/deck.json%23s02`); await g165c.waitForTimeout(1000);
+  await g165c.evaluate(() => { window.diagramEditor.memoAiEvery = 150; });
+  await g165c.click('[data-role="memo-ai"]'); await g165c.fill('.de-memo-ai-say', '流れを描いて'); await g165c.click('[data-role="memo-ai-send"]'); await g165c.waitForTimeout(500);
+  const w1 = await g165c.evaluate(() => { const m = window.__sent[0]; const bl = [...m.t.matchAll(/```json\n([\s\S]*?)\n```/g)].map(x => JSON.parse(x[1]));
+    return { kind: m.o.kind, file: m.o.filename, head: bl[0], say: bl[1].say, nudge: !document.querySelector('[data-role="memo-ai-nudge"]').hidden, said: document.querySelector('.de-memo-ai-said').textContent, polls: window.__polls, kept: !!localStorage.getItem('de-memo-ai-wait'), n: window.diagramEditor.model.nodes.length }; });
+  await g165c.click('[data-role="memo-ai-nudge"]'); await g165c.waitForTimeout(100); await g165c.click('[data-role="memo-ai-nudge"]'); await g165c.waitForTimeout(100);
+  const w2 = await g165c.evaluate(() => ({ sent: window.__sent.length, item: JSON.parse(/```json\n([\s\S]*?)\n```/.exec(window.__sent[1].t)[1]).items[0] }));
+  await g165c.evaluate(() => { window.__ready = true; }); await g165c.waitForTimeout(500);
+  const w3 = await g165c.evaluate(() => { const E = window.diagramEditor, b = E.model.nodes.find(n => n.label === '案'); return { op: b?.style?.opacity, yes: !document.querySelector('[data-role="memo-ai-yes"]').hidden, nudge: !document.querySelector('[data-role="memo-ai-nudge"]').hidden, kept: !!localStorage.getItem('de-memo-ai-wait') }; });
+  ok('§165 その場で返す受け口が無く「AI に送る」道がある所は、頼みをページの直しと同じ形（宛先の正本とスライド・頼み・今の図）で送って待ち、返事が置かれたら薄い案を出す',
+    w1.kind === 'page-edit' && w1.file === 'page-edit_memo-ai.md' && w1.head.page === 'docs/talks/demo/deck.json' && w1.head.items[0].kind === 'draw' && w1.head.items[0].slide === 's02' && w1.say === '流れを描いて' && /担当の AI に頼みました/.test(w1.said) && w1.polls >= 1 && w1.kept && w3.op === 0.45 && w3.yes && !w3.nudge && !w3.kept, JSON.stringify({ w1, w3 }));
+  ok('§165 待っている間は「急かす」で担当を起こし直せる（頼みの記録を指す 1 通・1 分に 1 回まで）',
+    w1.nudge && w2.sent === 2 && w2.item.kind === 'nudge' && /_page-edit\.md$/.test(w2.item.record), JSON.stringify({ w1: w1.nudge, w2 }));
+  await g165c.close();
+  await g165b.close(); await g165.close();
+}
+
 // ─── 抽出した見本の図（架空の sample_repo）で、生成図まわりのエディタの性質を確かめる ───
 // 詳細は sample_graph.checks.mjs の冒頭。
 await runSampleGraphChecks(S);

@@ -27,7 +27,7 @@ export const USAGE_DEFAULTS = {
   keep_days: 35, // 実測の行を残す日数
   token_mode: 'careful', // 何も選ばない案件の既定のトークン設定
   // インフラ（常に回る仕組み）の見張り（2026-12-12 計画シート infra_token_20261212）
-  infra_budget_pct: 10, // インフラの目安（週の %）。見込みがこれを超えたら System Issues に出し、担当のプロジェクトへ直しの依頼を送る
+  infra_budget_pct: 10, infra_role_day_usd: 1, // インフラの目安（週の %）。見込みがこれを超えたら System Issues に出し、担当のプロジェクトへ直しの依頼を送る
   infra_threads: [], // 定期実行のほかにインフラに数えるスレッドの code（例 運用の点検）。定期実行（kind: infra）と番人（watcher）はいつもインフラ
 };
 export const STANCES = {
@@ -563,13 +563,23 @@ export function infraIssues(rows, c, now, ref = null) {
   const perDay = (r) => { const dc = dailyCosts((rows || []).filter((x) => x.session === r.session), c, now, () => 'x'); const ds = dc.covered.filter((d) => d < Math.floor(sd.elapsed) + 1).slice(-3); return ds.length ? ds.reduce((a, d) => a + (dc.days[d]?.x || 0), 0) / ds.length : 0; };
   if (sd.infra.pct !== null && sd.infra.pct > c.infra_budget_pct) {
     const top = roles.map((r) => ({ r, d: perDay(r) })).sort((a, b) => b.d - a.d)[0];
-    out.push({ kind: 'budget', project: top?.r.project || 'P0', who: top?.r.label || 'インフラ', what: `インフラの今週の見込みが ${sd.infra.pct}%（目安 ${c.infra_budget_pct}%）。いちばん多いのは ${top?.r.label || '—'}（1 日 約 $${Math.round(top?.d || 0)}）。毎回まっさらなセッションで動かす・モデルを下げる・回数を減らすで直す` });
+    out.push({ kind: 'budget', project: top?.r.project || 'P0', who: top?.r.label || 'インフラ', what: `インフラの今週の見込みが ${sd.infra.pct}%（目安 ${c.infra_budget_pct}%）。いちばん多いのは ${top?.r.label || '—'}（1 日 約 $${Math.round(top?.d || 0)}）。1 回に呼ぶ道具を減らす・起きる回数を減らすで直す` });
   }
   for (const r of roles) {
     const used = famOf(Object.entries(r.by_model || {}).sort((a, b) => b[1] - a[1])[0]?.[0]); const want = famOf(r.want_model);
-    if (want && used && want !== used) out.push({ kind: 'model', project: r.project || 'P0', who: r.label, what: `${r.label} は設定が ${want} なのに、実際は ${used} で動いている。定期実行を作り直してモデルを効かせる` });
-    if (!r.per_run && Number(r.context || 0) > c.fat_tokens) out.push({ kind: 'context', project: r.project || 'P0', who: r.label, what: `${r.label} は続くセッションで、1 回に ${Math.round(Number(r.context) / 1000)}k トークンを読み直している。毎回まっさらなセッションで動かす` });
+    if (want && used && want !== used) out.push({ kind: 'model', project: r.project || 'P0', who: r.label, what: `${r.label} は設定が ${want} なのに、実際は ${used} で動いている。毎回新しいセッションで動く回はプロジェクトのモデルで動くので、専用のスレッドをそのモデルに切り替えて定期実行を結び付ける（立ち上げ手順 3）` });
+    // 文脈が太っていても 1 日の量が小さければ出さない（2026-12-13: 続くセッションは文脈が減らないので、呼ぶ回数を減らして直しても毎日同じ依頼が出てしまう）
+    // 2026-12-15: 文脈の大きさ（fat_tokens）では出さない。続くセッションの文脈は自動でまとまるまで増え、人の作業なしに戻す道が無い（直せない知らせになる）。額（1 日の目安）だけで出す
+    const d = !r.per_run ? perDay(r) : 0;
+    // 役ごとの目安（room.json の usage.infra_roles: { "<役の名前の一部>": <1 日の $> }。2026-12-14 人がカードで hub 当番を「2 時間おき」と選び、目安をその形に合わせた。無い役は infra_role_day_usd）
+    const lim = Object.entries(c.infra_roles || {}).find(([k]) => String(r.label || '').includes(k))?.[1] ?? (c.infra_role_day_usd ?? 1);
+    if (d > lim) out.push({ kind: 'context', project: r.project || 'P0', who: r.label, what: `${r.label} は続くセッションで、1 回に ${Math.round(Number(r.context) / 1000)}k トークンを読み直している（1 日 約 $${d.toFixed(1)}）。1 回に呼ぶ道具を減らす（まとめる・裏で回さない・終わる前に知らせを読み切る。受け取り箱は inbox-run）か、起きる回数を減らす` });
   }
+  // 2026-12-17 トークン効率 T4: 文脈の大きいスレッド。1 時間以上あいて起きるたびに文脈を丸ごと書き直す（実測 1 回 $2〜3・スレッドの費用の 33〜47%）。
+  // 新しいスレッドへ引き継ぐと説明者は 1 回 $2〜2.7 → 全体で $0.8（Sonnet・文脈 14 万）。決まりは roles/project-lead.md 9（20 万で引き継ぐ）。ここは守られていないものを出す
+  const lastTh = {}; for (const r of rows || []) if (r.kind === 'thread' && Date.parse(r.at) <= t && t - Date.parse(r.at) <= DAY) { if (!lastTh[r.session] || Date.parse(lastTh[r.session].at) < Date.parse(r.at)) lastTh[r.session] = r; }
+  const lim = c.handoff_tokens ?? 250000;
+  for (const r of Object.values(lastTh)) if (Number(r.context) > lim) out.push({ kind: 'handoff', project: projectOf(r) || 'P0', who: r.label, what: `${r.label} の文脈が ${Math.round(Number(r.context) / 1000)}k（目安 ${Math.round(lim / 1000)}k）。1 時間以上あいて起きるたびに全部を書き直す（1 回 $2〜3）。区切りで いま・次・決めたこと をステータスに書き、統括に新しいスレッドを頼む（roles/project-lead.md 9）` });
   return { strata: sd, issues: out };
 }
 // 地層図（SVG）。今より右は見込み（薄く）。3 つの分け方はラジオで切り替える（JS なし）
