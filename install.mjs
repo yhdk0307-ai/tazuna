@@ -92,6 +92,10 @@ function mapping(parts) {
   if (parts.includes('repo-map') && existsSync(join(PKG, 'repo-map'))) add('repo-map', 'tools/tazuna/repo-map', 'repo-map');
   if (parts.includes('code-map') && existsSync(join(PKG, 'code-map'))) add('code-map', 'tools/tazuna/code-map', 'code-map');
   if (parts.includes('docs')) add('docs', 'tools/tazuna/docs', 'docs');
+  // 画面の共通の殻（左ペイン・畳む・アイコン）。資料のビュー・ダッシュボード・常駐レポートが読む（v1.75.0 から。入れ忘れると資料が作れなかった）
+  if ((parts.includes('docs') || parts.includes('skills')) && existsSync(join(PKG, 'ui'))) add('ui', 'tools/tazuna/ui', parts.includes('docs') ? 'docs' : 'skills');
+  // セキュリティチェックの機械の読み（v1.79.0 から）。リポジトリ解析・コード解析とスキル tazuna-security が呼ぶ
+  if ((parts.includes('repo-map') || parts.includes('code-map') || parts.includes('skills')) && existsSync(join(PKG, 'security'))) add('security', 'tools/tazuna/security', parts.includes('repo-map') ? 'repo-map' : parts.includes('code-map') ? 'code-map' : 'skills');
   if (parts.includes('skills') && existsSync(join(PKG, 'skills'))) {
     for (const name of readdirSync(join(PKG, 'skills'))) {
       if (statSync(join(PKG, 'skills', name)).isDirectory()) add(join('skills', name), join('.claude/skills', name), 'skills');
@@ -110,6 +114,7 @@ function ownedFiles(target, parts) {
   if (parts.includes('repo-map') && existsSync(join(PKG, 'repo-map'))) dirs.push('tools/tazuna/repo-map');
   if (parts.includes('code-map') && existsSync(join(PKG, 'code-map'))) dirs.push('tools/tazuna/code-map');
   if (parts.includes('docs')) dirs.push('tools/tazuna/docs');
+  if ((parts.includes('docs') || parts.includes('skills')) && existsSync(join(PKG, 'ui'))) dirs.push('tools/tazuna/ui');
   if (parts.includes('skills') && existsSync(join(PKG, 'skills'))) {
     for (const name of readdirSync(join(PKG, 'skills'))) dirs.push(`.claude/skills/${name}`);
   }
@@ -188,6 +193,35 @@ export function installedParts(target) {
   return ALL_PARTS.filter((p) => existsSync(join(target, at[p])));
 }
 // 上げた後の決まった手順（--upgrade）: AI が選ばずに全部回す。どれかが ✗ なら 5 で終わり、止まった行をそのまま人に見せる
+// 会社のテンプレートを使っていれば、融合の設定（テンプレートの隣の <名前>.fuse.json）が無い・作法が変わった、を知らせる。
+// 立ち上げ・更新のたびに自動で回すので、人が fuse.py を覚えていなくてよい（2026-12-19 人「最初の展開・アップグレードで自動で回る様に」）
+export function fuseTemplate(target, env = process.env) {
+  let tpl = env.TAZUNA_PPTX_TEMPLATE || null;
+  if (!tpl && existsSync(join(target, CONFIG))) {
+    try { tpl = JSON.parse(readFileSync(join(target, CONFIG), 'utf8')).pptx_template || null; } catch { tpl = null; }
+    if (tpl && !tpl.startsWith('~') && !tpl.startsWith('/') && !/^[A-Za-z]:/.test(tpl)) tpl = join(target, tpl);
+  }
+  if (tpl && tpl.startsWith('~')) tpl = join(env.HOME || env.USERPROFILE || '', tpl.slice(1));
+  return tpl;
+}
+
+export function fuseCheck(target, { run = execFileSync, env = process.env, log = console.log } = {}) {
+  const tpl = fuseTemplate(target, env);
+  if (!tpl) return 'no-template';
+  if (!existsSync(tpl)) { log(`・会社のテンプレートが見つかりません: ${tpl}（tazuna.config.json の pptx_template か環境変数 TAZUNA_PPTX_TEMPLATE）`); return 'missing'; }
+  const py = process.platform === 'win32' ? 'python' : 'python3';
+  try {
+    const out = run(py, [join(target, 'tools/tazuna/docs/fuse.py'), 'check', tpl], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    log(`・融合の設定: ${String(out).trim()}`);
+    return 'ok';
+  } catch (e) {
+    const out = String(e.stdout || '').trim();
+    if (e.status === 1 && out) { log('・融合の段（会社の型と作法を混ぜる）:'); out.split('\n').forEach((l) => log(`  ${l}`)); return 'needs'; }
+    log(`・融合の設定を調べられませんでした（${py} と python-pptx が要る: pip install -r tools/tazuna/docs/requirements.txt）`);
+    return 'error';
+  }
+}
+
 export function afterUpgrade(target, to, hub, { run = execFileSync, keepEdited = null } = {}) {
   const auto = join(target, '.claude/skills/tazuna-auto/bin/auto.mjs'); const hubAbs = join(target, hub); const steps = []; let bad = 0;
   const step = (name, args, env = {}) => { try { const out = run(process.execPath, [auto, ...args], { cwd: target, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } }); steps.push(`✓ ${name}`); return String(out || ''); } catch (e) { bad++; steps.push(`✗ ${name}\n${String(e.stdout || '')}${String(e.stderr || e.message || '')}`.trim()); return null; } };
@@ -276,6 +310,7 @@ export function main(argv = process.argv.slice(2)) {
 
   console.log(`\n✓ ${update ? '更新' : '導入'}しました（${to}・部品 ${parts.join(',')}）。git diff で確かめてコミットしてください`);
   if (backups.length) { console.log(`・手で変えていた ${backups.length} 件は ${BACKUP}/${to}/ へよけてから置き換えました。要る変更があれば ${CONFIG}・tazuna/ など上書きされない場所へ移します:`); backups.forEach((b) => console.log(`  ${b}`)); }
+  if (parts.includes('docs')) fuseCheck(target);
   if (upgrade) return afterUpgrade(target, to, opt('--hub') || 'tazuna/hub', { keepEdited: has('--keep-edited') ? true : has('--no-keep-edited') ? false : null });
   console.log('・tools/tazuna/ と .claude/skills/tazuna-* は次の更新で上書きされます。変えたいことは ' + CONFIG + ' か tazuna/ に書いてください');
   if (!existsSync(join(target, CONFIG))) {

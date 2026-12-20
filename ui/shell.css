@@ -1,0 +1,135 @@
+/* tazuna の画面の共通の殻（左の反転色のペイン・狭い画面では上の帯・1 つ上へ戻る）。
+   色と字は、ダッシュボードと常駐レポートの左ペインと同じ値。画面ごとに書き直さず、ここだけを直す。
+   使い方: <body class="tz-shelled"> に <aside class="tz-side">…</aside><div class="tz-main">…</div>。
+   発表のように中身を最大にしたい画面は body に "tz-fold tz-float" を足す（細い帯に畳んで始まり、畳むボタンで中身の上に開く）。
+   畳むと目次・ビューはアイコンだけ残る。畳んだかどうかは画面をまたいで覚える（shell.js・発表は除く）。
+   ダッシュボードと常駐レポートのように自分のペイン（.shell > .side）を持つ画面も、下の「自分のペインを畳む」で同じに畳める。 */
+:root{
+  --tz-hero:#0e1a15;      /* ペインの地 */
+  --tz-hero2:#1a2b24;     /* ペインの 2 段目・押せる物の縁 */
+  --tz-side-ink:#dfe7e2;  /* ペインの字 */
+  --tz-dim:#8fa39a;       /* ペインの小見出し */
+  --tz-mint:#7fd1ae;      /* 選んでいる項目の線・戻るボタン */
+  --tz-acc:#1f4d3a;       /* ボタンの差し色 */
+  --tz-pane:220px;        /* 開いたペインの幅 */
+  --tz-rail:52px;         /* 畳んだペインの幅（アイコンだけ） */
+  --tz-bar:44px;          /* 狭い画面の上の帯の高さ */
+  --tz-ui-font:"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",-apple-system,sans-serif;
+}
+.tz-side{position:fixed;left:0;top:0;bottom:0;width:var(--tz-pane);box-sizing:border-box;background:var(--tz-hero);color:var(--tz-side-ink);
+  display:flex;flex-direction:column;padding:14px 0 72px;z-index:50;overflow-y:auto;font-family:var(--tz-ui-font);scrollbar-width:thin;scrollbar-color:var(--tz-hero2) transparent}
+.tz-side a{text-decoration:none}
+.tz-side .tz-back{display:block;color:var(--tz-mint);font-size:12px;line-height:1.5;padding:2px 18px 14px;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tz-side .tz-back:hover{color:#fff}
+.tz-side .tz-head{display:flex;align-items:center;justify-content:space-between;padding:0 10px 0 18px}
+.tz-side .tz-brand{letter-spacing:.32em;font-size:15px;color:#fff;font-weight:400}
+.tz-fold-btn{font:inherit;font-size:15px;line-height:1;color:var(--tz-side-ink);background:none;border:1px solid transparent;border-radius:6px;width:32px;height:30px;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.tz-fold-btn:hover{border-color:var(--tz-hero2);background:var(--tz-hero2);color:#fff}
+.tz-side .tz-kind{letter-spacing:.24em;font-size:10px;color:var(--tz-dim);padding:4px 18px 20px;text-transform:uppercase}
+.tz-side .tz-label{letter-spacing:.24em;font-size:10px;color:var(--tz-dim);padding:4px 18px 8px}
+.tz-side .views{display:flex;flex-direction:column;gap:0;white-space:nowrap;font-family:var(--tz-ui-font);font-size:13px}
+.tz-side .views a{display:flex;align-items:center;gap:12px;padding:8px 16px;color:var(--tz-side-ink);letter-spacing:.12em;border-left:2px solid transparent;border-bottom:0}
+.tz-side .views a:hover{color:#fff}
+.tz-side .views a[aria-current]{border-left-color:var(--tz-mint);color:#fff}
+.tz-side .views a.off{color:var(--tz-dim);border-bottom:0}
+.tz-side .views .sep{display:block;height:1px;background:var(--tz-hero2);margin:8px 16px;font-size:0;color:transparent}
+.tz-side .pptx-hint{color:var(--tz-dim);padding:4px 16px;white-space:normal}
+body.tz-shelled .tz-main{margin-left:var(--tz-pane)}
+/* 手描きメモの ✏ はペインの下に、差し色で置く */
+body.tz-shelled .tz-memo-fab{background:var(--tz-acc);border-color:var(--tz-mint);width:42px;height:42px;left:calc((var(--tz-pane) - 42px) / 2)}
+/* 畳んだペイン（細い帯）。開いたときは中身の上に重ねる（中身の大きさは変えない） */
+body.tz-fold .tz-side{width:var(--tz-rail);padding-top:10px;align-items:center;overflow:hidden}
+body.tz-fold .tz-side .tz-head{padding:0;flex-direction:column;gap:12px}
+body.tz-fold .tz-side .tz-brand,body.tz-fold .tz-side .tz-kind,body.tz-fold .tz-side .tz-label,body.tz-fold .tz-side .views .tz-t,body.tz-fold .tz-side .views .sep,body.tz-fold .tz-side .views a:not(:has(.tz-ic)){display:none}
+body.tz-fold .tz-side .views{margin-top:10px}
+body.tz-fold .tz-side .tz-head{order:-1;margin-bottom:12px}
+body.tz-fold .tz-side .views a{justify-content:center;width:var(--tz-rail);padding:10px 0}
+body.tz-fold .tz-side .tz-back{padding:2px 0 12px;width:var(--tz-rail);text-align:center;font-size:0}
+body.tz-fold .tz-side .tz-back::before{content:"←";font-size:16px}
+body.tz-fold .tz-main{margin-left:var(--tz-rail)}
+body.tz-fold .tz-memo-fab{left:3px;width:38px;height:38px}
+body.tz-fold.tz-open .tz-side{width:var(--tz-pane);align-items:stretch;box-shadow:4px 0 16px rgba(0,0,0,.25)}
+body.tz-fold.tz-open .tz-side .tz-head{padding:0 10px 0 18px;flex-direction:row}
+body.tz-fold.tz-open .tz-side .tz-brand,body.tz-fold.tz-open .tz-side .tz-label{display:block}
+body.tz-fold.tz-open .tz-side .tz-kind{display:block}
+body.tz-fold.tz-open .tz-side .views .tz-t{display:inline}
+body.tz-fold.tz-open .tz-side .views a{justify-content:flex-start;width:auto;padding:8px 16px}
+body.tz-fold.tz-open .tz-side .views a:not(:has(.tz-ic)),body.tz-fold.tz-open .tz-side .views .sep{display:block}
+body.tz-fold.tz-open .tz-side .tz-back{font-size:12px;width:auto;text-align:left;padding:2px 18px 14px}
+body.tz-fold.tz-open .tz-side .tz-back::before{content:none}
+/* 線の絵のアイコン（目次・ビュー・畳むボタン）。<i class="tz-ic" data-ic="名前"></i>。名前の無いものは点。色は字の色に合わせる。手で描いた単純な形（外の部品は使っていない） */
+.tz-ic{display:inline-block;flex:none;width:18px;height:18px;background:currentColor;-webkit-mask:var(--tz-ic) center/contain no-repeat;mask:var(--tz-ic) center/contain no-repeat;--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="pane"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M9 4v16'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="turn"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z'/%3E%3Cpath d='M10 20.5a2 2 0 0 0 4 0'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="cases"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="outputs"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8l9-5 9 5v8l-9 5-9-5z'/%3E%3Cpath d='M3 8l9 5 9-5M12 13v8'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="idea"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18h6M10 21h4'/%3E%3Cpath d='M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="roles"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3'/%3E%3Cpath d='M3 20a6 6 0 0 1 12 0'/%3E%3Ccircle cx='17' cy='9' r='2.5'/%3E%3Cpath d='M16.5 14.5a5 5 0 0 1 4.5 5'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="stuck"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l10 18H2z'/%3E%3Cpath d='M12 10v5M12 18v.5'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="about"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17v.5'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="charter"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 21V4h11l-2 4 2 4H5'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="cond"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h10M18 7h2M4 17h4M12 17h8'/%3E%3Ccircle cx='16' cy='7' r='2'/%3E%3Ccircle cx='10' cy='17' r='2'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="plan"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l1.5 1.5L8 5M11 6h9M4 12l1.5 1.5L8 11M11 12h9M11 18h9M5 18h2'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="decided"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M8 12l3 3 5-6'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="sheets"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 3h6v3H9z'/%3E%3Cpath d='M7 4.5H5V21h14V4.5h-2M8 11h8M8 15h5'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="process"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='6' height='6' rx='1'/%3E%3Crect x='15' y='15' width='6' height='6' rx='1'/%3E%3Cpath d='M9 6h6a3 3 0 0 1 3 3v6'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="files"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h8l4 4v14H6z'/%3E%3Cpath d='M14 3v4h4'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="token"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 17a8 8 0 1 1 16 0'/%3E%3Cpath d='M12 17l4-5'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="overview"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="premise"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l9 5-9 5-9-5z'/%3E%3Cpath d='M3 13l9 5 9-5'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="findings"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6'/%3E%3Cpath d='M20 20l-4.5-4.5'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="results"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h16M7 16v-5M12 16V7M17 16V9'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="rate"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="present"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='12' rx='1.5'/%3E%3Cpath d='M8 20h8M12 16v4'/%3E%3Cpath d='M10.5 7.5l4 2.5-4 2.5z'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="review"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='2'/%3E%3Cpath d='M8 12l3 3 5-6'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="list"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='6' height='6' rx='1'/%3E%3Crect x='14' y='4' width='6' height='6' rx='1'/%3E%3Crect x='4' y='14' width='6' height='6' rx='1'/%3E%3Crect x='14' y='14' width='6' height='6' rx='1'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="read"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9v6h4l5 4V5L8 9z'/%3E%3Cpath d='M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="script"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h8l4 4v14H6z'/%3E%3Cpath d='M14 3v4h4M9 12h6M9 16h6'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="paper"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3z'/%3E%3Cpath d='M21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="pptx"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v11M7 10l5 5 5-5M5 20h14'/%3E%3C/svg%3E")}
+.tz-ic[data-ic="tool"]{--tz-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20l4-1 11-11-3-3L5 16z'/%3E%3Cpath d='M14 7l3 3'/%3E%3C/svg%3E")}
+/* 狭い画面・スマホ: ペインは上の帯（横に 1 列）。畳む・開くは無し */
+@media (max-width:899px){
+  .tz-side,body.tz-fold .tz-side,body.tz-fold.tz-open .tz-side{position:sticky;top:0;bottom:auto;width:auto;height:var(--tz-bar);flex-direction:row;align-items:center;
+    padding:0 10px;gap:12px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;box-shadow:none}
+  .tz-side::-webkit-scrollbar{display:none}
+  .tz-side .tz-back,body.tz-fold .tz-side .tz-back,body.tz-fold.tz-open .tz-side .tz-back{flex:none;padding:0;width:auto;font-size:0}
+  .tz-side .tz-back::before,body.tz-fold .tz-side .tz-back::before{content:"←";font-size:16px}
+  .tz-side .tz-head,body.tz-fold .tz-side .tz-head,body.tz-fold.tz-open .tz-side .tz-head{flex:none;padding:0;flex-direction:row}
+  .tz-side .tz-brand,body.tz-fold .tz-side .tz-brand{display:block;font-size:12px;letter-spacing:.24em}
+  .tz-side .tz-fold-btn,.tz-side .tz-kind,.tz-side .tz-label,body.tz-fold.tz-open .tz-side .tz-kind,body.tz-fold.tz-open .tz-side .tz-label{display:none}
+  .tz-side .views,body.tz-fold .tz-side .views{display:flex;flex-direction:row;font-size:12px}
+  .tz-side .views a,body.tz-fold .tz-side .views a{padding:12px 8px;width:auto;border-left:0;border-bottom:2px solid transparent;letter-spacing:.1em}
+  .tz-side .views .tz-ic{display:none}
+  .tz-side .views .tz-t,body.tz-fold .tz-side .views .tz-t{display:inline}
+  body.tz-fold .tz-side .views a:not(:has(.tz-ic)){display:block}
+  .tz-side .views a[aria-current]{border-bottom-color:var(--tz-mint)}
+  .tz-side .views .sep{width:1px;height:16px;margin:0 4px}
+  .tz-side .pptx-hint{display:none}
+  body.tz-shelled .tz-main,body.tz-fold .tz-main{margin-left:0}
+  body.tz-shelled .tz-memo-fab,body.tz-fold .tz-memo-fab{left:14px;width:44px;height:44px}
+}
+/* 自分のペインを畳む（ダッシュボード・常駐レポート: <div class="shell"><aside class="side">…）。目次の a は <i class="tz-ic"> と <span class="tz-t"> */
+.shell>.side .tz-fold-btn{display:none}
+.shell>.side .toc .tz-ic{display:none}
+@media (min-width:900px){
+  .shell>.side{position:sticky}
+  .shell>.side .tz-fold-btn{display:inline-flex;position:absolute;top:12px;right:10px}
+  .shell>.side .toc .tz-ic{display:inline-block}
+  .shell>.side .toc a{justify-content:flex-start;gap:10px;padding-left:8px;letter-spacing:.14em}
+  .shell>.side .toc a .tz-t{white-space:nowrap}
+  .shell>.side .toc a .badge{margin-left:auto}
+  body.tz-fold .shell{grid-template-columns:var(--tz-rail) minmax(0,1fr)!important}
+  body.tz-fold .shell>.side{padding:12px 0!important;gap:14px!important;align-items:center;overflow-x:hidden}
+  body.tz-fold .shell>.side .tz-fold-btn{position:static;order:-2}
+  body.tz-fold .shell>.side .backs,body.tz-fold .shell>.side>a.back{order:-1}
+  body.tz-fold .shell>.side .brand,body.tz-fold .shell>.side .label,body.tz-fold .shell>.side .stamp,body.tz-fold .shell>.side .cases,
+  body.tz-fold .shell>.side .add,body.tz-fold .shell>.side .toc .tz-t,body.tz-fold .shell>.side .toc small{display:none!important}
+  body.tz-fold .shell>.side .toc{align-items:center}
+  body.tz-fold .shell>.side .toc a{position:relative;justify-content:center;width:var(--tz-rail);padding:10px 0!important;border-left:0!important;border-bottom:0}
+  body.tz-fold .shell>.side .toc a .badge{position:absolute;top:5px;right:11px;width:7px;height:7px;min-width:0;padding:0;border-radius:50%;background:#ff8f8a;font-size:0;margin:0}
+  body.tz-fold .shell>.side .backs a.back,body.tz-fold .shell>.side>a.back{display:block!important;font-size:0!important;margin:0!important;text-align:center;width:var(--tz-rail)}
+  body.tz-fold .shell>.side .backs a.back+a.back{display:none!important}
+  body.tz-fold .shell>.side .backs a.back::before,body.tz-fold .shell>.side>a.back::before{content:"←";font-size:16px}
+}
+@media print{.tz-side,.tz-memo-fab{display:none!important}body.tz-shelled .tz-main{margin-left:0!important}}

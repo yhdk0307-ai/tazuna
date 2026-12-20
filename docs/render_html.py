@@ -14,6 +14,7 @@
 """
 import html
 import re
+from pathlib import Path
 
 import deck_model
 import math_linear
@@ -23,7 +24,7 @@ import parts
 import page_edit
 
 # 見た目の既定値。tazuna.config.json の theme（と layout）で上書きできる（キーは DECK_FORMAT.md）。PPTX も同じ値を使う
-GOTHIC = '"Yu Gothic UI","Yu Gothic","Hiragino Kaku Gothic ProN",Meiryo,"Noto Sans JP",sans-serif'
+GOTHIC = '"Yu Gothic UI","Yu Gothic","Hiragino Kaku Gothic ProN",Meiryo,"IPAPGothic","Noto Sans JP",sans-serif'
 DEFAULT_THEME = {
     "colors": {
         "paper": "#FFFFFF",    # スライドの地
@@ -31,7 +32,8 @@ DEFAULT_THEME = {
         "ink": "#111111",      # 文字と ❶❷❸
         "muted": "#787774",    # 補助の文字
         "line": "#EAEAEA",     # 罫線
-        "accent": "#9F2F2D",   # 予備スライドの見出しと警告の文字
+        "accent": "#9F2F2D",   # 予備スライドの見出しと警告の文字（赤は良くないことを表すので、強調には使わない）
+        "emphasis": "#1F5FA8", # 図・表の中の「言いたい所」の強調（流れ図の強調の段・表の推す列・足したもの）
         "warn_bg": "#FDEBEC",  # 警告の地
         "todo_bg": "#FFE766",  # 未確定の印（[要確認: …]）の蛍光ペン
     },
@@ -42,9 +44,10 @@ DEFAULT_THEME = {
     },
     # 文字の大きさは 4 段だけ（pt。スライド幅 13.333in = 960pt 基準）。メッセージの 1 文 > 章の名前・アクションタイトル > 本文 > キャプション
     # cover は表紙の題だけの例外（4 段の外。ほかでは使わない）。numeral は列の数字 01 02 03 だけの例外（細い字・補助の文字色）
-    "type_scale": {"cover": 40, "heading": 24, "title": 20, "body": 16, "caption": 12, "numeral": 36},
-    # 図＋説明の図の幅（中身の幅に対する割合。残りが右の文）
-    "layout": {"figure_text_ratio": 0.7},
+    "type_scale": {"cover": 35, "heading": 24, "title": 20, "body": 15, "caption": 12, "numeral": 36},
+    # 図＋説明の図の幅（中身の幅に対する割合。残りが右の文）。図の種類で 2 段: 画像・グラフは 7 割、文字の多い部品（表・流れ図・2 列の対比）は 6 割
+    # （人の指摘 12/18: 前の版はページごとに比を変えていて、その方がバランスが良い。スライドの figure_ratio が最優先）
+    "layout": {"figure_text_ratio": 0.7, "figure_text_ratio_text": 0.6},
 }
 SLIDE_PT = 960  # スライド幅（pt）
 
@@ -66,11 +69,16 @@ def rich(s):
     """esc に、未確定の印（[要確認: …] [TODO: …]・全角も）を黄色の蛍光ペン（tz-todo）で囲む処理を足したもの。文言の表示にはこちらを使う。"""
     text, out, pos = str(s if s is not None else ""), [], 0
     for m in deck_model.TODO_RE.finditer(text):
-        out.append(esc(text[pos:m.start()]))
+        out.append(_bold(text[pos:m.start()]))
         out.append(f'<span class="tz-todo">{esc(m.group(0))}</span>')
         pos = m.end()
-    out.append(esc(text[pos:]))
+    out.append(_bold(text[pos:]))
     return "".join(out)
+
+
+def _bold(s):
+    """esc に、強調 `**…**` を <b> にする処理を足したもの（PPTX は太字の run。印は字数に数えない）。"""
+    return "".join(f"<b>{esc(t)}</b>" if b else esc(t) for t, b in deck_model.bold_runs(s)) if "**" in s else esc(s)
 
 
 def p_(n):
@@ -78,15 +86,33 @@ def p_(n):
     return v if isinstance(v, dict) else {}
 
 
+def text_heavy(figs):
+    """図がどれも文字の多い部品（表・流れ図・2 列の対比）か。図＋説明で図の幅を figure_text_ratio_text にする（PPTX も同じ）。"""
+    return bool(figs) and all(p_(f).get("part") in part_draw.TEXT_PARTS and not p_(f).get("image") for f in figs)
+
+
+def figure_ratio(theme, slide_props, figs):
+    """図＋説明の図の幅の割合。スライドの figure_ratio → 文字の多い部品なら figure_text_ratio_text → figure_text_ratio（PPTX も同じ）。"""
+    r = slide_props.get("figure_ratio")
+    if isinstance(r, (int, float)) and not isinstance(r, bool):
+        return float(r)
+    lay = dict(DEFAULT_THEME["layout"], **((theme or {}).get("layout") or {}))
+    if text_heavy(figs):
+        return float(lay.get("figure_text_ratio_text", lay["figure_text_ratio"]))
+    return float(lay["figure_text_ratio"])
+
+
 def theme_css(theme):
-    c, f = theme["colors"], theme["fonts"]
+    c, f = dict(DEFAULT_THEME["colors"], **theme["colors"]), theme["fonts"]
     v = ";".join(f"--{k.replace('_', '-')}:{val}" for k, val in c.items())
     v += f";--font-head:{f['heading']};--font-body:{f['body']};--font-mono:{f['mono']}"
     for k, pt in theme["type_scale"].items():  # pt → スライド幅に対する cqw
         v += f";--fs-{k}:{pt * 100 / SLIDE_PT:.4f}cqw"
-    r = float(theme["layout"]["figure_text_ratio"])
+    lay = dict(DEFAULT_THEME["layout"], **(theme.get("layout") or {}))
+    r = float(lay["figure_text_ratio"])
+    rt = float(lay.get("figure_text_ratio_text", r))
     v += f";--fig-ratio:{r:g};--text-ratio:{1 - r:g}"
-    return ":root{" + v + "}"
+    return ":root{" + v + "}" + f".slide.fr-text{{--fig-ratio:{rt:g};--text-ratio:{1 - rt:g}}}"
 
 
 # スライドの中の寸法はすべて cqw（スライド幅に対する %）。同じ HTML が発表・確認・一覧のどの幅でも同じ比率で縮む
@@ -97,14 +123,19 @@ SLIDE_CSS = """
 .frame{width:100%}
 .tz-todo{background:var(--todo-bg);color:var(--ink);border-radius:2px;box-shadow:0 0 0 .12em var(--todo-bg)}
 .slide{container-type:inline-size;position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:var(--paper);color:var(--ink);font-family:var(--font-body);line-height:1.35;border:1px solid var(--line)}
-/* 余白は PPTX と同じ: 上は見出しの帯から・左右 0.75in・下 0.4in（1in = 7.5cqw） */
-.slide .in{position:absolute;inset:0;padding:0 5.625cqw 3cqw;display:flex;flex-direction:column;gap:0}
+/* 余白は PPTX と同じ: 上は見出しの帯から・左右 0.5in・下 0.2in（1in = 7.5cqw）。図に空きを回す */
+.slide .in{position:absolute;inset:0;padding:0 3.75cqw 1.5cqw;display:flex;flex-direction:column;gap:0}
 /* 章の名前: いちばん上の帯（24pt の 1 行＋空き = PPTX と同じ）の上下中央・アクションタイトルと同じ大きさの太字・左右の中央。
-   アクションタイトル: 帯のすぐ下にちょうど 2 行ぶんの箱（行間 1.2）。1 行なら上下中央。罫線はその真下 */
-.s-sec{flex:none;height:calc(var(--fs-heading) * 1.5 + 1.125cqw);display:flex;align-items:center;justify-content:center;font-family:var(--font-head);font-weight:700;font-size:var(--fs-title);line-height:1.2;color:var(--ink);text-align:center}
-.s-title{flex:none;display:flex;align-items:center;height:calc(var(--fs-title) * 2.4 + .75cqw);padding:.375cqw 0;font-family:var(--font-head);font-weight:400;font-size:var(--fs-title);line-height:1.2;border-bottom:1px solid var(--line);margin-bottom:.75cqw}
+   アクションタイトル: 帯のすぐ下に、その行数（1 行か 2 行）ぶんだけの箱（行間 1.2・罫線なし）。本体まで 1.7cqw（前の版と同じ空き。人の指摘 12/18） */
+.s-sec{flex:none;height:calc(var(--fs-heading) * 1.5 + 1.925cqw);display:flex;align-items:center;justify-content:center;font-family:var(--font-head);font-weight:700;font-size:var(--fs-title);line-height:1.2;color:var(--ink);text-align:center}
+.s-title{flex:none;display:flex;align-items:center;padding:0;font-family:var(--font-head);font-weight:400;font-size:var(--fs-title);line-height:1.2;margin-bottom:1.7cqw}
 .s-body{flex:1;min-height:0;display:flex;gap:2.25cqw}
 .pts{list-style:none;display:flex;flex-direction:column;gap:calc(var(--fs-body) * .6);font-size:var(--fs-body);line-height:1.4}
+/* 図＋説明の説明: 行の高さ 1.6・項目のあいだは字 1 つぶん（人の指摘 12/18: 前の版の方が読みやすい。間が広いと項目が塊で分かれる） */
+.L-figure_text>.in>.s-body>.pts,.L-figure_only>.in>.s-body>.pts{line-height:1.6;gap:var(--fs-body)}
+/* 表・流れ図は中身の高さで、上下の真ん中に。注は表のすぐ下（人の指摘 12/18: 枠いっぱいに伸ばすと間延びし、注が離れる） */
+.fig.has-part:has(.pt-three,.pt-flow_steps,.pt-list_compare){justify-content:center}
+.fig.has-part:has(.pt-three,.pt-flow_steps,.pt-list_compare) .fig-box{flex:none}
 .pts li{display:flex;gap:.8cqw}
 .pts li::before{content:"–";flex:none}
 .pts li.mk::before{display:none}
@@ -115,19 +146,30 @@ SLIDE_CSS = """
 .fig:not(.has-img) .fig-box{justify-content:flex-start;padding:1.125cqw 0}
 .fig:not(.has-img) .fig-marks{flex:1;align-self:stretch;align-items:center;justify-content:space-around;gap:0}
 .fig-img{flex:1;min-height:0;max-width:100%;object-fit:contain}
-.fig.has-img .fig-box{background:#fff}
+.fig.has-img .fig-box{border:0;background:none}   /* 画像・描いた部品の図に枠も地の色も付けない（枠は画像の無い枠だけ） */
 .fig-kind{font-size:var(--fs-body);color:var(--muted)}
 .fig-marks{display:flex;gap:1cqw;color:var(--ink);font-size:var(--fs-body);font-weight:700}
 .fig figcaption{font-size:var(--fs-caption);color:var(--muted);line-height:1.6}
+/* 図の題（グラフ・表）: 図の上の真ん中・本文の字・太字・字の下だけに線（人の指摘 12/18。PPTX も同じ） */
+.fig-h{flex:none;text-align:center;font-size:var(--fs-body);font-weight:700;line-height:1.4;color:var(--ink);margin-bottom:.5cqw}
+.fig-h span{border-bottom:max(.75px,.06cqw) solid var(--ink);padding-bottom:.15em}
+.c-fig .fig-h{display:none}
+/* 題のある画像の図は、題・画像・注を 1 つの塊にして上下の真ん中へ（画像の上下に空きを作らず、題を図のすぐ上に） */
+.fig.has-img:has(>.fig-h){justify-content:center}
+.fig.has-img:has(>.fig-h) .fig-box{flex:0 1 auto}
+.fig.has-img:has(>.fig-h) .fig-img{flex:0 1 auto;height:auto;max-height:100%}
 /* 正式な指定（後処理でしていた書き方）: 図の下の画像・重ねる小さな図・クリックで重ねる画像・次ページの案内・文の大きさ */
 .fig-below{flex:none;max-width:100%;max-height:40%;object-fit:contain;align-self:center}
 .fig-inset{position:absolute;width:calc(var(--sz,.3) * 100%);height:auto;max-height:60%;object-fit:contain;background:#fff;border:1px solid var(--line)}
 .fig-inset.in-br{right:2%;bottom:2%}.fig-inset.in-bl{left:2%;bottom:2%}.fig-inset.in-tr{right:2%;top:2%}.fig-inset.in-tl{left:2%;top:2%}
 .fig-reveal{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .stage .fig-reveal:not(.on){visibility:hidden}
-.s-next{position:absolute;right:5.625cqw;bottom:1cqw;font-size:var(--fs-caption);color:var(--muted)}
+.s-next{position:absolute;right:3.75cqw;bottom:1cqw;font-size:var(--fs-caption);color:var(--muted)}
 /* 文の中の改行（\n）はそのまま改行にする（最終版で人が入れた改行を戻したもの。PPTX は行の区切り） */
 .s-title,.s-lead,.pts li,.c-call,.cc h3,.fig figcaption,.s-next{white-space:pre-line}
+/* 折り返しは文節で（語の途中で切らない）・題は行の長さをそろえ、最後の行に 1〜2 語だけ残さない（人の指摘 12/18: P.8 の題が「戻る」だけ次の行に落ちた） */
+.s-title,.s-lead,.pts li,.c-call,.cc h3,.fig figcaption,.lc li,.fl-n{word-break:auto-phrase;text-wrap:pretty}
+.s-title{text-wrap:balance}
 .bs-caption:is(.L-figure_text,.L-figure_only,.L-summary) .pts{font-size:var(--fs-caption)}
 /* ① 表紙 */
 .L-cover .in{justify-content:center;gap:1.5cqw;padding-left:7.5cqw}
@@ -136,7 +178,8 @@ SLIDE_CSS = """
 .s-lead{flex:none;margin:0 0 .75cqw;font-family:var(--font-head);font-weight:700;font-size:var(--fs-body);line-height:1.4;color:var(--ink)}
 .L-message .s-lead{text-align:center;margin:1.5cqw 0 0}
 .L-cover .s-title{display:block;height:auto;font-size:var(--fs-cover);font-weight:700;line-height:1.3;max-width:85%;margin:0;padding:0;border:0}
-.L-cover .pts{color:var(--muted)}
+.L-cover .pts{font-size:var(--fs-body);color:var(--ink)}   /* 表紙: 題 35pt・副題は本文の大きさ・日付との間を広く（人の指摘 12/18: 前の版の方がバランスが良い） */
+.L-cover .who{margin-top:3cqw}
 .L-cover .pts li::before{display:none}
 .L-cover .who{font-size:var(--fs-caption);color:var(--muted)}
 /* ② 章扉・目次 */
@@ -207,6 +250,19 @@ SLIDE_CSS = """
 .L-summary .pts li{counter-increment:s}
 .L-summary .pts li::before{content:counter(s) "."}
 .L-summary .pts li.r-hi{font-weight:700}
+/* 文頭が **見出し** の項目: 見出しを題の大きさの太字で 1 行・本文を次の行に本文の大きさで。番号なし。項目は本体の高さを等分して均等に（PPTX と同じ） */
+.L-summary .pts.has-lead{align-self:center;flex:1;gap:3.4cqw;justify-content:center}
+.L-summary .pts.has-lead>li{flex:none;align-items:center}
+.L-summary .pts li.ld{flex-direction:column;align-items:flex-start;justify-content:center;gap:.5cqw;font-weight:400}
+.L-summary .pts li.ld::before{display:none}
+.L-summary .pts li.ld .ld-h{font-family:var(--font-head);font-size:var(--fs-title);font-weight:700;line-height:1.3}
+.L-summary .pts li.ld .ld-b{font-size:var(--fs-body);line-height:1.4}
+/* まとめ＋右の小さな列（side）: 左 3・右 2、右は細い縦線で分け、見出し＋箇条書き */
+.L-summary .s-body.has-side{display:grid;grid-template-columns:3fr 2fr;gap:3.5cqw}
+.L-summary .has-side .side{display:flex;flex-direction:column;justify-content:center;gap:3.1cqw;border-left:1px solid var(--line);padding-left:2.5cqw;align-self:stretch}
+.L-summary .has-side .side h3{font-size:var(--fs-body);font-weight:700;margin-bottom:.8cqw}
+.L-summary .has-side .side .pts{gap:calc(var(--fs-body) * .5);line-height:1.5;font-size:var(--fs-body)}
+.L-summary .has-side .side .pts li::before{content:"–";color:var(--muted)}
 /* 予備スライド */
 .L-appendix .s-sec{color:var(--accent)}
 .L-appendix .pts li::before{display:none}
@@ -220,12 +276,19 @@ def _marks_of(texts):
     return [p_(t)["mark"] for t in texts if isinstance(p_(t).get("mark"), int)]
 
 
-def _li(t, cls=""):
+def _li(t, cls="", summary=False):
     p = p_(t)
+    ld = deck_model.split_lead(t.get("name")) if summary else None
+    if ld:   # まとめの文頭の強調: 見出し 1 行（題の大きさ・太字）＋本文（本文の大きさ）。番号なし
+        return (f'<li class="ld {cls}" data-id="{esc(t["id"])}"><span class="ld-h">{rich(ld[0])}</span>'
+                + (f'<span class="ld-b">{rich(ld[1])}{_math(p)}</span>' if ld[1] or _math(p) else "") + '</li>')
     mk = p.get("mark")
     if isinstance(mk, int) and 1 <= mk <= len(MARKS):
         return f'<li class="mk {cls}" data-id="{esc(t["id"])}"><span class="mk-g">{MARKS[mk - 1]}</span><span>{rich(t.get("name"))}{_math(p)}</span></li>'
-    return f'<li class="{cls}" data-id="{esc(t["id"])}">{rich(t.get("name"))}{_math(p)}</li>'
+    txt = rich(t.get("name"))
+    if "<b>" in txt or "tz-todo" in txt:   # li は flex なので、強調・印の入る文は 1 つの span に包む（包まないと <b> ごとに別の箱になって折り返しが崩れる）
+        txt = f"<span>{txt}</span>"
+    return f'<li class="{cls}" data-id="{esc(t["id"])}">{txt}{_math(p)}</li>'
 
 
 def _math(p):
@@ -236,11 +299,21 @@ def _math(p):
     return f'<span class="mt">{math_linear.to_html(m) if math_linear.has_structure(m) else esc(m)}</span>'   # 添え字・分数は組んで見せる
 
 
-def _pts(texts, typedef=None):
+def _side_groups(sp, body):
+    """まとめの右の小さな列: スライドの side（見出しの並び）と、文の column（0 から）。[(見出し, [文…])…]。無ければ []。"""
+    heads = sp.get("side")
+    if not isinstance(heads, list) or not heads:
+        return []
+    return [(h, [t for t in body if p_(t).get("column") == k]) for k, h in enumerate(heads)]
+
+
+def _pts(texts, typedef=None, summary=False):
     if not texts:
         return ""
     hi = {"結論"}
-    return '<ul class="pts">' + "".join(_li(t, "r-hi" if p_(t).get("role") in hi else "") for t in texts) + "</ul>"
+    lead = summary and any(deck_model.split_lead(t.get("name")) for t in texts)
+    return (f'<ul class="pts{" has-lead" if lead else ""}">'
+            + "".join(_li(t, "r-hi" if p_(t).get("role") in hi else "", summary) for t in texts) + "</ul>")
 
 
 def _fig(f, marks=(), images=None, arrow=False):
@@ -276,7 +349,10 @@ def _fig(f, marks=(), images=None, arrow=False):
     below = im.get(f"{f['id']}:below")
     below_html = f'<img class="fig-below" data-id="{fid}" data-part="below" src="{esc(below)}" alt="" loading="lazy">' if below else ""
     cap = deck_model.caption_of(f)
-    return (f'<figure class="fig{cls}" data-id="{fid}"><div class="fig-box">'
+    hd = deck_model.heading_of(f)
+    # 図の題（グラフ・表は既定で図の名前）: 図の上に下線つき。何の図かを先に分かってから読む（人の指摘 12/18）
+    hd_html = (f'<div class="fig-h" data-id="{fid}" data-part="heading"><span>{rich(hd)}</span></div>' if hd else "")
+    return (f'<figure class="fig{cls}" data-id="{fid}">{hd_html}<div class="fig-box">'
             + inner
             + (f'<div class="fig-marks">{mk}</div>' if mk else "")
             + extra
@@ -358,13 +434,15 @@ def slide_html(s, plan, total):
     if sp.get("next_hint"):   # 主張のページの右下に「実施例は次ページ」（PPTX も同じ場所）
         foot = f'<p class="s-next" data-id="{sid}" data-part="next_hint">{rich(sp["next_hint"])}</p>'
     style, cls = "", ""
+    body = s["body"]
+    figs = s["figures"]
     if isinstance(sp.get("figure_ratio"), (int, float)) and not isinstance(sp.get("figure_ratio"), bool):
         r = float(sp["figure_ratio"])
         style = f' style="--fig-ratio:{r:g};--text-ratio:{1 - r:g}"'
+    elif text_heavy(figs):   # 文字の多い部品の図は 6 割（設定 layout.figure_text_ratio_text）
+        cls = " fr-text"
     if sp.get("body_size") == "caption":
-        cls = " bs-caption"
-    body = s["body"]
-    figs = s["figures"]
+        cls += " bs-caption"
     if lay == "cover":
         dp = p_(plan["deck"])
         who = " ・ ".join(x for x in (dp.get("presenter"), dp.get("date")) if x)
@@ -385,8 +463,12 @@ def slide_html(s, plan, total):
     elif lay in ("compare", "columns3"):
         by, rest = _col_figs(figs)   # 列の頭の図（ストーリーボードと同じ）
         inner = sec + title + _columns_html(s, sid, by, im) + "".join(_fig(f, (), im) for f in rest)
+    elif lay == "summary" and _side_groups(sp, body):   # まとめの右に「限界」「次の一手」などの小さな列（人の指摘 12/18: 1 頁にまとめる）
+        main = [t for t in body if not isinstance(p_(t).get("column"), int)]
+        side = "".join(f'<div class="sd"><h3>{rich(h)}</h3>{_pts(ts)}</div>' for h, ts in _side_groups(sp, body))
+        inner = sec + title + f'<div class="s-body has-side">{_pts(main, summary=True)}<div class="side">{side}</div></div>'
     else:  # summary ほか
-        inner = sec + title + f'<div class="s-body">{_pts(body)}' + _figs_html(s, figs, (), im, plan.get("deck_dir")) + "</div>"
+        inner = sec + title + f'<div class="s-body">{_pts(body, summary=(lay == "summary"))}' + _figs_html(s, figs, (), im, plan.get("deck_dir")) + "</div>"
     inner, foot = place_html(inner, sp.get("place")), place_html(foot, sp.get("place"))
     return (f'<section class="slide L-{esc(lay)}{cls}" data-id="{sid}" data-no="{s["no"]}"{style}>'
             f'<div class="in">{inner}</div>{foot}</section>')
@@ -477,15 +559,61 @@ def appendix_html(a, plan, total):
             f'<h2 class="s-title" data-id="{sid}" data-part="title">{rich(src["title"])}</h2>{body}</div></section>')
 
 
+# 共通の殻（tools/tazuna/ui/）: 左の反転色のペイン・狭い画面では上の帯・1 つ上へ戻る。ダッシュボードと同じ色と字
+_UI = Path(__file__).resolve().parent.parent / "ui"
+# 共通の殻（tools/tazuna/ui）。無いとき（古い入れ方で ui を入れていない PC）は殻なしで作る（止めない）
+SHELL_CSS = (_UI / "shell.css").read_text(encoding="utf-8") if (_UI / "shell.css").exists() else ""
+SHELL_JS = (_UI / "shell.js").read_text(encoding="utf-8") if (_UI / "shell.js").exists() else ""
+# 殻に入れたときだけ要る、ビューごとの直し（下に固定した帯を、ペインの右から始める）
+SHELL_VIEW_CSS = """
+body.tz-float .stage{left:var(--tz-rail)}
+body.tz-float .hud{left:var(--tz-rail)}
+body.tz-float .tz-edge.l{left:var(--tz-rail)}
+body.tz-float.tz-show .tz-side,body.tz-float.tz-show .tz-memo-fab{display:none}
+body.tz-float.tz-show .stage,body.tz-float.tz-show .hud,body.tz-float.tz-show .tz-edge.l{left:0}
+body.tz-shelled:not(.tz-fold) .ctl{left:var(--tz-pane)}
+body.tz-shelled.tz-fold .ctl{left:var(--tz-rail)}
+@media (max-width:899px){
+  body.tz-float .tz-side{position:fixed;left:0;right:0;top:0}
+  body.tz-float .stage{left:0;top:var(--tz-bar)}
+  body.tz-float .hud,body.tz-shelled:not(.tz-fold) .ctl,body.tz-shelled.tz-fold .ctl{left:0}
+  body.tz-shelled .tz-tools{top:calc(var(--tz-bar) + 8px)}
+}
+"""
+
+
+def _shell(body):
+    """ビューの切り替え（nav.views）を左の反転色のペインへ移す。戻り値: (body, body の class)。nav の無いページはそのまま。"""
+    m = re.search(r'<nav class="views"[^>]*>.*?</nav>', body, re.S)
+    if not m or not SHELL_CSS:
+        return body, ""
+    nav = m.group(0)
+    back = re.search(r'data-back="([^"]*)"', nav)
+    label = re.search(r'data-back-label="([^"]*)"', nav)
+    overlay = 'class="stage"' in body   # 発表ビュー: スライドを最大にするため、細い帯に畳んで始める
+    side = ('<aside class="tz-side" aria-label="メニュー">'
+            + (f'<a class="tz-back" href="{back.group(1)}" title="1 つ上の画面へ">← {label.group(1) if label else "戻る"}</a>' if back else "")
+            + '<div class="tz-head"><span class="tz-brand">TAZUNA</span>'
+            + f'<button class="tz-fold-btn" type="button" aria-label="メニューを畳む・開く" title="メニューを畳む・開く" aria-expanded="{"false" if overlay else "true"}"><i class="tz-ic" data-ic="pane"></i></button></div>'
+            + '<div class="tz-kind">Docs</div><div class="tz-label">VIEWS</div>' + nav + "</aside>")
+    body = body[: m.start()] + body[m.end():]
+    return side + '\n<div class="tz-main">\n' + body + "\n</div>", "tz-shelled" + (" tz-fold tz-float" if overlay else "")
+
+
 def _page(title, theme, css, body, script=""):
     if "data-pptx-dl" in body:   # PPTX のリンク: サンドボックスの中では新しいタブへ逃がす（PPTX_JS）
         script = (script + "\n" if script else "") + PPTX_JS
     if 'class="pt ' in body:   # 描いた表がある: 箱に入りきらないとき表の字を縮める（part_draw.FIT_JS）
         script = (script + "\n" if script else "") + part_draw.FIT_JS
+    body, cls = _shell(body)
+    if cls:
+        css = css + "\n" + SHELL_CSS + SHELL_VIEW_CSS
+        script = (script + "\n" if script else "") + SHELL_JS
     return ("<!DOCTYPE html>\n<html lang=\"ja\">\n<head>\n<meta charset=\"utf-8\">\n"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
             f"<title>{esc(title)}</title>\n<style>\n{theme_css(theme)}\n{SLIDE_CSS}\n{part_draw.PART_CSS}\n{css}\n</style>\n</head>\n"
-            f"<body>\n{body}\n" + (f"<script>\n{script}\n</script>\n" if script else "") + "</body>\n</html>\n")
+            + (f'<body class="{cls}">' if cls else "<body>")
+            + f"\n{body}\n" + (f"<script>\n{script}\n</script>\n" if script else "") + "</body>\n</html>\n")
 
 
 NAV_CSS = """
@@ -522,12 +650,14 @@ def _nav(cur, plan=None):
     if (plan or {}).get("paper_view"):   # 論文ビュー（render_paper.py）を作った資料だけ
         items.append(("paper.html", "論文"))
     dl = (plan or {}).get("pptx_download")   # PPTX も作ったときだけ（作った日時入りの名前で落ちる＝古い版と取り違えない）
-    return '<nav class="views">' + "".join(
-        f'<a href="{h}"' + (' aria-current="page"' if h == cur else "") + f">{t}</a>" for h, t in items) + (
-        (f'<a href="deck.pptx" download="{esc(dl)}" data-pptx-dl>PPTX</a>'
+    bk = (plan or {}).get("back_link")   # 1 つ上の画面（案件・ダッシュボード）。場所は配信先ごとに違うので外から渡す
+    attr = (f' data-back="{esc(bk)}" data-back-label="{esc((plan or {}).get("back_label") or "戻る")}"') if bk else ""
+    return f'<nav class="views"{attr}>' + "".join(
+        f'<a href="{h}"' + (' aria-current="page"' if h == cur else "") + f' title="{t}"><i class="tz-ic" data-ic="{h[:-5]}"></i><span class="tz-t">{t}</span></a>' for h, t in items) + (
+        (f'<a href="deck.pptx" download="{esc(dl)}" data-pptx-dl title="PPTX"><i class="tz-ic" data-ic="pptx"></i><span class="tz-t">PPTX</span></a>'
          f'<a class="pptx-alt" href="deck.pptx" target="_blank" rel="noopener" hidden>PPTX を新しいタブで開く</a>'
          f'<span class="pptx-hint" hidden>ここでは保存が止められます。新しいタブで開くか、この HTML と同じ場所の deck.pptx をブラウザで直接開いて保存してください</span>') if dl else "") + (
-        f'<a href="{esc(tl)}" target="_blank" rel="noopener">図ツール</a>' if (tl := (plan or {}).get("tool_link")) else "") + _set_tabs(plan) + "</nav>"
+        f'<a href="{esc(tl)}" target="_blank" rel="noopener" title="図ツール"><i class="tz-ic" data-ic="tool"></i><span class="tz-t">図ツール</span></a>' if (tl := (plan or {}).get("tool_link")) else "") + _set_tabs(plan) + "</nav>"
 
 
 def _set_tabs(plan):
@@ -609,7 +739,7 @@ PRESENT_JS = """
   // 端に寄せたときだけ ◁ ▷ を出す（押せるのも出ている間だけ。スライドの右端の箱を押す邪魔をしない）
   var edges=[].slice.call(document.querySelectorAll('.tz-edge'));
   document.addEventListener('mousemove',function(e){var w=window.innerWidth,sh=document.body.classList.contains('tz-show');
-    edges.forEach(function(g){var l=g.classList.contains('l');g.classList.toggle('near',!sh&&(l?e.clientX<90:e.clientX>w-90)&&e.clientY<window.innerHeight-40);});});
+    edges.forEach(function(g){var l=g.classList.contains('l'),r=g.getBoundingClientRect();g.classList.toggle('near',!sh&&(l?e.clientX>=r.left&&e.clientX<r.right+18:e.clientX>r.left-18)&&e.clientY<window.innerHeight-40);});});
   [].forEach.call(document.querySelectorAll('.tz-edge button'),function(b){b.addEventListener('click',function(e){e.stopPropagation();if(b.dataset.dir==='prev')back();else fwd();});});
   window.addEventListener('hashchange',fromHash);
   fromHash();

@@ -121,7 +121,7 @@ def _slide_boxes(s, item, lay, x0, y0):
         out.append(_mini(f"sb_{sid}_next", x0 + SW - P - 160, y0 + SH - 20, 160, 16, label=nh, typ="text", size=FS["body"] - 4))
     if lid in ("figure_text", "figure_only"):
         r = props(s).get("figure_ratio")
-        fw = W * ((r if isinstance(r, (int, float)) and not isinstance(r, bool) else 0.7) - 0.02 if lid == "figure_text" else 1)
+        fw = W * ((r if isinstance(r, (int, float)) and not isinstance(r, bool) else 0.64) - 0.02 if lid == "figure_text" else 1)
         gc = props(s).get("figure_grid")   # 複数の図（スクリーンショット・イラスト）を n 列の格子に並べ、横を矢印でつなぐ
         if gc and figs:
             rows = -(-len(figs) // gc)

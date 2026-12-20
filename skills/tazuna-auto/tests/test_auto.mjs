@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cardThin, sheetUrlOf, sheetMissing, inboxText, askGate, settleReplies, cardSignal, cardTrack, ANSWERED_DAYS, stanceMailOf, tokenGate, globalMode, tokenSessions, tokenStanceOf, tokenBrakeStep, applyTokenModes, charterOf, charterHtml, answersOf, stepOf, EXPLAIN_WAKES, cardOfSheet, mailCloseCheck, namesOf, isNamed, fromThread, statusOfThread, autonomyLog, explainerOf, BASIS_SINCE, crossChannel, leadChannel, ringOf, nudgeFiles, loadOps, opsStatus, cronText, triggerCheck, bootstrapText, dutyRun, ownerOf, inboxOf, loadMail, mailBoard, mailHtml, explainLine, loadIdeas, wakePlan, noticeAt, loadDelegation, loadDiagrams, overAsks, lintRules, threadCanMerge, sheetBlock, sheetName, sheetPlaces, answeredFromGit, openLapses, threadState, lintGrade, loadGrades, gradeSteps, gradeSummary, conditionsHtml, secretaryText, pausedOf, voiceText, loadSkills, markPackaged, skillSections, renderSkillRedpen, caseItems, answeredOf, mergedFromGit, audit, auditText, groupByPlace, handPatrol, markLedger, openMailOf, sameSha, ledgerNote, loadPatrol, mergePatrol, bellOf, mailWithFront, mailIsOpen, mailAdd, ringFire, ringTargets, mailReply, importIdeas, ideaFigure, memoTag, syncHubTemplates, mailRing, markMailRead, seenOf, secretaryMailOf, placeOf, recordAt, recordCard, buildReports, foldApprovals, mdToHtml, threadWaits, withCases, builtStamp, summaryDiff, roomSummary, applyApproval, pendingRecords, signReply, canMerge, decide, decisionsOf, findEngine, globToRe, graphSvg, lint, lintApproval, lintThread, loadApprovals, loadLive, loadRegistry, loadThreads, briefToYaml, main, nextSteps, parseBrief, planGraph, procGraph, questionState, renderCase, renderRoom, roleStats, roomData, answeredFor, arMissing, humanTurns, e2eStart, e2eEval, e2eAnsweredShown, tohubCopy, e2eKick, e2eCheck, e2eRunId, e2eCard, e2eText, mailHand, answerMail, recordChose, HAND_MIN, mailSteps, mailStalled, MAIL_STALL_H, setAiStance, tokenPlan, syncRefs, needsHand, handKind, byLedger, leadStalled, mailConfirm, needsConfirm , baseFig, FOCUS_STYLE, liveSession, sessionKeys, liveTargets, liveDue, liveWaitText, liveMark, suggestSources, suggestCard, fireStateOf, lintApproval as lintApprovalS } from '../bin/auto.mjs';
+import { shelfOf, shelfLooseOf, seenOnlyQuiet, SEEN_QUIET_H, cardThin, sheetUrlOf, sheetMissing, inboxText, askGate, settleReplies, cardSignal, cardTrack, ANSWERED_DAYS, stanceMailOf, tokenGate, globalMode, tokenSessions, tokenStanceOf, tokenBrakeStep, applyTokenModes, charterOf, charterHtml, answersOf, stepOf, EXPLAIN_WAKES, cardOfSheet, mailCloseCheck, namesOf, isNamed, fromThread, statusOfThread, autonomyLog, explainerOf, BASIS_SINCE, crossChannel, leadChannel, ringOf, nudgeFiles, loadOps, opsStatus, cronText, triggerCheck, bootstrapText, dutyRun, ownerOf, inboxOf, loadMail, mailBoard, mailHtml, explainLine, loadIdeas, wakePlan, noticeAt, loadDelegation, loadDiagrams, overAsks, lintRules, threadCanMerge, sheetBlock, sheetName, sheetPlaces, answeredFromGit, openLapses, threadState, lintGrade, loadGrades, gradeSteps, gradeSummary, conditionsHtml, secretaryText, pausedOf, voiceText, loadSkills, markPackaged, skillSections, renderSkillRedpen, skillPagesOf, skillPageHref, writeSkillPages, caseItems, answeredOf, mergedFromGit, audit, auditText, groupByPlace, handPatrol, markLedger, openMailOf, sameSha, ledgerNote, loadPatrol, mergePatrol, bellOf, mailWithFront, mailIsOpen, mailAdd, ringFire, ringTargets, mailReply, importIdeas, ideaFigure, memoTag, syncHubTemplates, mailRing, markMailRead, seenOf, secretaryMailOf, placeOf, recordAt, recordCard, buildReports, foldApprovals, mdToHtml, threadWaits, withCases, builtStamp, summaryDiff, roomSummary, applyApproval, pendingRecords, signReply, canMerge, decide, decisionsOf, findEngine, globToRe, graphSvg, lint, lintApproval, lintThread, loadApprovals, loadLive, loadRegistry, loadThreads, briefToYaml, main, nextSteps, parseBrief, planGraph, procGraph, questionState, renderCase, renderRoom, roleStats, roomData, answeredFor, arMissing, humanTurns, e2eStart, e2eEval, e2eAnsweredShown, tohubCopy, e2eKick, e2eCheck, e2eRunId, e2eCard, e2eText, mailHand, answerMail, recordChose, HAND_MIN, mailSteps, mailStalled, MAIL_STALL_H, setAiStance, tokenPlan, syncRefs, needsHand, handKind, byLedger, leadStalled, mailConfirm, needsConfirm , baseFig, FOCUS_STYLE, liveSession, sessionKeys, liveTargets, liveDue, liveWaitText, liveMark, suggestSources, suggestCard, fireStateOf, lintApproval as lintApprovalS } from '../bin/auto.mjs';
 import { weekLevel, learnErrors, weekStart, claudeEstimate, cuModel, dayRates, cuGraphJs, claudePoints, cronRunsPerDay, tokenBreakdown, tokenBrake, effectiveStance, mergeRows, parseTokenMode, stanceButtonsHtml, tokenSectionHtml, STANCES, minutesFromBilling, minutesFromRuns, parseUsageInput, projectMonth, sessionsFromLog, tilesHtml, usageConfig, tokenPillHtml } from '../bin/usage.mjs';
 import { activeStates as suActive, allowed as suAllowed, answer as suAnswer, loadFlow, loadSetup, localReplies, nextState, placeGraph, placesFor, placeStatus, replyPath, serve as suServe, withDefaults, writeSetup } from '../bin/setup.mjs';
 
@@ -82,6 +82,21 @@ p = plan(); p.forks = [fork({ chose: 'B' })];
   ok('取り込み: 2 回とも取れなければ ✗ を返す（黙って止まらない）', r3[0].ok === false);
   const here2 = dirname(fileURLToPath(import.meta.url));
   ok('受け取り箱の手順: 取り込みは sync（ひな形も同じ）', [join(here2, '..', 'templates', 'ops', 'inbox.md')].every((f) => /auto\.mjs sync main review-replies/.test(readFileSync(f, 'utf8'))));
+}
+{ // 起きた記録だけの PR を間引く（2026-12-17 トークン効率の研究）
+  const d = mkdtempSync(join(tmpdir(), 'seenq-')); mkdirSync(join(d, 'mail', 'P3'), { recursive: true });
+  const prev = JSON.stringify({ seen: '2026-12-17T00:00:00Z', v: '1.0.0' }); const head = () => prev;
+  const cur = (o) => writeFileSync(join(d, 'mail', 'P3', '_seen.json'), JSON.stringify({ seen: '2026-12-17T01:00:00Z', v: '1.0.0', ...o }));
+  const one = ' M tazuna/hub/mail/P3/_seen.json\n';
+  cur({});
+  ok('起きた記録: 時刻だけの変化・3 時間以内・未読なしなら PR を作らない', SEEN_QUIET_H === 3 && seenOnlyQuiet(d, 'P3', one, head, '2026-12-17T01:00:00Z'));
+  ok('起きた記録: 前の記録から 3 時間たてば書く（生きている印）', !seenOnlyQuiet(d, 'P3', one, head, '2026-12-17T03:00:01Z'));
+  ok('起きた記録: ほかのファイルも変わっていれば書く', !seenOnlyQuiet(d, 'P3', one + ' M tazuna/hub/mail/P3/a.md\n', head, '2026-12-17T01:00:00Z') && !seenOnlyQuiet(d, 'P3', ' M tazuna/hub/mail/P4/_seen.json\n', head, '2026-12-17T01:00:00Z'));
+  cur({ v: '1.0.1' }); ok('起きた記録: 道具の版・載せた印が変われば書く', !seenOnlyQuiet(d, 'P3', one, head, '2026-12-17T01:00:00Z'));
+  cur({}); ok('起きた記録: 前の記録が読めなければ書く', !seenOnlyQuiet(d, 'P3', one, () => { throw new Error('x'); }, '2026-12-17T01:00:00Z'));
+  writeFileSync(join(d, 'mail', 'P3', 'a.md'), '---\nto: P3\nfrom: P4\nkind: ask\nstatus: open\nat: 2026-12-17T00:30:00Z\n---\n# 題\n\n本文\n');
+  ok('起きた記録: 箱に未読が残っていれば書く（呼び鈴・止まりの判定を変えない）', !seenOnlyQuiet(d, 'P3', one, head, '2026-12-17T01:00:00Z'));
+  rmSync(d, { recursive: true, force: true });
 }
 { // 渡す道具の無い回は読んだ印を付けない・頼んだスレッドつきの返事も渡す（2026-12-09 返事 11 件が渡らなかった）
   const d = mkdtempSync(join(tmpdir(), 'nohand-')); mkdirSync(join(d, 'mail', 'P3'), { recursive: true });
@@ -240,7 +255,20 @@ rmSync(TMP, { recursive: true, force: true });
   ok('ダッシュボード: 文字は HTML として解釈させない', cpage.includes('汚れ係数の&lt;目安&gt;を知る') && html.includes('&lt;b&gt;直して&lt;/b&gt;') && !html.includes('<b>直して</b>'));
   ok('ダッシュボード: 設定が無ければ飛び先は相対パス', cpage.includes(`href="REL/${a.files.brief}"`) && cpage.includes(`href="REL/${a.files.plan}"`) && !html.includes('href="#12"'));
   ok('ダッシュボード: 細かい状態と出来事の一覧は出さず、更新日だけを出す', !html.includes('1 巡目が済んだ') && !html.includes('予算の残り') && html.includes('2026-01-11 更新') && !html.includes('未解決'));
-  const order = ['<span class="no">01</span>Action Required', '<span class="no">02</span>Projects', '<span class="no">03</span>Idea', '<span class="no">04</span>Roles', '<span class="no">05</span>How It Works'].map((x) => html.indexOf(x));
+  {
+    const d0 = { theme: 'beta', brief: { outputs: { repo: 'none', code: 'https://v.example/code.json' } } };
+    const sh = shelfOf(d0, { docs: { paper: 'q2/paper.html', present: 'q3/present.html' } }, { explain_base: 'https://v.example/ex/' }, 'https://v.example/rep/');
+    ok('成果の棚: 置き場所から拾い、条件ファイルの outputs で足す・要らないを点線に', sh.report.state === 'have' && sh.code.href === 'https://v.example/code.json' && sh.repo.state === 'na' && sh.docs.state === 'have' && sh.docs.parts.paper.href === 'https://v.example/ex/beta/q2/paper.html' && sh.docs.parts.storyboard.state === 'none');
+    const sh2 = shelfOf({ theme: 'gamma' }, { docs: {}, reportsPaper: 'gamma_20260101' }, { shelf: { reports_href: 'https://v.example/rp/', cases: { gamma: { code: 'https://v.example/c.json', repo: 'none' } } } });
+    ok('成果の棚: 技術レポートを論文に・room.json の shelf.cases で足す', sh2.docs.parts.paper.href === 'https://v.example/rp/gamma_20260101/' && sh2.code.href === 'https://v.example/c.json' && sh2.repo.state === 'na');
+    const tmpL = mkdtempSync(join(tmpdir(), 'loose-')); mkdirSync(join(tmpL, 'ex', 'solo', 'deck'), { recursive: true }); writeFileSync(join(tmpL, 'ex', 'solo', 'index.html'), '<title>単体の説明</title>'); writeFileSync(join(tmpL, 'ex', 'solo', 'deck', 'deck.json'), '{}'); mkdirSync(join(tmpL, 'ex', 'gamma'));
+    const loose = shelfLooseOf(['gamma'], { explain_dir: join(tmpL, 'ex'), explain_src: 'pub/ex/', items: { extra: { p: 'P9', present: 'https://v.example/x.html' }, gamma: { present: 'https://v.example/g.html' } } }, { explain_base: 'https://v.example/ex/', diagram_tool: 'https://v.example/dt/?src=a' }, [{ id: 'repo-zz', scope: 'P2', title: 'ZZ の構造図', src: 'd/zz_repo_map.json', url: 'https://v.example/zz' }, { id: 'system-x', url: 'https://v.example/s' }]);
+    const lk = Object.fromEntries(loose.map((x) => [x.key, x]));
+    ok('成果の棚: 案件の外の成果も 1 件 1 行（図・説明ページ・shelf.items。案件と仕組みの図は除く）', lk.zz && lk.zz.slots.repo.href === 'https://v.example/zz' && lk.zz.p === 'P2' && lk.solo && lk.solo.title === '単体の説明' && lk.solo.slots.report.href === 'https://v.example/ex/solo/' && lk.solo.slots.docs.parts.tree.href === 'https://v.example/dt/?src=../../pub/ex/solo/deck/deck.json' && lk.extra && lk.extra.p === 'P9' && lk.extra.slots.docs.state === 'have' && !lk.gamma && !lk['system-x'] && !lk.x);
+  }
+  const order = ['<span class="no">01</span>Action Required', '<span class="no">02</span>Projects', '<span class="no">03</span>Outputs', '<span class="no">04</span>Idea', '<span class="no">05</span>Roles', '<span class="no">06</span>How It Works'].map((x) => html.indexOf(x));
+  ok('ダッシュボード: Outputs は案件ごとの棚（①〜④の印・検索と並び替え）', html.includes('id="out-alpha"') && html.includes('id="shelf-q"') && html.includes('id="shelf-sort"') && html.includes('chip none') && html.includes('②コード'));
+  ok('ダッシュボード: Idea はメニュー（押すまでフォームを出さない）', html.includes('data-tab="top" data-k="idea"') && /data-pane="idea" data-k="new" hidden>/.test(html));
   ok('ダッシュボード: 入口は上から ①人の番 ②案件 ③役の働き ④仕組み の順で、決まったことの節と「写し」の説明は出さない', order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])) && !html.includes('</span>Decisions') && !html.includes('写し') && !html.includes('Questions Done'), order.join(','));
   ok('ダッシュボード: ROLES に運用の役（プロジェクトの統括・hub 当番・運用の点検・秘書）と決まりの正本', ['プロジェクトの統括', 'hub 当番', '運用の点検', '秘書'].every((x) => html.includes(`${x}`)) && html.includes('運用の役') && html.includes('読む場所'));
   ok('ダッシュボード: 入口の案件は今の位置と数を出し、案件のページへ飛ぶ', html.includes('href="alpha/index.html"') && html.includes('調べること 1 件中 0 件済み') && !/「Q\d/.test(html) && html.includes('href="alpha/index.html#plan"') && html.includes('href="alpha/index.html#decided"') && !html.includes('<form data-brief data-theme="alpha"'));
@@ -260,11 +288,11 @@ rmSync(TMP, { recursive: true, force: true });
   const out = j(d, 'out', 'index.html');
   const code = main(['room', '--dir', d, '--out', out, '--today', '2026-01-11']);
   const page = ex(out) ? rd(out, 'utf8') : '';
-  ok('ダッシュボード: room は 1 ファイルを書き、外を読みに行かない', code === 0 && page.includes('alpha') && (!findEngine() || page.includes('de-svg')) && page.includes('href="structure.graph.json"') && ex(j(d, 'out', 'structure.graph.json')) && page.includes('何を最適化するか') && page.indexOf('何を最適化するか') < page.indexOf('<summary>Architecture') && !/<script[^>]*\ssrc=|src="https?:|<link|fetch\(|XMLHttpRequest/i.test(page), `code=${code}`);
+  ok('ダッシュボード: room は 1 ファイルを書き、外を読みに行かない', code === 0 && page.includes('alpha') && (!findEngine() || page.includes('de-svg')) && page.includes('href="structure.graph.json"') && ex(j(d, 'out', 'structure.graph.json')) && page.includes('何を最適化するか') && page.indexOf('何を最適化するか') < page.indexOf('<summary>Architecture') && !/<script[^>]*\ssrc=|src="https?:|<link|fetch\(|XMLHttpRequest/i.test(page.replace("fetch('built.txt?t='", '')) /* 隣の built.txt（配信の時刻）だけは読む。外は読まない */, `code=${code}`);
   const cp = ex(j(d, 'out', 'alpha', 'index.html')) ? rd(j(d, 'out', 'alpha', 'index.html'), 'utf8') : '';
   ok('ダッシュボード: 入力欄は条件ファイルの今の値で始まる', cp.includes('<form data-brief data-theme="alpha">') && cp.includes('汚れ係数の&lt;目安&gt;を知る</textarea>') && page.includes('data-new') && page.includes('function briefToYaml') && cp.includes('function briefToYaml'));
   const gj = ex(j(d, 'out', 'alpha', 'plan.graph.json')) ? JSON.parse(rd(j(d, 'out', 'alpha', 'plan.graph.json'), 'utf8')) : {};
-  ok('ダッシュボード: room は案件ごとのページと図のデータも書き、外を読みに行かない', (!findEngine() || cp.includes('de-svg')) && (gj.nodes || []).some((n) => n.id === 'Q1') && ex(j(d, 'out', 'alpha', 'process.graph.json')) && ex(j(d, 'out', 'beta', 'index.html')) && !/<script[^>]*\ssrc=|src="https?:|<link|fetch\(|XMLHttpRequest/i.test(cp));
+  ok('ダッシュボード: room は案件ごとのページと図のデータも書き、外を読みに行かない', (!findEngine() || cp.includes('de-svg')) && (gj.nodes || []).some((n) => n.id === 'Q1') && ex(j(d, 'out', 'alpha', 'process.graph.json')) && ex(j(d, 'out', 'beta', 'index.html')) && !/<script[^>]*\ssrc=|src="https?:|<link|fetch\(|XMLHttpRequest/i.test(cp.replace("fetch('built.txt?t='", '')) /* 隣の built.txt（配信の時刻）だけは読む。外は読まない */);
   // 入力欄が書く文は、道具がそのまま読める
   const src = { goal: '流量 # と圧力の\n関係を知る', out_of_scope: ['量産', '[括弧] から始まる'], good_answer: ['出典がある'], budget: { plans: 2, rounds: 3, days: 7 }, merge_without_asking: ['docs/research/**', 'docs/a,b/**'], always_ask: ['tools/**'], report: { entry: 'docs/r/index.html', forms: ['doc', 'model'] }, enabled: false };
   const back = parseBrief(briefToYaml(src));
@@ -829,6 +857,25 @@ rmSync(TMP, { recursive: true, force: true });
   const html = renderRoom([], {}, { skills: sk, skillPages: true });
   ok('スキル: ROLES に研究の役とスキルが出る', html.includes('研究') && html.includes('a-model') && html.includes('skills/a-model.html'));
   rmSync(root, { recursive: true, force: true });
+}
+
+{ // スキルの pages: frontmatter の {label, path} から、.md は指摘と同じ描き方のページ・.html は写し。外へ出る・無い・ほかの種類は載せない
+  const root = mkdtempSync(join(tmpdir(), 'skpg-'));
+  mkdirSync(join(root, 'x', 'sub'), { recursive: true });
+  writeFileSync(join(root, 'x', 'SKILL.md'), '---\nname: x\nrole: 研究\ndescription: x の説明\npages: [{label: 手順, path: PROC.md}, {label: 型, path: sub/idx.html}, {label: 外, path: ../y.md}, {label: 無い, path: none.md}, {label: 種類違い, path: a.txt}]\n---\n## 節\n本文\n');
+  writeFileSync(join(root, 'x', 'PROC.md'), '# 手順\n\n## 順番\n\n- 1 つ目\n');
+  writeFileSync(join(root, 'x', 'a.txt'), 'a'); writeFileSync(join(root, 'y.md'), 'y');
+  writeFileSync(join(root, 'x', 'sub', 'idx.html'), '<!doctype html><title>型</title>'); writeFileSync(join(root, 'x', 'sub', 'idx.json'), '{}');
+  const [sk] = loadSkills(root);
+  ok('スキルの pages: 載るのは中にある .md と .html だけ', JSON.stringify(sk.pages.map((q) => [q.label, q.kind, skillPageHref(sk, q)])) === JSON.stringify([['手順', 'md', 'skills/x--PROC.html'], ['型', 'html', 'skills/x/sub/idx.html']]), JSON.stringify(sk.pages));
+  ok('スキルの pages: frontmatter に無ければ空', skillPagesOf(undefined, root).length === 0 && skillPagesOf('x', root).length === 0);
+  const out = mkdtempSync(join(tmpdir(), 'skpo-')); writeSkillPages(sk, out, { reply_script: '/_reply/reply.js' });
+  const md = readFileSync(join(out, 'x--PROC.html'), 'utf8');
+  ok('スキルの pages: .md は指摘のページと同じ描き方で、直す先はそのファイル', md.includes('data-label="skill-x--PROC"') && md.includes('data-file="x/PROC.md"') && md.includes('src="/_reply/reply.js"') && (md.match(/class="blk /g) || []).length === 3, md.slice(0, 80));
+  ok('スキルの pages: .html は同じ名前の .json と一緒に写す', existsSync(join(out, 'x', 'sub', 'idx.html')) && existsSync(join(out, 'x', 'sub', 'idx.json')));
+  const html = renderRoom([], {}, { skills: [sk], skillPages: true });
+  ok('スキルの pages: ROLES の欄に全文・指摘と並んでリンクが出る', html.includes('href="skills/x--PROC.html">手順<') && html.includes('href="skills/x/sub/idx.html">型<') && html.includes('skills/x.html'));
+  rmSync(root, { recursive: true, force: true }); rmSync(out, { recursive: true, force: true });
 }
 
 { // markPackaged: 書き出し表に載るスキルだけ 📦
@@ -1714,6 +1761,14 @@ ok('トークン: brake_pct が null ならブレーキは切れたまま', !tok
     ok('進行中: 全工程が済んだら行は消える', !hf.includes('data-progress="k9"'));
     const ho = renderRoom([], {}, { today: '2026-12-20', now: '2026-12-20T07:00:00Z', answered: ans, approvals: { waiting: [w9], decided: [], errors: [] } });
     ok('進行中: 答えてから 7 日を過ぎたら出さない', !ho.includes('data-progress="k9"'));
+    { // 2026-12-19: チャットで答えた日はステータスの書き直しで新しくなり、11 月のカードが「進行中」に 14 行残っていた
+      const A1 = await import('../bin/auto.mjs');
+      const wOld = { ...w9, id: 'k8', since: '2026-11-20', pr: 99 };
+      const ansC = answeredOf({ records: [] }, [{ updated: '2026-12-19T00:00:00Z', answered: ['k8', 'k9'], answers: { k8: 'マージする', k9: 'マージする' } }]);
+      const hc = renderRoom([], {}, { today: '2026-12-19', now: '2026-12-19T07:00:00Z', answered: ansC, approvals: { waiting: [wOld, { ...w9, since: '2026-12-15', pr: 98 }], decided: [], errors: [] } });
+      ok('進行中: カードを出した日から 14 日を過ぎた行は出さない（新しいカードは出す）', A1.PROGRESS_SINCE_DAYS === 14 && !hc.includes('data-progress="k8"') && hc.includes('data-progress="k9"'));
+      ok('画面: 開いている画面は 1 分ごとと戻ったときに配信の時刻（built.txt）を見て、新しければ読み直す（書きかけがあれば読み直さない）', (() => { const hs = renderRoom([], {}, { today: '2026-12-19', now: '2026-12-19T07:00:00Z', template: '{{BODY}}{{SCRIPT}}', approvals: { waiting: [], decided: [], errors: [] } }); return A1.ROOM_FRESH_MIN === 1 && hs.includes('var ROOM_BUILT = "2026-12-19T07:00:00Z"') && hs.includes("fetch('built.txt?t='") && hs.includes('setInterval(roomFresh, 1 * 60000)') && hs.includes('t > built') && hs.includes("addEventListener('visibilitychange', roomFresh)"); })());
+    }
   }
   { // 2026-12-07 ユーザー「その他はどこが出している？」: カードの無いマージ待ち PR は、説明の project thread のリンクでプロジェクトへ振り分ける
     const rgp = { projects: [{ id: 'a', code: 'P0', name: 'zero', threads: [{ role: 'lead', code: 'P0-00', url: 'https://claude.ai/code/project/chan_A?thread=t0', kind: 'role', cases: [] }] }, { id: 'b', code: 'P2', name: 'two', threads: [{ role: 'lead', code: 'P2-00', url: 'https://claude.ai/code/project/chan_B?thread=t2', kind: 'role', cases: [] }] }], errors: [] };

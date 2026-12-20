@@ -259,10 +259,26 @@ def extra_images(f):
     return out
 
 
-def caption_of(f):
-    """図の下に出す注釈。props.caption があればそれ（"" なら出さない）、無ければ図の名前。"""
+HEADING_TYPES = ("グラフ", "表")
+FIG_HEADING_MIN = 14   # 図の題の字数の下限（これ未満は中身を表さない見出し。12/18 の q13d・q12b の悪い題は 5〜13 字、直した題は 14 字以上）
+
+
+def heading_of(f):
+    """図の上に出す題（下線つき）。props.heading があればそれ（"" なら出さない）、無ければグラフと表だけ図の名前。
+    人の指摘（12/18）: グラフ・表は、何の図かを先に分かってから読みたい。"""
     p = props(f)
-    return p["caption"] if isinstance(p.get("caption"), str) else (f.get("name") or "")
+    if isinstance(p.get("heading"), str):
+        return p["heading"]
+    return (f.get("name") or "") if p.get("figure_type") in HEADING_TYPES else ""
+
+
+def caption_of(f):
+    """図の下に出す注釈。props.caption があればそれ（"" なら出さない）、無ければ図の名前。
+    上に題を出す図は、名前を二度出さない（注釈は props.caption を書いたときだけ）。"""
+    p = props(f)
+    if isinstance(p.get("caption"), str):
+        return p["caption"]
+    return "" if heading_of(f) else (f.get("name") or "")
 
 
 def script_rate(typedef):
@@ -282,9 +298,48 @@ def script_chars(s):
     return sum(chars(l) for l in script_lines(s))
 
 
+BOLD_RE = re.compile(r"\*\*(.+?)\*\*", re.S)
+
+
+def strip_bold(s):
+    """文の中の強調 `**…**` の印を外した文字列（字数・幅を測るときに使う）。対の無い ** はそのまま。"""
+    return BOLD_RE.sub(lambda m: m.group(1), str(s or ""))
+
+
+def bold_runs(s):
+    """文を [(文字列, 太字か)] に分ける（`**…**` が太字）。印は含まない。HTML は <b>・PPTX は太字の run。"""
+    s, out, pos = str(s or ""), [], 0
+    for m in BOLD_RE.finditer(s):
+        if m.start() > pos:
+            out.append((s[pos:m.start()], False))
+        out.append((m.group(1), True))
+        pos = m.end()
+    if pos < len(s):
+        out.append((s[pos:], False))
+    return out or [("", False)]
+
+
+def split_lead(s):
+    """まとめの文頭の強調（`**見出し**本文`）を (見出し, 本文) に分ける。文頭が強調でなければ None。"""
+    m = re.match(r"\s*\*\*(.+?)\*\*\s*(.*)$", str(s or ""), re.S)
+    return (m.group(1), m.group(2)) if m else None
+
+
+def text_em(s):
+    """文の幅の見積もり（em。全角・幅広の字は 1・それ以外は 0.55）。PPTX で 1 行に入るかを決めるのに使う（HTML は自然に折り返す）。"""
+    import unicodedata
+    return sum(1.0 if unicodedata.east_asian_width(c) in "WF" else 0.55 for c in strip_bold(s))
+
+
+def line_count(s, width_pt, size_pt):
+    """文が幅 width_pt・大きさ size_pt の箱で何行になるかの見積もり（改行 \\n は行を分ける。最低 1）。"""
+    per = max(width_pt / size_pt, 1.0)
+    return max(1, sum(max(1, -(-int(text_em(x) * 100) // int(per * 100 * 0.94))) for x in str(s or "").split("\n")))
+
+
 def chars(s):
-    """上限の数え方: 空白を除いた文字の数（全角・半角とも 1）。"""
-    return len(re.sub(r"\s", "", str(s or "")))
+    """上限の数え方: 空白を除いた文字の数（全角・半角とも 1）。強調の印 ** は数えない。"""
+    return len(re.sub(r"\s", "", strip_bold(s)))
 
 
 def props(node):
@@ -843,6 +898,14 @@ def plan(raw, typedef):
             single = len(s["figures"]) == 1 and fp.get("column") is None and not props(s["node"]).get("figure_grid")   # 列の頭・格子の絵の下の言葉は見出しなので見ない
             if single and cap and fp.get("image") and fp.get("figure_type") in CAPTION_ROLE_TYPES and not CAPTION_NOTE_RE.search(cap):
                 warn("W_CAPTION_ROLE", f["id"], sid, f"{fp.get('figure_type')}の注「{cap}」は図の説明になっています（注に書くのは、イメージ・例であることと出典だけ。無ければ props.caption を空に）")
+        # 図の題（グラフ・表）は論文の図表題: 何の量を・何に対して・条件・比べるもの。短い見出し（「補正した式」など）は中身を表さない（人の指摘 12/18）
+        for f in s["figures"]:
+            hd = heading_of(f).strip()
+            if hd and props(f).get("figure_type") in HEADING_TYPES and chars(hd) < FIG_HEADING_MIN:
+                warn("W_FIG_HEADING", f["id"], sid, f"図の題「{hd}」が短く、何のグラフ・表かが分かりません（論文の図表題のように、何の量を・何に対して・どの条件で・何と比べたかを書く）")
+            elif hd and props(f).get("figure_type") in HEADING_TYPES and re.search(r"[（(]", hd):
+                # 括弧の補足は題を読みにくくする（人の指摘 12/18: パッと見ですぐ分かることも大事）。単位・条件・点数は注か図の中へ
+                warn("W_FIG_HEADING", f["id"], sid, f"図の題「{hd}」に括弧の補足があります（題は一息で読める一文に。単位・条件・点数は注か図の中へ）")
         says = props(s["node"]).get("says")
         ftypes = [props(f).get("figure_type") for f in s["figures"]]
         if says is not None:

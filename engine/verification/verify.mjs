@@ -4701,10 +4701,10 @@ await ledgerPage.close();
     localStorage.setItem('de-float2', JSON.stringify({ diagram: false, stl: false })); localStorage.removeItem('de-float-pos4');
     return { diagram0, panel, edge: edgeR, minH, reH, diagramBack, stlFloat, lab: lab.map(l => l.text), outside, notUnderPanel, box, off, afterStl, same: before === ed.projectJSON() };
   }, [href, href2]);
-  ok('§92 図の既定は浮かぶパネル（▣ が押されている・見出しが出る）。角は丸めず、右の窓は透明（§103）、地は薄いグレー。▣ でペインに戻せる',
+  ok('§92 図の既定は浮かぶパネル（▣ が押されている・見出しが出る）。角は丸めず、右の窓は透明（§103）、地は白の無地（§166）。▣ でペインに戻せる',
     r.diagram0.float && r.diagram0.pressed === 'true' && r.diagram0.head === 'flex' && r.diagram0.radius === '0px'
       && r.diagram0.alpha === 'rgba(0, 0, 0, 0)' && !/blur/.test(r.diagram0.blur) && !/rgba\(20, 22, 26/.test(r.diagram0.shadow)   // §103 右の窓も左と同じく透明（影・ぼかしなし）
-      && /radial-gradient/.test(r.diagram0.bgImg) && /linear-gradient/.test(r.diagram0.bgImg) &&   // §98 地は灰の光のグラデーション
+      && r.diagram0.bgImg === 'none' && r.diagram0.paper === 'rgb(255, 255, 255)' &&   // §166 地は白の無地（§98 の灰のグラデーションをやめた）
        r.diagram0.paneMode, JSON.stringify(r.diagram0));
   ok('§94/§110 図の地はグレーで方眼なし（箱を動かす間だけ方眼）。箱の影は近く薄い 1 段（§110 浮きを減らす）',
     r.diagram0.grid === 'transparent' && r.diagram0.gridMoving === '#cfd2d6' && (r.diagram0.node.match(/drop-shadow/g) || []).length === 1, JSON.stringify(r.diagram0));
@@ -6115,7 +6115,7 @@ await ledgerPage.close();
   });
   ok('§97/§107 左の窓の見出しの行がタブ（FILES･ITEMS / DIAGRAMS）。中の見出しは無い', r.inHead && ['FILES/DIAGRAMS', 'ITEMS/DIAGRAMS'].includes(r.tabs.join('/')), JSON.stringify(r));
   ok('§97 メニューの 4 つは □ の枠で囲む', r.menuBorder === '1px', r.menuBorder);
-  ok('§97 浮かぶパネルのとき左の窓は透明で、字は縁取りで読める', r.float && [r.leftBg, r.entBg, r.sbBg].every(c => c === 'rgba(0, 0, 0, 0)') && r.halo, JSON.stringify([r.float, r.leftBg, r.entBg, r.sbBg, r.halo]));
+  ok('§166 浮かぶパネルのときも左の窓は反転色の固定ペイン（暗い地）で、字に縁取りは付けない（§97 の透明・縁取りをやめた）', r.float && r.sbBg === 'rgb(14, 26, 21)' && r.entBg === 'rgba(0, 0, 0, 0)' && r.leftBg === 'rgba(0, 0, 0, 0)' && !r.halo, JSON.stringify([r.float, r.leftBg, r.entBg, r.sbBg, r.halo]));
   ok('§148 右の窓の字に縁取り（text-shadow）を付けない・窓は透明のまま', r.float && r.rightShadow === 'none' && r.rightBg === 'rgba(0, 0, 0, 0)', JSON.stringify([r.float, r.rightShadow, r.rightBg]));
   ok('§97 パレットはアイコンで左下に窓が出て、× で閉じる', r.palClosed && r.palOpen && r.palClosedAgain, JSON.stringify(r));
   ok('§97 図の要約は 種類・数・説明だけで、説明は見出しの下に欄の幅いっぱい',
@@ -6134,12 +6134,12 @@ await ledgerPage.close();
     const vp = document.querySelector('.de-viewport'), cv = document.querySelector('svg.de-canvas');
     const host = document.createElement('div'); host.className = 'de-stl-host';
     const body = document.querySelector('.de-body'); body.classList.add('de-stl-on', 'de-float'); body.appendChild(host);   // 地の CSS だけを見る
-    const out = { float: body.classList.contains('de-float'), vp: getComputedStyle(vp).backgroundImage, stl: getComputedStyle(host).backgroundImage, canvas: getComputedStyle(cv).backgroundColor };
+    const out = { float: body.classList.contains('de-float'), vp: getComputedStyle(vp).backgroundImage, stl: getComputedStyle(host).backgroundImage, vpC: getComputedStyle(vp).backgroundColor, stlC: getComputedStyle(host).backgroundColor, canvas: getComputedStyle(cv).backgroundColor };
     host.remove(); body.classList.remove('de-stl-on');
     return out;
   });
-  ok('§110 2D の地と CAD の舞台は同じ光（--de-stage・上の中央の楕円の光）で、2D のキャンバスは透明',
-    r.float && r.vp === r.stl && /radial-gradient\(85% 80% at 50% 46%/.test(r.vp) && r.canvas === 'rgba(0, 0, 0, 0)', JSON.stringify(r).slice(0, 400));
+  ok('§110/§166 2D の地と CAD の舞台は同じ地（--de-stage・白の無地。灰のグラデーションはやめた）で、2D のキャンバスは透明',
+    r.float && r.vp === 'none' && r.stl === 'none' && r.vpC === r.stlC && r.vpC === 'rgb(255, 255, 255)' && r.canvas === 'rgba(0, 0, 0, 0)', JSON.stringify(r).slice(0, 400));
   await g110.close();
 }
 
@@ -6152,11 +6152,11 @@ await ledgerPage.close();
     localStorage.removeItem('de-float2'); localStorage.removeItem('de-float-pos4');
     window.diagramEditor.applyFloat(); await new Promise(r => setTimeout(r, 200));   // harness はペインで始めるので、既定（パネル）へ
     const b = sel => { const e = document.querySelector(sel); if (!e) return null; const q = e.getBoundingClientRect(); return { top: Math.round(q.top), bottom: Math.round(q.bottom), w: Math.round(q.width) }; };
-    return { float: document.querySelector('.de-body').classList.contains('de-float'), left: b('.de-body > .de-sidebar'), right: b('.de-body > .de-jsonpanel'), screen: window.diagramEditor.layoutScreenNow?.() };
+    return { float: document.querySelector('.de-body').classList.contains('de-float'), hdr: Math.round(document.querySelector('.de-header').getBoundingClientRect().bottom), left: b('.de-body > .de-sidebar'), right: b('.de-body > .de-jsonpanel'), screen: window.diagramEditor.layoutScreenNow?.() };
   });
   ok('§132 詰める形は左右のパネルの外の空きで測る（1500×900 でパネルありなら 3:2 より縦長）', r.screen > 0.3 && r.screen < 1.5, String(r.screen));
-  ok('§122 右の欄の下端は左の欄の下端とそろう', r.float && r.left && r.right && Math.abs(r.left.bottom - r.right.bottom) <= 2, JSON.stringify(r));
-  ok('§133 右の欄は上端も左とそろい（縦に長い）、左右とも既定の幅は 300px', r.right && r.left && Math.abs(r.right.top - r.left.top) <= 2 && r.right.w === 300 && r.left.w === 300, JSON.stringify(r));
+  ok('§122/§166 左の欄は上のツールバーの下から下端までの固定ペイン、右の欄はその高さの中に収まる（浮いたまま）', r.float && r.left && r.right && r.left.top === r.hdr && r.left.bottom >= 895 && r.right.bottom <= r.left.bottom, JSON.stringify(r));
+  ok('§133 左右とも既定の幅は 300px（右は縦に長い）', r.right && r.left && r.right.top - r.left.top <= 14 && r.right.w === 300 && r.left.w === 300, JSON.stringify(r));
   await g122.close();
 }
 
@@ -6167,10 +6167,10 @@ await ledgerPage.close();
   await g120.goto(BASE + APP); await g120.waitForTimeout(900);
   const r = await g120.evaluate(() => {
     const vp = document.querySelector('.de-viewport'), cv = document.querySelector('svg.de-canvas');
-    return { float: document.querySelector('.de-body').classList.contains('de-float'), vp: getComputedStyle(vp).backgroundImage, canvas: getComputedStyle(cv).backgroundColor };
+    return { float: document.querySelector('.de-body').classList.contains('de-float'), vp: getComputedStyle(vp).backgroundImage, vpC: getComputedStyle(vp).backgroundColor, canvas: getComputedStyle(cv).backgroundColor };
   });
-  ok('§120 携帯の幅でも 2D の地は --de-stage の光で、キャンバスは透明',
-    /radial-gradient\(85% 80% at 50% 46%/.test(r.vp) && r.canvas === 'rgba(0, 0, 0, 0)', JSON.stringify(r).slice(0, 300));
+  ok('§120/§166 携帯の幅でも 2D の地は --de-stage（白の無地）で、キャンバスは透明',
+    r.vp === 'none' && r.vpC === 'rgb(255, 255, 255)' && r.canvas === 'rgba(0, 0, 0, 0)', JSON.stringify(r).slice(0, 300));
   await g120.close();
 }
 
@@ -6645,6 +6645,55 @@ await ledgerPage.close();
     w1.nudge && w2.sent === 2 && w2.item.kind === 'nudge' && /_page-edit\.md$/.test(w2.item.record), JSON.stringify({ w1: w1.nudge, w2 }));
   await g165c.close();
   await g165b.close(); await g165.close();
+}
+
+// §166 画面の型をそろえる: 左ペインは反転色で上のツールバーと L 字・2D は無地・「← 1 つ上へ」・3D の格子と軸・メモの左ペイン
+{
+  const srcOf = f => `?src=${encodeURIComponent(UP)}${(ENGINE + '/verification/fixtures/' + f).slice(1).replaceAll('/', '%2F')}`;
+  const g166 = await browser.newPage({ viewport: { width: 1400, height: 850 } });
+  g166.on('pageerror', e => errors.push('g166: ' + e.message.slice(0, 160)));
+  await g166.goto(`${BASE}${APP}${srcOf('sample_structure.json')}&back=${encodeURIComponent('../../room/')}`); await g166.waitForTimeout(1500);
+  await g166.evaluate(async () => { localStorage.removeItem('de-float2'); localStorage.removeItem('de-float-pos4'); window.diagramEditor.applyFloat(); await new Promise(r => setTimeout(r, 300)); });   // harness はペインで始めるので、既定（浮かぶパネル）へ
+  const side = await g166.evaluate(() => { const sb = document.querySelector('.de-sidebar'), hd = document.querySelector('.de-header').getBoundingClientRect(), r = sb.getBoundingClientRect(), cs = getComputedStyle(sb);
+    const vp = getComputedStyle(document.querySelector('.de-viewport')), back = document.querySelector('[data-role="back-link"]'), jp = getComputedStyle(document.querySelector('.de-jsonpanel'));
+    return { bg: cs.backgroundColor, ink: cs.color, left: Math.round(r.left), topGap: Math.round(r.top - hd.bottom), full: Math.round(r.bottom) >= innerHeight - 30,
+      vpBg: vp.backgroundImage + '|' + vp.backgroundColor, back: back ? back.getAttribute('href') : null, backFirst: sb.firstElementChild === back, backText: back?.textContent,
+      rightBg: jp.backgroundColor, tab: getComputedStyle(document.querySelector('.de-sidebar .de-tab')).color }; });
+  ok('§166 左ペインは反転色（暗い地・明るい字）で、画面の左端から上のツールバーの下まで L 字につながる。右のペインは明るいまま',
+    side.bg === 'rgb(14, 26, 21)' && side.ink === 'rgb(223, 231, 226)' && side.left === 0 && side.topGap === 0 && side.full && /rgba?\(0, 0, 0, 0\)|rgba?\(251|rgb\(251/.test(side.rightBg), JSON.stringify(side));
+  ok('§166 2D の地は白の無地（グラデーションなし）', side.vpBg === 'none|rgb(255, 255, 255)', side.vpBg);
+  ok('§166 back=<URL> があれば左ペインのいちばん上に「← 1 つ上へ」', /room\/$/.test(side.back || '') && side.backFirst && side.backText === '← 1 つ上へ', JSON.stringify([side.back, side.backFirst, side.backText]));
+  await g166.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); await g166.waitForTimeout(300);
+  const dk = await g166.evaluate(() => ({ sb: getComputedStyle(document.querySelector('.de-sidebar')).backgroundColor, vp: getComputedStyle(document.querySelector('.de-viewport')).backgroundColor }));
+  ok('§166 ◐（ダーク）でも左ペインは同じ暗い地、2D の地は暗い無地', dk.sb === 'rgb(14, 26, 21)' && dk.vp === 'rgb(27, 28, 30)', JSON.stringify(dk));
+  await g166.goto(`${BASE}${APP}${srcOf('sample_structure.json')}`); await g166.waitForTimeout(1200);
+  ok('§166 back が無ければ「← 1 つ上へ」は出さない・javascript: は捨てる', await g166.evaluate(() => !document.querySelector('[data-role="back-link"]')));
+  await g166.goto(`${BASE}${APP}${srcOf('sample_structure.json')}&back=${encodeURIComponent('javascript:alert(1)')}`); await g166.waitForTimeout(1200);
+  ok('§166 back の行き先が javascript: ならリンクを出さない', await g166.evaluate(() => !document.querySelector('[data-role="back-link"]')));
+  // 3D（STL）: 床の格子と XYZ 軸
+  await g166.goto(`${BASE}${APP}${srcOf('cube_10mm.stl')}`); await g166.waitForTimeout(2500);
+  const g3 = await g166.evaluate(() => { const sc = window.diagramEditor.stlOpen?.scene; if (!sc) return null;
+    return { grid: !!sc.grid && sc.grid.visible, gridZ: sc.grid && sc.grid.position.z < sc.bounds({ shown: true }).min[2], axes: sc.axScene?.children.length || 0, stage: getComputedStyle(document.querySelector('.de-stl-host')).backgroundColor }; });
+  ok('§166 3D（STL）は模型の最下面に床の格子を置き、隅の XYZ 軸（矢 3 本＋字 3 つ＋原点）を持ち、地は白の無地', g3 && g3.grid && g3.gridZ && g3.axes === 7 && g3.stage === 'rgb(255, 255, 255)', JSON.stringify(g3));
+  await g166.close();
+  // 手描きメモ: 広い画面は 1 本の左ペイン（上に「← 戻る」・道具 2 列・下に保存）、900px 未満は今までの上の帯
+  const m166 = await browser.newPage({ viewport: { width: 1200, height: 760 } });
+  m166.on('pageerror', e => errors.push('m166: ' + e.message.slice(0, 160)));
+  await m166.addInitScript(() => { window.lifeReply = { send: () => Promise.resolve({ ok: true }) }; });
+  await m166.goto(`${BASE}${APP}?memo=1#to=${encodeURIComponent('page:docs/talks/demo/deck.json#s2')}`); await m166.waitForTimeout(1000);
+  const memoGeo = () => m166.evaluate(() => { const q = r => document.querySelector(`[data-role="${r}"]`).getBoundingClientRect(), vp = document.querySelector('.de-viewport').getBoundingClientRect();
+    const pane = getComputedStyle(document.querySelector('.de-app')).backgroundImage, save = getComputedStyle(document.querySelector('[data-role="memo-save"]'));
+    const tools = [...document.querySelectorAll('.de-memobar [data-tool]')].map(b => b.getBoundingClientRect());
+    return { back: [Math.round(q('memo-close').left), Math.round(q('memo-close').top)], backText: document.querySelector('[data-role="memo-close"] .de-memo-b').textContent, cols: new Set(tools.map(t => Math.round(t.left))).size,
+      vpLeft: Math.round(vp.left), saveBottom: Math.round(q('memo-save').bottom), saveBg: save.backgroundColor, ideaBottom: Math.round(q('memo-save-idea').bottom), pane };
+  });
+  const wide = await memoGeo();
+  ok('§166 メモは広い画面で 1 本の左ペイン: いちばん上に「← 戻る」、道具は 2 列、下に保存 2 つ（このスライドへ保存は差し色の地）、描く面は右に広い',
+    wide.back[1] < 20 && wide.backText === '← 戻る' && wide.cols === 2 && wide.vpLeft === 112 && wide.saveBg === 'rgb(31, 77, 58)' && wide.saveBottom > 700 && wide.ideaBottom < wide.saveBottom, JSON.stringify(wide));
+  await m166.setViewportSize({ width: 800, height: 600 }); await m166.waitForTimeout(400);
+  const narrow = await m166.evaluate(() => ({ barTop: Math.round(document.querySelector('.de-memobar').getBoundingClientRect().top), footBottom: Math.round(document.querySelector('.de-memofoot').getBoundingClientRect().bottom), vpLeft: Math.round(document.querySelector('.de-viewport').getBoundingClientRect().left), backShown: getComputedStyle(document.querySelector('.de-memo-b')).display }));
+  ok('§166 メモは 900px 未満では今までの上の帯（道具）＋下の列（保存）に戻り、「← 戻る」は出さない', narrow.barTop < 20 && narrow.footBottom > 570 && narrow.vpLeft === 0 && narrow.backShown === 'none', JSON.stringify(narrow));
+  await m166.close();
 }
 
 // ─── 抽出した見本の図（架空の sample_repo）で、生成図まわりのエディタの性質を確かめる ───

@@ -399,7 +399,7 @@ bash .claude/skills/tazuna-auto/bin/hub_duty.sh --branch <作業ブランチ> [-
 - 役の `seen` は最終実行の取り方（`patrol`・`thread:<役割名>`・`git:<パス>`）、`max_gap_h` を超えたら止まり（System Issues の「宣言した役が動いていない」）。
 - hub 当番は 2 通りで回せる。A 案（既定）: Claude の定期実行が `hub_duty.sh` を呼び、出力の最後の JSON の `pr_branch` があるときだけ PR をマージする（Actions の分数は使わない）。B 案: GitHub Actions が同じスクリプトを回す（AI を使わない。3 時間おきで月 240〜480 分）。
 
-**IDEA の受け取り**（2026-11-22 計画シート hub_20261122）: ダッシュボードの Idea から送った文は、記録の置き場の `ideas/` に `<時刻>_idea.md` で届く（図ツールから送った図も同じ所）。統括は見回りで、1 件ごとに `<dir>/ideas/<YYYY-MM-DD>_<題>/` を作って `note.md`（先頭に `status: new`・`date`）と、図があれば `idea.json`・`idea.png` を置き、担当を registry の役割から選んで渡す（`taken_by` を書き `status: taken`）。形になったら `done` と `link`、見送りは `dropped`。new のまま 14 日たったらカードで「どうするか」を聞く。done・dropped は 30 日たったら消す。`<dir>/ideas/` だけの PR は AI がマージしてよい（権限移譲の表 merge-ideas）。
+**IDEA の受け取り**（2026-11-22 計画シート hub_20261122）: ダッシュボードの Idea から送った文は、記録の置き場の `ideas/` に `<時刻>_idea.md` で届く（図ツールから送った図も同じ所）。統括は見回りで、1 件ごとに `<dir>/ideas/<YYYY-MM-DD>_<題>/` を作って `note.md`（先頭に `status: new`・`date`）と、図があれば `idea.json`・`idea.png` を置き、担当を registry の役割から選んで渡す（`taken_by` を書き `status: taken`）。形になったら `done` と `link`、見送りは `dropped`。new のまま 14 日たったらカードで「どうするか」を聞く。done・dropped は消さずにダッシュボードの Idea の「アーカイブ」に残す（2026-12-19 計画シート outputs_shelf。それまでは 30 日で消していた）。`<dir>/ideas/` だけの PR は AI がマージしてよい（権限移譲の表 merge-ideas）。
 
 **記録が通る段**（人がボタン・計画シート・レポートへの指摘で送ったもの 1 件ごと）:
 

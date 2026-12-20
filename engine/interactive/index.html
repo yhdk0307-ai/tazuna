@@ -877,22 +877,7 @@ g[data-kind="edge"]:hover .de-elab-lift, g[data-kind="edge"].de-near .de-elab-li
 
 /* §110 地と光（全用途で 1 つ）: 灰の地に、上の中央から楕円の光。中央ほど明るく、端と下は少し沈む。
    2D（浮かぶパネルの図）と CAD（STL の舞台）が同じ変数を読むので、どちらかだけ変わることがない */
-:root {
-  --de-stage:   /* §113 光は手前から中央へ。§115 中央はほぼ白・周りは濃いグレーまで沈め、差をはっきりさせた（§114 では弱かった）。§116 光の広がりを大きく */
-    radial-gradient(85% 80% at 50% 46%, rgba(255, 255, 255, .95) 0%, rgba(255, 255, 255, .6) 50%, rgba(255, 255, 255, 0) 100%),
-    radial-gradient(28% 34% at 10% 16%, rgba(255, 255, 255, .5) 0%, rgba(255, 255, 255, 0) 100%),   /* §121 副光: 大見出し・左の欄の上 */
-    radial-gradient(26% 30% at 86% 30%, rgba(255, 255, 255, .45) 0%, rgba(255, 255, 255, 0) 100%),  /* §121 副光: 右の欄の上 */
-    radial-gradient(130% 120% at 50% 46%, rgba(0, 0, 0, 0) 55%, rgba(20, 24, 30, .5) 100%),
-    linear-gradient(180deg, #c3c6ca 0%, #a9adb3 100%);
-}
-:root[data-theme="dark"] {
-  --de-stage:
-    radial-gradient(85% 80% at 50% 46%, rgba(255, 255, 255, .2) 0%, rgba(255, 255, 255, .08) 50%, rgba(255, 255, 255, 0) 100%),
-    radial-gradient(28% 34% at 10% 16%, rgba(255, 255, 255, .08) 0%, rgba(255, 255, 255, 0) 100%),
-    radial-gradient(26% 30% at 86% 30%, rgba(255, 255, 255, .07) 0%, rgba(255, 255, 255, 0) 100%),
-    radial-gradient(130% 120% at 50% 46%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, .55) 100%),
-    linear-gradient(180deg, #1f2022 0%, #161718 100%);
-}
+/* §166 で無地に変更（--de-stage は灰のグラデーションだった。定義は末尾の §166） */
 .de-body.de-stl-on .de-stl-host { background: var(--de-stage); }
 /* §120 携帯（≤720px・浮かぶパネルではなく下のシート）でも 2D の地と光は同じ（--de-stage）。
    キャンバスは透明にし、方眼は消す。枠の面も PC と同じ明るい灰 */
@@ -1076,7 +1061,7 @@ g[data-kind="node"] .de-node-shape.de-imp-3:not(.de-selected) { stroke-width: 3.
 .de-memo-btn:hover { border-color: var(--de-ink); }
 .de-memo-btn[aria-pressed="true"] { background: var(--de-ink); color: var(--de-bg); border-color: var(--de-ink); }
 .de-memo-btn.wide { padding: 0 14px; white-space: nowrap; }
-.de-memo-btn.primary { background: var(--de-accent); border-color: var(--de-accent); color: #fff; font-weight: 600; }
+.de-memo-btn.primary { background: #1f4d3a; border-color: #1f4d3a; color: #fff; font-weight: 600; }   /* §166 明るい緑をやめ、差し色（acc）に */
 .de-memo-said { position: absolute; left: 50%; bottom: 68px; transform: translateX(-50%); z-index: 30; padding: 6px 12px; border-radius: 6px; background: var(--de-ink); color: var(--de-bg); font: 13px var(--de-font); max-width: 90%; }
 .de-memo-said:empty { display: none; }
 /* §163 選んだものの帯（描く場所の上に浮かぶ）と、道具の小さな選び窓 */
@@ -1127,6 +1112,97 @@ g[data-kind="node"] .de-node-shape.de-imp-3:not(.de-selected) { stroke-width: 3.
   .de-memo-ai textarea { font-size: 13px; }
 }
 
+/* ═══ §166 画面の型をそろえる（ダッシュボード・常駐レポートと同じ型）═══
+   ① 左ペインは反転色（暗い地・明るい字）。上のツールバー（§100）と L 字につながる。右のペインは明るいまま。
+   ② 2D の地は無地（--de-stage。§110〜§121 の灰のグラデーションをやめた）。 */
+:root { --de-stage: #ffffff; }
+:root[data-theme="dark"] { --de-stage: #1b1c1e; }
+:root:not([data-theme="dark"]) .de-body.de-float { --de-paper: #ffffff; }   /* §104 の灰（縁取り・札の地）も白に */
+:root:not([data-theme="dark"]) .de-body.de-float .de-group-shape:not([fill]) { fill: #eef0f1; fill-opacity: 1; }
+
+.de-sidebar {
+  --de-panel: #0e1a15; --de-bg: #0e1a15; --de-paper: #0e1a15; --de-fill: #14241d; --de-fill-alt: #1a2b24;
+  --de-ink: #dfe7e2; --de-line: #dfe7e2; --de-soft: #8fa39a; --de-muted: rgba(223, 231, 226, .30);
+  --de-grid: rgba(223, 231, 226, .13); --de-accent: #7fd1ae; --de-accent-soft: rgba(127, 209, 174, .14);
+  --de-shadow: rgba(0, 0, 0, .4);
+  background: #0e1a15; color: var(--de-ink); color-scheme: dark; }
+.de-sidebar .de-tab { letter-spacing: .24em; font-weight: 500; }
+.de-sidebar .de-tab.active { border-bottom-color: #7fd1ae; color: #dfe7e2; }
+.de-sidebar .de-hero-word { color: #dfe7e2; }
+.de-sidebar .de-hero-sub { color: #7fd1ae; }
+.de-sidebar .de-navrow:hover { background: rgba(223, 231, 226, .07); }
+.de-sidebar .de-navrow.current { background: rgba(127, 209, 174, .12); color: #fff; box-shadow: inset 3px 0 0 #7fd1ae; border-radius: 0 3px 3px 0; }
+.de-sidebar .de-navrow.current .de-folder-ic svg, .de-sidebar .de-navrow.current .de-entrydoor svg { stroke: #7fd1ae; }
+.de-sidebar .de-navrow.current .de-entcount { color: #7fd1ae; }
+.de-sidebar .de-chev:hover { background: rgba(223, 231, 226, .12); }
+.de-sidebar .de-entsearch { background: #14241d; color: #dfe7e2; border-color: rgba(223, 231, 226, .18); }
+.de-sidebar .de-entsearch::placeholder { color: #8fa39a; }
+.de-sidebar .de-btn, .de-sidebar .de-btn-mini, .de-sidebar .de-stl-add { background: transparent; color: #dfe7e2; border-color: rgba(223, 231, 226, .28); }
+.de-sidebar .de-btn:hover, .de-sidebar .de-btn-mini:hover, .de-sidebar .de-stl-add:hover { border-color: #7fd1ae; }
+.de-sidebar .de-btn.active { background: #1f4d3a; border-color: #7fd1ae; color: #fff; }
+.de-sidebar .de-btn:disabled:hover { border-color: rgba(223, 231, 226, .28); }
+.de-sidebar .de-btn-tour { color: #e8a273; }
+.de-sidebar .de-vsplit { background: rgba(223, 231, 226, .13); border-color: transparent; }
+.de-sidebar, .de-sidebar * { scrollbar-width: thin; scrollbar-color: rgba(223, 231, 226, .28) transparent; }
+.de-sidebar ::-webkit-scrollbar { width: 6px; height: 6px; background: transparent; }
+.de-sidebar ::-webkit-scrollbar-track { background: transparent; }
+.de-sidebar ::-webkit-scrollbar-thumb { background: rgba(223, 231, 226, .28); border-radius: 3px; }
+.de-sidebar ::-webkit-scrollbar-button { display: none; }
+
+/* §166 左上の「← 1 つ上へ」（URL の back=<URL> があるときだけ。図の履歴を戻す ← ボタンとは別） */
+.de-backlink { display: block; flex: 0 0 auto; padding: 12px 14px 10px; font: 500 12px/1 var(--de-font); letter-spacing: .22em; color: #7fd1ae; text-decoration: none; text-transform: uppercase;
+  border-bottom: 1px solid rgba(223, 231, 226, .13); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.de-backlink:hover { color: #fff; }
+
+@media (min-width: 721px) {
+  /* 浮かぶパネルでも左は反転色の固定ペイン（上のツールバーと L 字・右のペインは今までどおり浮かぶ） */
+  .de-body.de-float > .de-sidebar { left: 0 !important; top: 0 !important; background: #0e1a15; border: 0; filter: none; box-shadow: none; border-radius: 0; text-shadow: none; }
+  .de-body.de-float > .de-sidebar:not(.de-float-min) { height: 100% !important; }
+  .de-body.de-float > .de-sidebar > :not(.de-lowarea):not(.de-floatedge) { --de-panel: #0e1a15; background: transparent; text-shadow: none; }
+  .de-body.de-float > .de-sidebar > .de-lowarea { --de-panel: #0e1a15; background: #0e1a15; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  :root[data-theme="dark"] .de-body.de-float > .de-sidebar > .de-lowarea { --de-panel: #0e1a15; }
+  .de-body.de-float > .de-sidebar .de-entsearch { background: #14241d; }
+  .de-body.de-float > .de-sidebar > .de-floathead { border-bottom-color: rgba(223, 231, 226, .13); }
+  .de-body.de-float > .de-sidebar > .de-entsec, .de-body.de-float > .de-sidebar > .de-tabpane { -webkit-mask-image: none; mask-image: none; padding-bottom: 12px; }
+  .de-body.de-float > .de-sidebar > .de-floatedge { background: transparent; }
+  .de-body.de-float > .de-sidebar .de-floatedge:hover { background: rgba(127, 209, 174, .35); }
+  .de-body.de-float > .de-sidebar, .de-body.de-float > .de-sidebar * { scrollbar-color: rgba(223, 231, 226, .28) transparent; }
+  .de-body.de-float > .de-sidebar ::-webkit-scrollbar-thumb { background: rgba(223, 231, 226, .28); }
+}
+@media (min-width: 721px) {
+  /* 右のペインは明るいまま。3D（STL）の間は、後ろに格子が通っても字が読めるよう地を薄く敷く（2D は §103 の透明のまま） */
+  .de-body.de-stl-on.de-float > .de-jsonpanel { --de-panel: rgba(251, 251, 250, .9); background: var(--de-panel);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  :root[data-theme="dark"] .de-body.de-stl-on.de-float > .de-jsonpanel { --de-panel: rgba(25, 26, 27, .9); }
+}
+
+/* §166 手描きメモ（?memo=1）: 広い画面（幅 900px 以上・高さ 501px 以上）では、道具と保存を 1 本の反転色の左ペインにまとめる。
+   いちばん上に「← 戻る」、道具は 2 列、下に保存。描く面は右に広く。900px 未満・携帯の縦横は今までどおり（上の帯 1 行・横は左右の列）。
+   DOM は変えず、.de-memobar / .de-memofoot を display: contents にして、ボタンを .de-app の格子へ直接並べる。 */
+.de-memo-b { display: none; }
+@media (min-width: 900px) and (min-height: 501px) {
+  .de-app.de-memo { display: grid; grid-template-columns: 56px 56px minmax(0, 1fr); grid-template-rows: repeat(9, auto) minmax(0, 1fr) auto auto;
+    align-content: stretch; background: linear-gradient(to right, #0e1a15 112px, #F7F6F3 112px) !important; }
+  .de-memo > .de-body { grid-column: 3; grid-row: 1 / -1; min-height: 0; min-width: 0; }
+  .de-memobar, .de-memofoot { display: contents; --de-panel: #0e1a15; --de-bg: #0e1a15; --de-fill: #1a2b24; --de-ink: #dfe7e2; --de-soft: rgba(223, 231, 226, .30); --de-accent: #1f4d3a; }
+  .de-memo .de-memo-btn { margin: 3px; min-width: 0; height: 38px; padding: 0; background: #1a2b24; color: #dfe7e2; border: 1px solid rgba(223, 231, 226, .22); border-radius: 6px; }
+  .de-memo .de-memo-btn:hover { border-color: #7fd1ae; }
+  .de-memo .de-memo-btn[aria-pressed="true"] { background: #1f4d3a; border-color: #7fd1ae; color: #fff; }
+  .de-memo .de-memo-btn.wide { grid-column: 1 / 3; padding: 0 8px; white-space: normal; line-height: 1.25; text-align: center; font-size: 12.5px; letter-spacing: .04em; }
+  .de-memo .de-memo-btn.primary { background: #1f4d3a; border-color: rgba(127, 209, 174, .5); color: #fff; font-weight: 600; }
+  .de-memo .de-memo-btn.primary:hover { border-color: #7fd1ae; }
+  .de-memo .de-memo-btn svg { width: 20px; height: 20px; }
+  /* 上の「← 戻る」: 面を塗らず、緑の字で。閉じる（×）と字は出さない */
+  .de-memo [data-role="memo-close"] { grid-row: 1; justify-content: flex-start; padding: 0 10px; margin: 6px 3px 6px; background: transparent; border-color: transparent; border-bottom: 1px solid rgba(223, 231, 226, .13); border-radius: 0; height: 40px; color: #7fd1ae; }
+  .de-memo [data-role="memo-close"]:hover { color: #fff; border-color: transparent; border-bottom-color: #7fd1ae; }
+  .de-memo [data-role="memo-close"] svg, .de-memo [data-role="memo-close"] .de-memo-l { display: none !important; }
+  .de-memo [data-role="memo-close"] .de-memo-b { display: inline; font-size: 12px; font-weight: 500; letter-spacing: .22em; }
+  .de-memo .de-memo-gap { grid-column: 1 / 3; grid-row: 10; }
+  .de-memo [data-role="memo-save-idea"] { grid-row: 11; }
+  .de-memo [data-role="memo-save"] { grid-row: 12; margin-bottom: 8px; }
+  .de-memo-said { left: calc(50% + 56px); }
+}
+
 html, body { margin: 0; height: 100%; overflow: hidden; }
 </style>
 <div id="app"></div>
@@ -1145,7 +1221,7 @@ window.__DE_THREE_NS__={ACESFilmicToneMapping:et,AddEquation:y,AddOperation:J,Ad
 })();
 </script>
 <script type="module">
-window.__DE_BUILD__ = 'e8ee6ac';   // §40.7 版の指紋（Help に出る）
+window.__DE_BUILD__ = 'df23259';   // §40.7 版の指紋（Help に出る）
 // ═══ src/model.js ═══
 // model.js — ダイアグラムモデルのロード/検証/正規化/参照解決
 // JSON が単一の真実。ここで正規化したモデルを全レンダラ・エディタが共有する。
@@ -9782,7 +9858,7 @@ class WebGLThreeRenderer {
     try {
       const T = THREE;
       this.scene = new T.Scene();
-      this.scene.background = new T.Color(cssColor('--de-paper'));
+      this.scene.background = new T.Color(cssColor('--de-stage') !== '#888' ? cssColor('--de-stage') : cssColor('--de-paper'));   // §166 2D と同じ無地の地
       const rect = this.el.getBoundingClientRect();
       this.camera = new T.PerspectiveCamera(42, rect.width / Math.max(1, rect.height), 0.1, 500);
       this.renderer3 = new T.WebGLRenderer({ antialias: true, failIfMajorPerformanceCaveat: false });
@@ -9806,6 +9882,7 @@ class WebGLThreeRenderer {
     this.root = new T.Group();
     this.scene.add(this.root);
     this.buildScene();
+    this.buildFloorGrid();
     this.frameAll();
 
     const loop = () => {
@@ -9834,7 +9911,7 @@ class WebGLThreeRenderer {
 
   update(model) {
     this.model = model;
-    if (this.root) this.buildScene();
+    if (this.root) { this.buildScene(); this.buildFloorGrid(); }
   }
 
   setSelection() { /* webgl はビュー専用 */ }
@@ -10277,6 +10354,22 @@ class WebGLThreeRenderer {
       while (o && !o.userData.nodeId) o = o.parent;
       if (o?.userData.nodeId) { this.ctx.onNodePick(o.userData.nodeId); return; }
     }
+  }
+
+  // §166 床の格子。一番下の段の下に、論理 100px ごとの線（中心の線だけ濃く）。内容（root）の外に置くので Fit・クリックには効かない
+  buildFloorGrid() {
+    const T = THREE;
+    if (this.floorGrid) { this.scene.remove(this.floorGrid); this.floorGrid.geometry.dispose(); this.floorGrid.material.dispose(); this.floorGrid = null; }
+    const bb = new T.Box3().setFromObject(this.root);
+    if (bb.isEmpty()) return;
+    const cell = 100 * S, ext = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z, cell * 4) * 1.6;
+    const n = Math.max(8, Math.ceil(ext / cell / 2) * 2);
+    const dark = new T.Color(cssColor('--de-bg')).getHSL({ h: 0, s: 0, l: 0 }).l < 0.4;
+    const g = new T.GridHelper(n * cell, n, dark ? 0x8a949b : 0x6b777f, dark ? 0x4a5258 : 0xc3cbd0);
+    g.material.transparent = true; g.material.opacity = 0.7; g.material.depthWrite = false;
+    g.position.set((bb.min.x + bb.max.x) / 2, bb.min.y - 0.003, (bb.min.z + bb.max.z) / 2);
+    g.renderOrder = -1;
+    this.scene.add(g); this.floorGrid = g;
   }
 
   // ─── カメラ ───
@@ -11344,6 +11437,8 @@ class StlScene {
     this.floor = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShadowMaterial({ opacity: 0.16 }));
     this.floor.receiveShadow = true;
     scene.add(this.floor);
+    this.buildGrid();
+    this.buildAxisGizmo();
     this.camera = new T.PerspectiveCamera(40, 1, 0.1, 1e7);
     this.camera.up.set(0, 0, 1);       // STL の Z が上
     this.clip = new T.Plane(new T.Vector3(0, 0, -1), 0);
@@ -11363,6 +11458,68 @@ class StlScene {
     this.applyLook();
     const loop = () => { this.draw(); this.raf = requestAnimationFrame(loop); };
     loop();
+  }
+
+  // §166 床の格子（CAD の作業面）。細線 10 mm・太線 100 mm（以降 1 m・10 m と 10 倍ずつ）。
+  // 線の本数ではなく画面の 1 画素あたりの長さで濃さを決めるので、寄っても引いても線がつぶれず、遠くは薄く消える。
+  buildGrid() {
+    const T = this.T;
+    const mat = this.gridMat = new T.ShaderMaterial({
+      transparent: true, depthWrite: false, side: T.DoubleSide,
+      uniforms: { uColor: { value: new T.Color(0x2a3a44) }, uCenter: { value: new T.Vector2() }, uRadius: { value: 1 }, uStrength: { value: 1 } },
+      vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: [
+        'varying vec3 vW; uniform vec3 uColor; uniform vec2 uCenter; uniform float uRadius; uniform float uStrength;',
+        'float ln(vec2 p, float s, float w){ vec2 q = p / s; vec2 g = abs(fract(q - 0.5) - 0.5) / max(fwidth(q), vec2(1e-6)); return 1.0 - clamp(min(g.x, g.y) / w, 0.0, 1.0); }',
+        'void main(){',
+        '  vec2 p = vW.xy; float fw = max(max(fwidth(p.x), fwidth(p.y)), 1e-6);',
+        '  float a = ln(p, 10.0, 1.0) * 0.38 * smoothstep(3.0, 10.0, 10.0 / fw);',
+        '  a = max(a, ln(p, 100.0, 1.5) * 0.6 * smoothstep(3.0, 10.0, 100.0 / fw));',
+        '  a = max(a, ln(p, 1000.0, 1.5) * 0.6 * smoothstep(3.0, 10.0, 1000.0 / fw));',
+        '  a = max(a, ln(p, 10000.0, 1.5) * 0.6 * smoothstep(3.0, 10.0, 10000.0 / fw));',
+        '  float fade = 1.0 - smoothstep(uRadius * 0.3, uRadius, length(p - uCenter));',
+        '  gl_FragColor = vec4(uColor, a * fade * uStrength);',
+        '}'].join('\n'),
+    });
+    this.grid = new T.Mesh(new T.PlaneGeometry(1, 1), mat);
+    this.grid.renderOrder = -1; this.grid.frustumCulled = false; this.grid.visible = false;
+    this.scene.add(this.grid);
+  }
+
+  // §166 画面の隅の小さな XYZ 軸（X 赤・Y 緑・Z 青）。本体と同じ向きで回る。別の小さな場面を、隅の枠だけに描く
+  buildAxisGizmo() {
+    const T = this.T;
+    this.axScene = new T.Scene();
+    this.axCam = new T.OrthographicCamera(-1.75, 1.75, 1.75, -1.75, 0.1, 30);
+    const Y = new T.Vector3(0, 1, 0);
+    for (const [dir, color, name] of [[new T.Vector3(1, 0, 0), 0xe0463c, 'X'], [new T.Vector3(0, 1, 0), 0x3aa655, 'Y'], [new T.Vector3(0, 0, 1), 0x3b72e0, 'Z']]) {
+      const g = new T.Group(), mat = new T.MeshBasicMaterial({ color });
+      const shaft = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 0.9, 12), mat); shaft.position.y = 0.45;
+      const head = new T.Mesh(new T.ConeGeometry(0.13, 0.3, 16), mat); head.position.y = 1.05;
+      g.add(shaft, head); g.quaternion.setFromUnitVectors(Y, dir);
+      this.axScene.add(g);
+      const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+      const cx = cv.getContext('2d'); cx.fillStyle = '#' + color.toString(16).padStart(6, '0'); cx.font = '700 44px sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(name, 32, 34);
+      const sp = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(cv), depthTest: false, transparent: true }));
+      sp.position.copy(dir).multiplyScalar(1.5); sp.scale.set(0.6, 0.6, 1);
+      this.axScene.add(sp);
+    }
+    const o = new T.Mesh(new T.SphereGeometry(0.08, 12, 8), new T.MeshBasicMaterial({ color: 0x8a949b })); this.axScene.add(o);
+  }
+
+  drawAxisGizmo() {
+    const r = this.renderer, c = this.camera;
+    if (!this.axScene || !this.parts.length) return;
+    const W = this.stage.clientWidth || 1, H = this.stage.clientHeight || 1;
+    const size = Math.max(64, Math.min(104, Math.round(Math.min(W, H) * 0.2)));
+    const ins = this.labelInsets?.() || { left: 0, right: 0 };
+    const x = Math.round(Math.max(0, ins.left - 12) + 14), y = 14;
+    this.axCam.position.copy(c.position).sub(this.orbit.target).normalize().multiplyScalar(8);
+    this.axCam.up.set(0, 0, 1); this.axCam.lookAt(0, 0, 0);
+    r.autoClear = false; r.clearDepth();
+    r.setScissorTest(true); r.setViewport(x, y, size, size); r.setScissor(x, y, size, size);
+    r.render(this.axScene, this.axCam);
+    r.setScissorTest(false); r.setViewport(0, 0, W, H); r.autoClear = true;
   }
 
   // 部品を足す（位置は STL の座標のまま）。id が同じなら差し替える。色を省くとパレットを順に使う
@@ -11639,6 +11796,13 @@ class StlScene {
     const d = this.diag, c = this.center, f = this.floor, L = this.shadowSun;
     if (!f || !L) return;
     f.visible = this.parts.length > 0;
+    if (this.grid) {   // §166 格子は模型の最下面（影の床のすぐ下）。遠くは薄く消えるので、模型の 3 倍の広さまで
+      const R = Math.max(d * 3, 40);
+      this.grid.visible = this.parts.length > 0;
+      this.grid.scale.set(R * 2.4, R * 2.4, 1);
+      this.grid.position.set(c.x, c.y, b.min[2] - d * 0.004);
+      this.gridMat.uniforms.uCenter.value.set(c.x, c.y); this.gridMat.uniforms.uRadius.value = R;
+    }
     f.scale.set(d * 4, d * 4, 1);
     f.position.set(c.x, c.y, b.min[2] - d * 0.002);
     L.position.set(c.x + d * 0.35, c.y - d * 0.25, b.max[2] + d * 1.5);
@@ -11732,7 +11896,13 @@ class StlScene {
     { const T = this.T, dist = c.position.distanceTo(target);
       const up = new T.Vector3(0, 1, 0).applyQuaternion(c.quaternion), right = new T.Vector3(1, 0, 0).applyQuaternion(c.quaternion);
       this.sun.position.copy(c.position).addScaledVector(up, dist * 0.45).addScaledVector(right, -dist * 0.25); }
+    // §166 格子の色は地に合わせる（明るい地には濃い線・暗い地には明るい線）
+    if (this.gridMat) {
+      const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      this.gridMat.uniforms.uColor.value.set(dark ? 0xc9d3da : 0x2a3a44); this.gridMat.uniforms.uStrength.value = dark ? 0.5 : 0.55;
+    }
     this.renderer.render(this.scene, c);
+    this.drawAxisGizmo();
     this.drawLabels();
   }
 
@@ -14293,7 +14463,8 @@ class DiagramEditor {
       if (!el || el.classList.contains('de-collapsed') || el.classList.contains('de-float-min')) continue;
       const r = el.getBoundingClientRect();
       if (!r.width || r.bottom < sr.top || r.top > sr.bottom) continue;
-      if (side === 'left') out.left = Math.max(0, r.right - sr.left); else out.right = Math.max(0, sr.right - r.left);
+      if (side === 'left') out.left = Math.max(0, r.right - sr.left) + 12; else   // §166 左は端に付いた固定ペイン。図との間に 12px の余白を残す
+         out.right = Math.max(0, sr.right - r.left);
     }
     return out;
   }
@@ -15197,6 +15368,16 @@ class DiagramEditor {
     return 'light';
   }
 
+  // §166 ?back=<URL>（相対でもよい。http/https/file だけ。javascript: などは捨てる）。無ければ null
+  backUrl() {
+    try {
+      const raw = new URLSearchParams(location.search).get('back');
+      if (!raw) return null;
+      const u = new URL(raw, location.href);
+      return (u.protocol === 'http:' || u.protocol === 'https:' || u.protocol === 'file:') ? u.href : null;
+    } catch { return null; }
+  }
+
   // 左サイドバー: 上=MODEL（graph 全アイテムの木・リサイズ可）／スプリッタ／下=タブ[VIEWS|Palette]
   buildSidebar() {
     const sb = document.createElement('div'); sb.className = 'de-sidebar'; this.sidebar = sb;
@@ -15206,6 +15387,13 @@ class DiagramEditor {
     this.heroWord = document.createElement('div'); this.heroWord.className = 'de-hero-word';
     this.heroSub = document.createElement('div'); this.heroSub.className = 'de-hero-sub';
     this.hero.append(this.heroWord, this.heroSub);
+    // §166 URL に back=<URL> があるときだけ、いちばん上に「← 1 つ上へ」（開いた元の画面へ戻る。図の履歴を戻す ← ボタンとは別）
+    const backUrl = this.backUrl();
+    if (backUrl) {
+      const a = document.createElement('a'); a.className = 'de-backlink'; a.dataset.role = 'back-link'; a.href = backUrl;
+      a.textContent = '← 1 つ上へ'; a.title = '開いた元の画面へ戻る';
+      sb.appendChild(a);
+    }
     sb.appendChild(this.hero);
     const head = this.buildFloatHead('left', '');
     head.querySelector('.de-floathead-t')?.remove();
@@ -18630,7 +18818,8 @@ class DiagramEditor {
       const b = btn(bot, role, text, `${icon ? I(icon) : ''}<span class="de-memo-l">${text}</span>${short ? `<span class="de-memo-s">${short}</span>` : ''}`, fn);
       b.classList.add('wide'); if (icon) b.classList.add('has-icon'); if (short) b.classList.add('has-short'); return b;
     };
-    wide('memo-close', '閉じる', () => this.closeMemo(), { icon: '<path d="M6 6 L18 18 M18 6 L6 18"/>' });
+    wide('memo-close', '閉じる', () => this.closeMemo(), { icon: '<path d="M6 6 L18 18 M18 6 L6 18"/>' })
+      .insertAdjacentHTML('beforeend', '<span class="de-memo-b">← 戻る</span>');   // §166 広い画面では左ペインのいちばん上の「← 戻る」（＝閉じる）。狭い画面では出さない
     wide('memo-copy', '画像をコピー', () => this.copyMemoImage(), { icon: '<rect x="8" y="8" width="12" height="12" rx="1"/><path d="M16 8 V4 H4 V16 H8"/>' });
     btn(bot, 'memo-undo', '戻す', I('<path d="M9 7 L4 12 L9 17 M4 12 H14 a5 5 0 0 1 0 10 H11"/>'), () => this.undo());
     btn(bot, 'memo-redo', 'やり直す', I('<path d="M15 7 L20 12 L15 17 M20 12 H10 a5 5 0 0 0 0 10 H13"/>'), () => this.redo());

@@ -334,3 +334,39 @@ console.log('ok tazuna-explain');
   assert.deepEqual([st.byCard, st.quiz, st.qmiss, st.depth], [{ 'findings:1': 2 }, { rated: 2, ok: 3, of: 4 }, { 2: 1 }, { rated: 2, opened: 2, l3: 3 }]);
   console.log('ok 評価の card・quiz・opened・l3');
 }
+
+// 表（table）・コードの横に解説（code）・用語のホバー（terms）（2026-12-20 depth_fit Q7 版 E）
+{
+  writeFileSync(join(dir, 'src.py'), Array.from({ length: 40 }, (_, k) => `x${k + 1} = ${k + 1}`).join('\n'));
+  const s = rpt();
+  s.terms = { RAO: '波 1 m あたりの揺れ（m/m）' };
+  s.findings[0].lead = 'RAO を出す。`RAO` は触らない';
+  s.findings.push({ title: '段とファイルの対応を確認', table: { head: ['段', 'ファイル'], rows: [['格子', 'a.py'], ['解く', 'b.py']], hl: [1] } });
+  s.findings.push({ title: '解く所は 3 塊と確認', code: { path: 'src.py', from: 1, to: 40, blocks: [{ from: 3, to: 5, label: '条件設定' }, { from: 6, to: 30, label: '行列を組む', note: '長い塊は畳む' }] } });
+  assert.deepEqual(rerr(s), [], '表・コード・用語は合格');
+  const b1 = structuredClone(s); b1.findings.at(-2).table.rows[0] = ['一つだけ']; assert.ok(rerr(b1).some((e) => /table の 1 行目/.test(e)), '列の数が違う表は不合格');
+  const b2 = structuredClone(s); b2.findings.at(-1).code.blocks[1].from = 4; assert.ok(rerr(b2).some((e) => /重なる/.test(e)), '重なる塊は不合格');
+  const b3 = structuredClone(s); b3.findings.at(-1).code.to = 99; assert.ok(rerr(b3).some((e) => /ファイルの行/.test(e)), '行の外は不合格');
+  const b4 = structuredClone(s); b4.terms = { 無い語: '説明' }; assert.ok(checkReport(b4, opt).warnings.some((w) => /本文に出てこない/.test(w)), '使わない語は警告');
+  const r = await buildReport(s, { ...opt, out: join(dir, 'rcode'), engineDir: join(dir, 'no-engine'), mdLite, planDiagram });
+  assert.ok(r.built);
+  const h = readFileSync(join(dir, 'rcode', 'index.html'), 'utf8');
+  assert.ok(h.includes('<table class="tb">') && h.includes('<tr class="hl">'), '表が出て強調の行に印');
+  assert.ok(h.includes('class="cn"><b>条件設定</b>') && /⋮ \d+ 行/.test(h), 'コードの横に解説・長い塊は畳む');
+  assert.ok(h.includes('<span class="term" tabindex="0" data-tip="波 1 m あたりの揺れ（m/m）">RAO</span>'), '用語に印');
+  assert.ok(h.includes('<code>RAO</code>'), '<code> の中は触らない');
+  console.log('ok 表・コード・用語');
+}
+
+// 共通の用語集: tazuna/hub/terms.json → 道具の初期値の順（2026-12-20 他の PC でも）
+{
+  const { sharedTerms } = await import('../bin/report.mjs');
+  assert.ok(Object.keys(sharedTerms(dir).terms).includes('PR'), 'hub の表が無ければ初期値');
+  mkdirSync(join(dir, 'tazuna', 'hub'), { recursive: true });
+  writeFileSync(join(dir, 'tazuna', 'hub', 'terms.json'), JSON.stringify({ terms: { 共通語: '共通の意味' } }));
+  assert.deepEqual(sharedTerms(dir).terms, { 共通語: '共通の意味' }, 'hub の表があればそれ');
+  const s = rpt(); s.findings[0].lead = '共通語を使う';
+  await buildReport(s, { ...opt, out: join(dir, 'rshared'), engineDir: join(dir, 'no-engine'), mdLite, planDiagram });
+  assert.ok(readFileSync(join(dir, 'rshared', 'index.html'), 'utf8').includes('data-tip="共通の意味">共通語</span>'), '組むと共通の表が当たる');
+  console.log('ok 共通の用語集');
+}

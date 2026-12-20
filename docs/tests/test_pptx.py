@@ -202,7 +202,12 @@ class PptxSample(unittest.TestCase):
         f_hours = next(sh for sl in self.slides for sh in sl.shapes if refs(sh.name) == ["f_hours"])
         self.assertEqual(f_hours.shape_type, MSO_SHAPE_TYPE.AUTO_SHAPE)
         self.assertIn("グラフ", f_hours.text_frame.text)
-        self.assertTrue(any(refs(sh.name) == ["f_hours:caption"] for sl in self.slides for sh in sl.shapes))
+        # グラフ・表は図の名前を上に題として出し（下線つき）、名前を注に二度出さない（v1.70.0）
+        self.assertTrue(any(refs(sh.name) == ["f_hours:heading"] for sl in self.slides for sh in sl.shapes))
+        self.assertTrue(any(refs(sh.name) == ["f_hours:heading-rule"] for sl in self.slides for sh in sl.shapes))
+        hd = next(sh for sl in self.slides for sh in sl.shapes if refs(sh.name) == ["f_hours:heading"])
+        self.assertLess(abs((hd.left + hd.width / 2) - (f_hours.left + f_hours.width / 2)), 0.05 * 914400, "題は図の真ん中")
+        self.assertFalse(any(refs(sh.name) == ["f_hours:caption"] for sl in self.slides for sh in sl.shapes))
 
     def test_placeholder_fills_figure_area(self):
         """画像の無い図の枠: 図の箱の高さいっぱい（下はキャプション）。種類は上・❶❷❸ は中段に横へ等間隔。"""
@@ -212,10 +217,15 @@ class PptxSample(unittest.TestCase):
         sl = self.slides[s["no"] - 1]
         box = by_ref(sl, "f_trial")
         cap = by_ref(sl, "f_trial:caption")
-        rule = by_ref(sl, "s09:rule")
-        self.assertLess(box.top - rule.top, 0.3 * IN, "枠が罫線のすぐ下から始まっていない")
-        self.assertLess(abs(box.top + box.height - cap.top), 0.02 * IN)
-        self.assertGreater(cap.top + cap.height, self.prs.slide_height - 0.6 * IN, "枠＋キャプションが下の余白まで届いていない")
+        title = by_ref(sl, "s09:title")
+        self.assertIsNone(by_ref(sl, "s09:rule"), "罫線は引かない（v1.66.0）")
+        top = by_ref(sl, "f_trial:heading") or box   # グラフ・表は題（下線つき）が図のすぐ上（v1.70.0）
+        self.assertLess(top.top - (title.top + title.height), 0.3 * IN, "枠がタイトルのすぐ下から始まっていない")
+        self.assertLessEqual(top.top, box.top)
+        if cap is not None:
+            self.assertLess(abs(box.top + box.height - cap.top), 0.02 * IN)
+        end = cap or box   # 名前を題に出した図は注が無く、枠が下の余白まで
+        self.assertGreater(end.top + end.height, self.prs.slide_height - 0.4 * IN, "枠＋キャプションが下の余白まで届いていない")
         self.assertEqual(box.text_frame.vertical_anchor, MSO_ANCHOR.TOP)
         marks = [sh for sh in sl.shapes if refs(sh.name) == ["f_trial:marks"]]
         self.assertEqual([m.text_frame.text for m in marks], ["❶", "❷"])
@@ -234,22 +244,23 @@ class PptxSample(unittest.TestCase):
         IN = 914400
         for sid, n in (("s12", 3), ("s13", 3), ("s08", 2)):
             sl, heads = self.cols_shapes(sid, n)
-            rule = by_ref(sl, f"{sid}:rule")
+            rule = by_ref(sl, f"{sid}:title")   # 罫線は無い（v1.66.0）。タイトルの箱の下端が基準
+            rule_top = rule.top + rule.height
             autos = [sh for sh in sl.shapes if sh.shape_type == MSO_SHAPE_TYPE.AUTO_SHAPE and not sh.name.endswith("-step")]
             self.assertEqual(autos, [], f"{sid} にカードが残っている")
             self.assertFalse([sh for sh in sl.shapes if sh.name.startswith(f"tz:{sid}:col-")])
-            first = min(sh.top for sh in sl.shapes if sh.top > rule.top + 1)
-            last = max(sh.top + sh.height for sh in sl.shapes if sh.top > rule.top + 1 and sh.name.startswith("tz:"))
-            self.assertGreaterEqual((first - rule.top) / IN, 0.5 - 0.03, sid)   # 罫線 → 中身の箱 0.1in ＋ 0.4in より下
-            below = (self.prs.slide_height - 0.4 * IN) - last                               # 本体の下端（下の余白 0.4in）まで
-            self.assertLess(abs((first - rule.top - 0.5 * IN) - below), 0.35 * IN, f"{sid}: 上下の空きがそろっていない")
+            first = min(sh.top for sh in sl.shapes if sh.top >= rule_top + 1)
+            last = max(sh.top + sh.height for sh in sl.shapes if sh.top >= rule_top + 1 and sh.name.startswith("tz:"))
+            self.assertGreaterEqual((first - rule_top) / IN, 0.5 - 0.03, sid)   # タイトルの箱の下 → 中身の箱 0.1in ＋ 0.4in より下
+            below = (self.prs.slide_height - 0.2 * IN) - last                               # 本体の下端（下の余白 0.2in）まで
+            self.assertLess(abs((first - rule_top - 0.5 * IN) - below), 0.35 * IN, f"{sid}: 上下の空きがそろっていない")
             self.assertEqual(len({h.width for h in heads}), 1)
             self.assertEqual(len({h.top for h in heads}), 1)
             for a, b in zip(heads, heads[1:]):
                 self.assertGreaterEqual(b.left - (a.left + a.width), 0.6 * IN, "列の間が狭い")
 
     def test_columns3_numbers(self):
-        """numbers（既定）: 見出しの上に細い大きな数字 01 02 03（numeral 36pt・補助の文字色・細い書体）→ 見出し 16pt 太字 → 文（行間 1.4）。
+        """numbers（既定）: 見出しの上に細い大きな数字 01 02 03（numeral 36pt・補助の文字色・細い書体）→ 見出し 15pt 太字 → 文（行間 1.4）。
         まとめは列のすぐ下・左に短いアクセント色の線。"""
         from pptx.enum.dml import MSO_THEME_COLOR
         IN = 914400
@@ -267,7 +278,7 @@ class PptxSample(unittest.TestCase):
             self.assertEqual(r._r.find(f"{A}rPr").find(f"{A}latin").get("typeface"), "Yu Gothic UI Light")
             h = heads[c]
             self.assertEqual(h.text_frame.text, cols[c])
-            self.assertTrue(all(x.font.bold and x.font.size.pt == 16.0 for x in h.text_frame.paragraphs[0].runs))
+            self.assertTrue(all(x.font.bold and x.font.size.pt == 15.0 for x in h.text_frame.paragraphs[0].runs))
             self.assertTrue(num.top + num.height <= h.top < h.top + h.height <= bodies[c].top)
             self.assertEqual(num.left, h.left)
             self.assertEqual(h.left, bodies[c].left)
@@ -347,9 +358,9 @@ class PptxSample(unittest.TestCase):
                 sizes.add(r.font.size.pt)
         self.assertEqual(numeral, {36.0})
         self.assertLessEqual(len(sizes), 4, sizes)
-        self.assertEqual(sizes, {24.0, 20.0, 16.0, 12.0})
-        self.assertEqual(cover, {40.0})
-        self.assertGreaterEqual(min(cover), 40.0, "表紙の題は 4 段の最大より 2 段以上大きい")
+        self.assertEqual(sizes, {24.0, 20.0, 15.0, 12.0})
+        self.assertEqual(cover, {35.0})
+        self.assertGreaterEqual(min(cover), 32.0, "表紙の題は 4 段の最大よりはっきり大きい")
 
     def test_hierarchy_label_title_body(self):
         """章の名前 = アクションタイトルの大きさ > 本文。タイトルは章の名前の 1 行下。"""
@@ -366,11 +377,10 @@ class PptxSample(unittest.TestCase):
 
     def test_label_on_top_and_rule_under_title(self):
         """内容のスライド: 章の名前がいちばん上の文字（上の帯 = 24pt の 1 行＋空きの中で上下・左右の中央）・
-        アクションタイトルはちょうど 2 行ぶん（行間 1.2）の箱で上下中央・その真下に中身の幅の罫線。章扉・目次の見出しは「目次」。"""
+        アクションタイトルは行数（1 行か 2 行・文字の幅の見積もり）ぶん（行間 1.2）の箱で上下中央・罫線なし・左右の余白 0.5in。章扉・目次の見出しは「目次」。"""
         IN = 914400
         from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
-        band = int(24 * 1.5 * 12700) + int(0.15 * IN)
-        two = int(2 * 20 * 1.2 * 12700) + int(0.1 * IN)
+        band = int(24 * 1.5 * 12700) + int(0.257 * IN)   # 前の版と同じ上の空き（v1.68.0）
         W = self.prs.slide_width
         for s in self.plan["slides"]:
             if s["layout"]["id"] in ("cover", "message"):
@@ -384,25 +394,22 @@ class PptxSample(unittest.TestCase):
             self.assertEqual(min(texts, key=lambda sh: sh.top).element, label.element, s["node"]["id"])
             self.assertGreaterEqual(label.top, 0)
             self.assertLessEqual(label.top + label.height, band + 1, "章の名前が上の帯からはみ出す")
-            self.assertTrue(0.6 * IN <= band <= 0.7 * IN, band / IN)
+            self.assertTrue(0.7 * IN <= band <= 0.8 * IN, band / IN)
             self.assertEqual(label.text_frame.vertical_anchor, MSO_ANCHOR.MIDDLE)
             self.assertEqual(label.text_frame.paragraphs[0].alignment, PP_ALIGN.CENTER)
             self.assertLess(abs(label.left + label.width / 2 - W / 2), 0.05 * IN, "章の名前が左右の中央にない")
             self.assertEqual(label.text_frame.paragraphs[0].runs[0].font.size.pt, 20.0)
             title = by_ref(sl, f"{s['node']['id']}:title")
-            self.assertLess(abs(title.height - two), 0.01 * IN, "アクションタイトルの箱がちょうど 2 行ぶんでない")
+            lines = deck_model.line_count(s["title"], (W - 2 * 0.5 * IN) / 12700, 20)
+            self.assertLess(abs(title.height - int(lines * 20 * 1.2 * 12700)), 0.01 * IN, "アクションタイトルの箱が行数ぶんでない")
+            self.assertIn(lines, (1, 2), s["node"]["id"])
             self.assertLess(abs(title.top - band), 0.01 * IN, "アクションタイトルの箱が帯のすぐ下にない")
             self.assertEqual(title.text_frame.vertical_anchor, MSO_ANCHOR.MIDDLE, "1 行のときに上下中央にならない")
             self.assertAlmostEqual(title.text_frame.paragraphs[0].line_spacing, 1.2)
-            rule = by_ref(sl, f"{s['node']['id']}:rule")
-            self.assertIsNotNone(rule, s["node"]["id"])
-            bottom = title.top + title.height
-            self.assertTrue(bottom <= rule.top <= bottom + 0.06 * IN, "罫線がタイトルの箱の真下にない")
-            self.assertEqual(rule.height, 0)
-            self.assertAlmostEqual(rule.width, title.width, delta=IN * 0.01)
-            others = [sh for sh in sl.shapes if sh.element is not label.element and sh.element is not title.element
-                      and sh.element is not rule.element]
-            self.assertTrue(all(sh.top >= rule.top for sh in others), "中身が罫線より上にある")
+            self.assertIsNone(by_ref(sl, f"{s['node']['id']}:rule"), "罫線は引かない（v1.66.0）")
+            self.assertEqual((title.left, title.width), (int(0.5 * IN), W - int(1.0 * IN)), "左右の余白は 0.5in")
+            others = [sh for sh in sl.shapes if sh.element is not label.element and sh.element is not title.element]
+            self.assertTrue(all(sh.top >= title.top + title.height for sh in others), "中身がタイトルの箱より上にある")
 
     def test_default_font_is_yu_gothic_ui(self):
         A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
@@ -430,7 +437,8 @@ class PptxSample(unittest.TestCase):
         self.assertGreater(n, 5)
 
     def test_figure_text_proportions(self):
-        """図＋説明: 図 ≈ 7 割・文 ≈ 3 割、図の箱は下の余白まで。"""
+        """図＋説明: 図は画像・グラフ 7 割／文字の多い部品 6 割（render_html.figure_ratio）、図の箱は下の余白まで。"""
+        import render_html
         IN = 914400
         H = self.prs.slide_height
         for s in self.plan["slides"]:
@@ -442,13 +450,15 @@ class PptxSample(unittest.TestCase):
             cap = by_ref(sl, f"{s['figures'][0]['id']}:caption")
             text = by_ref(sl, s["body"][0]["id"])
             cw = text.left + text.width - title.left
-            fig_w = cap.width  # 図の箱の幅（画像は縦横比で縮むので、キャプションの幅 = 箱の幅で見る）
-            self.assertAlmostEqual(fig_w / cw, 0.7, delta=0.03, msg=s["node"]["id"])
-            self.assertAlmostEqual(text.width / cw, 0.3, delta=0.03, msg=s["node"]["id"])
-            self.assertLessEqual(cap.top + cap.height, H - 0.35 * IN)
+            end = cap or fig   # 図の箱の下端（注が無ければ図そのもの）
+            fig_w = cap.width if cap is not None else fig.width   # 注の無いグラフ・表は図の枠の幅（画像の無い枠は箱いっぱい）  # 図の箱の幅（画像は縦横比で縮むので、キャプションの幅 = 箱の幅で見る）
+            r = render_html.figure_ratio(None, deck_model.props(s["node"]), s["figures"])
+            self.assertAlmostEqual(fig_w / cw, r, delta=0.03, msg=s["node"]["id"])
+            self.assertAlmostEqual(text.width / cw, 1 - r, delta=0.03, msg=s["node"]["id"])
+            self.assertLessEqual(end.top + end.height, H - 0.15 * IN)
             self.assertGreaterEqual(text.top + text.height, H - 0.5 * IN)
             if fig.shape_type is not None and not fig.element.tag.endswith("}pic"):
-                self.assertGreaterEqual(cap.top + cap.height, H - 0.5 * IN, "図の箱が下の余白まで伸びていない")
+                self.assertGreaterEqual(end.top + end.height, H - 0.5 * IN, "図の箱が下の余白まで伸びていない")
 
     def test_stable_structure(self):
         out2 = Path(self.tmp.name) / "b"
@@ -459,6 +469,74 @@ class PptxSample(unittest.TestCase):
         committed = SAMPLE.parent / "interactive" / "deck.pptx"
         self.assertEqual(structure(committed), structure(self.pptx),
                          "見本の deck.pptx が古い: python3 build.py examples/sample_talk/deck.json --pptx で作り直す")
+
+
+@NEEDS
+class InlineBoldAndSummaryLead(unittest.TestCase):
+    """v1.66.0: 文の中の **強調** は太字の run（印は出さない）・まとめの文頭の **見出し** は項目ごとの箱で見出し 20pt 太字＋本文 16pt・番号なし。"""
+
+    @classmethod
+    def setUpClass(cls):
+        from pptx import Presentation
+        cls.tmp = tempfile.TemporaryDirectory()
+        t = Path(cls.tmp.name)
+        raw = deck_model.load_json(SAMPLE)
+        nodes = {n["id"]: n for n in raw["graph"]["nodes"]}
+        nodes["t04a"]["name"] = "手戻りは**担当探し**で生じる"
+        nodes["t11a"]["name"] = "**作成時間が 4 分の 1** 人が書く所見は残す"
+        nodes["t11b"]["name"] = "所見は人が書く形を残す"
+        nodes["s04"]["name"] = "あ" * 12            # 1 行に入る題
+        nodes["s05"]["name"] = "い" * 60            # 2 行になる題
+        (t / "deck.json").write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
+        build.build(t / "deck.json", t / "o", config=None, log=quiet, pptx=True)
+        cls.prs = Presentation(str(t / "o" / "deck.pptx"))
+        cls.slides = {slide_name(x): x for x in cls.prs.slides}
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_bold_runs(self):
+        sh = next(x for x in self.slides["tz:s04"].shapes if "t04a" in refs(x.name))
+        runs = [(r.text, bool(r.font.bold)) for r in sh.text_frame.paragraphs[0].runs]
+        self.assertEqual(runs[-3:], [("手戻りは", False), ("担当探し", True), ("で生じる", False)])
+        for sl in self.prs.slides:
+            for x in sl.shapes:
+                if x.has_text_frame:
+                    self.assertNotIn("**", x.text_frame.text, x.name)
+
+    def test_summary_lead_boxes(self):
+        IN = 914400
+        sl = self.slides["tz:s11"]
+        a, b = by_ref(sl, "t11a"), by_ref(sl, "t11b")
+        pa = a.text_frame.paragraphs
+        self.assertEqual([p.text for p in pa], ["作成時間が 4 分の 1", "人が書く所見は残す"])
+        self.assertEqual((pa[0].runs[0].font.size.pt, bool(pa[0].runs[0].font.bold)), (20.0, True))
+        self.assertEqual((pa[1].runs[0].font.size.pt, bool(pa[1].runs[0].font.bold)), (15.0, False))
+        self.assertFalse(a.text_frame._txBody.xpath(".//a:buAutoNum"), "見出しの項目に番号は付けない")
+        self.assertEqual(b.text_frame.text, "2. 所見は人が書く形を残す")   # 見出しの無い項目は全体の何番目か
+        # 項目は詰めて固まりで上下の真ん中（あいだ 3.4cqw = 前の版の空き。v1.68.0）
+        self.assertLess(abs(b.top - (a.top + a.height) - int(self.prs.slide_width * 3.4 / 100)), 2)
+        self.assertEqual(a.text_frame.vertical_anchor, __import__("pptx.enum.text", fromlist=["MSO_ANCHOR"]).MSO_ANCHOR.MIDDLE)
+        title = by_ref(sl, "s11:title")
+        c = by_ref(sl, "t11c")
+        top_gap = a.top - (title.top + title.height + int(0.227 * IN))
+        self.assertLess(abs(top_gap - (self.prs.slide_height - int(0.2 * IN) - (c.top + c.height))), 3, "固まりが上下の真ん中")
+
+    def test_title_lines_one_or_two(self):
+        for sid, lines in (("s04", 1), ("s05", 2)):
+            t = by_ref(self.slides[f"tz:{sid}"], f"{sid}:title")
+            self.assertLess(abs(t.height - int(lines * 20 * 1.2 * 12700)), 100, sid)
+
+    def test_cover_subtitle_ink_title_size(self):
+        """表紙の副題は本文の大きさ（15pt）・濃い色。発表者・日付の行だけ 12pt・補助の色。"""
+        cover = next(sl for sl in self.prs.slides if slide_name(sl).startswith("tz:s01"))
+        box = next(sh for sh in cover.shapes if sh.has_text_frame and "t01" in refs(sh.name))
+        sub, who = box.text_frame.paragraphs[0].runs[0], box.text_frame.paragraphs[-1].runs[0]
+        self.assertEqual(sub.font.size.pt, 15.0)
+        self.assertEqual(who.font.size.pt, 12.0)
+        self.assertEqual(sub.font.color.brightness, 0)      # 副題は文字色のまま（補助の色にしない）
+        self.assertGreater(who.font.color.brightness, 0.3)
 
 
 @NEEDS
@@ -546,12 +624,12 @@ class PptxImage(unittest.TestCase):
             code, _, _ = build.build(SAMPLE, t / "o", config=None, log=quiet, pptx=True)
             self.assertEqual(code, 0)
             html = (t / "o" / "review.html").read_text(encoding="utf-8")
-            self.assertRegex(html, r'<a href="deck.pptx" download="sample_talk_\d{8}-\d{4}\.pptx" data-pptx-dl>PPTX</a>')
+            self.assertRegex(html, r'<a href="deck.pptx" download="sample_talk_\d{8}-\d{4}\.pptx" data-pptx-dl title="PPTX"><i class="tz-ic" data-ic="pptx"></i><span class="tz-t">PPTX</span></a>')
             from pptx import Presentation
             mod = Presentation(str(t / "o" / "deck.pptx")).core_properties.modified
             self.assertLess(abs((datetime.datetime.utcnow() - mod).total_seconds()), 600)
             build.build(SAMPLE, t / "h", config=None, log=quiet)
-            self.assertNotIn(">PPTX</a>", (t / "h" / "review.html").read_text(encoding="utf-8"))
+            self.assertNotIn(">PPTX</span></a>", (t / "h" / "review.html").read_text(encoding="utf-8"))
 
 
 @NEEDS
@@ -660,7 +738,7 @@ class PptxTemplate(unittest.TestCase):
                             for r in p.runs:
                                 sizes.add(r.font.size.pt)
                                 faces += r.font.name is not None
-            self.assertEqual(sizes, {40.0, 36.0, 28.0, 20.0, 14.0, 12.0})  # 40 は表紙の題・36 は列の数字（例外）
+            self.assertEqual(sizes, {35.0, 36.0, 28.0, 20.0, 14.0, 12.0})  # 35 は表紙の題・36 は列の数字（例外）
             self.assertEqual(faces, 0, "respect_template_fonts なのに書体を書いている")
             s = next(x for x in plan["slides"] if x["layout"]["id"] == "figure_text")
             sl = prs.slides[s["no"] - 1]
@@ -823,7 +901,7 @@ class PptxParts(unittest.TestCase):
 
 
     def test_three_line_table(self):
-        """data.rules = "three" は三線表: 上・見出しの下・下の 3 本だけ（行のあいだの線なし）。文字は箱のまま（人が直せる）。widths で列の幅。"""
+        """data.rules = "three" は三線表: 上・見出しの下・下の 3 本の黒線と、行のあいだの薄い罫線。文字は箱のまま（人が直せる）。widths で列の幅。"""
         import part_draw
         raw = deck_model.load_json(SAMPLE)
         nodes = {n["id"]: n for n in raw["graph"]["nodes"]}
@@ -840,8 +918,8 @@ class PptxParts(unittest.TestCase):
             self.assertEqual(code, 0)
             from pptx import Presentation
             names = {sh.name: sh for sl in Presentation(Path(t) / "o" / "deck.pptx").slides for sh in sl.shapes}
-        rules = sorted(n for n in names if n.startswith("tz:f_hours:") and "rule" in n)
-        self.assertEqual(rules, ["tz:f_hours:bottom-rule", "tz:f_hours:head-rule", "tz:f_hours:top-rule"])
+        rules = sorted(n for n in names if n.startswith("tz:f_hours:") and "rule" in n and "heading" not in n)
+        self.assertEqual(rules, ["tz:f_hours:bottom-rule", "tz:f_hours:head-rule", "tz:f_hours:rule-0", "tz:f_hours:top-rule"])
         self.assertTrue({"表せない", "補正あり"} <= {sh.text_frame.text for sh in names.values() if sh.has_text_frame})
 
     def test_chevrons_and_gantt(self):
@@ -865,6 +943,36 @@ class PptxParts(unittest.TestCase):
         idx = [sh.name for sh in shapes]
         self.assertLess(idx.index("tz:f_trial:grid-1"), idx.index("tz:f_trial:bar-0"))   # 縦線は棒の下
 
+
+    def test_flow_and_compare(self):
+        """縦の流れ・2 列の対比は PPTX でも文字の箱と線で描く（画像にしない）。hl・add_from の文字は強調色（青 #1F5FA8）。"""
+        from pptx.dml.color import RGBColor
+        BLUE = RGBColor(0x1F, 0x5F, 0xA8)
+        raw = deck_model.load_json(SAMPLE)
+        nodes = {n["id"]: n for n in raw["graph"]["nodes"]}
+        nodes["f_hours"]["props"].update(part="flow_steps", data={"steps": [
+            {"label": "ずれを見る", "note": "どの変数か", "hl": True}, {"label": "式を足す"}]})
+        nodes["f_trial"]["props"].update(part="list_compare", data={"cols": [
+            {"head": "いつもの候補", "items": ["足す・引く"]}, {"head": "新しい候補", "items": ["左の全部", "物理の項"], "add_from": 1}]})
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "deck.json"
+            p.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
+            with redirect_stdout(io.StringIO()):
+                code, _, _ = build.build(p, Path(t) / "o", config=None, pptx=True, log=lambda *a: None)
+            self.assertEqual(code, 0)
+            from pptx import Presentation
+            names = {sh.name: sh for sl in Presentation(Path(t) / "o" / "deck.pptx").slides for sh in sl.shapes}
+        self.assertEqual(names["tz:f_hours:label-0"].text_frame.text, "ずれを見る")
+        self.assertEqual(names["tz:f_hours:note-0"].text_frame.text, "どの変数か")
+        self.assertIn("tz:f_hours:arrow-1", names)
+        self.assertNotIn("tz:f_hours:arrow-0", names)
+        self.assertEqual(names["tz:f_hours:row-0"].line.color.rgb, BLUE)   # hl の枠
+        self.assertNotEqual(names["tz:f_hours:row-1"].line.color.rgb, None)                              # ほかは灰色
+        self.assertEqual(names["tz:f_hours:label-0"].text_frame.paragraphs[0].runs[0].font.color.rgb, BLUE)
+        self.assertEqual(names["tz:f_trial:item-1-1"].text_frame.text, "＋ 物理の項")
+        self.assertEqual(names["tz:f_trial:item-1-1"].text_frame.paragraphs[0].runs[0].font.color.rgb, BLUE)
+        self.assertEqual(names["tz:f_trial:item-1-0"].text_frame.text, "左の全部")
+        self.assertIn("tz:f_trial:divider", names)
 
     def test_charts(self):
         raw = deck_model.load_json(SAMPLE)
@@ -1086,7 +1194,9 @@ class DiffFinal(unittest.TestCase):
                 build.build(t / "deck.json", Path(g) / "o", config=None, log=quiet, pptx=True)
                 left = pptx_diff.compare(pptx_diff.read(Path(g) / "o" / "deck.pptx"), pptx_diff.read(t / "final.pptx"), raw)
             # （図の箱は最終版で動かしていないので、文の箱を広げたぶん図が縮んだ差が出る。これは人が見る差）
-            left = [x for x in left if not (x["kind"] == "box" and x["shape"].startswith("tz:f_flow"))]
+            # 題の行数で箱の高さが決まる: 最終版は題に改行を足しただけ（箱は 1 行ぶんのまま）だが、作り直すと 2 行ぶんで組むので、
+            # s04 の題・本体・図の箱の位置が変わる。これは人が見る差
+            left = [x for x in left if not (x["kind"] == "box" and ("f_flow" in x["shape"] or "s04" in x["shape"] or "t04a" in x["shape"]))]
             self.assertEqual(sorted({x["kind"] for x in left}), ["added", "notes_removed"], [pptx_diff.describe(x) for x in left])
             self.assertFalse([x for x in left if x["kind"] == "text"])
 

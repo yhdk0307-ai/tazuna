@@ -115,7 +115,7 @@ def _p(n):
 
 def sentence(t):
     """文末に句点が無ければ「。」を足す。閉じ括弧は、その内側が句点で終わるとき（「…だ。）」）だけ文末とみなす。"""
-    t = (t or "").strip()
+    t = deck_model.strip_bold(t).strip()   # Word には強調の印 ** を出さない（太字は PPTX・HTML の見た目）
     return t if not t or t.rstrip(CLOSE).endswith(END) else t + "。"
 
 
@@ -442,7 +442,7 @@ class Writer:
         for s in (chapter["slides"] if chapter else []):
             if s["title"] and s["title"] != deck.get("name"):
                 lines.append(s["title"])
-            lines += [x.get("name", "") for x in s["body"]]
+            lines += [deck_model.strip_bold(x.get("name", "")) for x in s["body"]]
         lines.append(" ・ ".join(x for x in (dp.get("date"), dp.get("report_type")) if x))
         lines.append(dp.get("presenter") or "")
         p = None

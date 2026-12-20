@@ -303,9 +303,9 @@ class Validate(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             t = Path(t)
             build.build(SAMPLE, t / "a", config=None, log=quiet, tool_link="../tool/?src=deck.json")
-            self.assertIn('<a href="../tool/?src=deck.json" target="_blank" rel="noopener">図ツール</a>', (t / "a" / "review.html").read_text(encoding="utf-8"))
+            self.assertIn('<a href="../tool/?src=deck.json" target="_blank" rel="noopener" title="図ツール"><i class="tz-ic" data-ic="tool"></i><span class="tz-t">図ツール</span></a>', (t / "a" / "review.html").read_text(encoding="utf-8"))
             build.build(SAMPLE, t / "b", config=None, log=quiet)
-            self.assertNotIn(">図ツール</a>", (t / "b" / "present.html").read_text(encoding="utf-8"))
+            self.assertNotIn(">図ツール</span></a>", (t / "b" / "present.html").read_text(encoding="utf-8"))
 
     def test_figure_sources(self):
         """段3 以降は図ごとに素材（source）を決める: 未定は W_NO_SOURCE・確認ビューに素材リスト・知らない値は誤り。"""
@@ -335,7 +335,7 @@ class LookMatchesPptx(unittest.TestCase):
         cls.html = (SAMPLE.parent / "interactive" / "present.html").read_text(encoding="utf-8")
 
     def test_type_scale_vars(self):
-        for k, pt in {"cover": 40, "heading": 24, "title": 20, "body": 16, "caption": 12, "numeral": 36}.items():
+        for k, pt in {"cover": 35, "heading": 24, "title": 20, "body": 15, "caption": 12, "numeral": 36}.items():
             self.assertIn(f"--fs-{k}:{pt * 100 / 960:.4f}cqw", self.html)
         rules = re.findall(r"([^{}]*\.(?:s-|pts|fig|agenda|col|c-|cc|who|role)[^{]*)\{([^}]*font-size:([^;}]+)[^}]*)\}", self.html)
         sizes = {sz for _, _, sz in rules}
@@ -345,12 +345,13 @@ class LookMatchesPptx(unittest.TestCase):
         self.assertEqual([sel.strip() for sel, _, sz in rules if sz == "var(--fs-numeral)"], [".c-num"])
 
     def test_header_label_and_two_line_title(self):
-        """章の名前はアクションタイトルと同じ大きさで中央・タイトルは 1 行下で 2 行ぶんの高さ（罫線はその下）。"""
-        self.assertIn(".s-sec{flex:none;height:calc(var(--fs-heading) * 1.5 + 1.125cqw);display:flex;align-items:center;justify-content:center;", self.html)
+        """章の名前はアクションタイトルと同じ大きさで中央・タイトルは帯の下でその行数ぶんの高さ（罫線なし・v1.66.0）。"""
+        self.assertIn(".s-sec{flex:none;height:calc(var(--fs-heading) * 1.5 + 1.925cqw);display:flex;align-items:center;justify-content:center;", self.html)
         self.assertIn("font-size:var(--fs-title);line-height:1.2;color:var(--ink);text-align:center}", self.html)
-        # タイトルの箱 = ちょうど 2 行（行間 1.2）＋内側の余白・1 行なら上下中央・罫線はその真下
-        self.assertIn(".s-title{flex:none;display:flex;align-items:center;height:calc(var(--fs-title) * 2.4 + .75cqw);padding:.375cqw 0;", self.html)
-        self.assertIn("line-height:1.2;border-bottom:1px solid var(--line)", self.html)
+        # タイトルの箱 = 行数ぶんだけ（高さ固定なし・内側の余白なし・罫線なし）。本体まで .75cqw
+        self.assertIn(".s-title{flex:none;display:flex;align-items:center;padding:0;font-family:var(--font-head);", self.html)
+        self.assertIn("line-height:1.2;margin-bottom:1.7cqw}", self.html)
+        self.assertNotIn("border-bottom:1px solid var(--line);margin-bottom:.75cqw", self.html)
 
     def test_agenda_heading_is_mokuji(self):
         """章扉・目次のスライドは章の名前ではなく「目次」を見出しに出す（型の layouts[].header）。"""
@@ -366,10 +367,10 @@ class LookMatchesPptx(unittest.TestCase):
 
     def test_no_footer_and_ink_marks(self):
         self.assertNotIn('class="s-foot"', self.html)
-        self.assertIn("border-bottom:1px solid var(--line);margin-bottom:.75cqw}", self.html)  # タイトルの下の罫線
-        self.assertIn("padding:0 5.625cqw 3cqw", self.html)  # 章の名前は上の帯（いちばん上から）
+        self.assertIn("padding:0 3.75cqw 1.5cqw", self.html)  # 余白は左右 0.5in・下 0.2in（章の名前は上の帯＝いちばん上から）
         self.assertIn(".mk-g{flex:none;color:var(--ink)", self.html)
         self.assertIn("--fig-ratio:0.7", self.html)
+        self.assertIn(".slide.fr-text{--fig-ratio:0.6", self.html)   # 文字の多い部品の図は 6 割
         self.assertIn("Yu Gothic UI", self.html)
 
 
@@ -573,12 +574,12 @@ class ThreeColumns(unittest.TestCase):
         self.assertNotIn('data-role="fresh-eye"', html["present.html"])
 
     def test_parts_catalog(self):
-        """部品帳: 62 型・6 章（A 9・B 13・C 12・D 13・E 9・F 6）。id は重ならない。"""
+        """部品帳: 64 型・6 章（A 9・B 13・C 13・D 13・E 10・F 6）。id は重ならない。"""
         import parts
         by_id, chapters = parts.catalog()
-        self.assertEqual(len(by_id), 62)
+        self.assertEqual(len(by_id), 64)
         from collections import Counter
-        self.assertEqual(Counter(p["chapter"] for p in by_id.values()), {"A": 9, "B": 13, "C": 12, "D": 13, "E": 9, "F": 6})
+        self.assertEqual(Counter(p["chapter"] for p in by_id.values()), {"A": 9, "B": 13, "C": 13, "D": 13, "E": 10, "F": 6})
         self.assertEqual([c["id"] for c in chapters], list("ABCDEF"))
         for p in by_id.values():
             self.assertIn(p["status"], ("registered", "drawn"))
@@ -615,6 +616,38 @@ class ThreeColumns(unittest.TestCase):
         w = {(x["code"], x["id"]) for x in plan["warnings"]}
         self.assertIn(("W_PART_DATA", "f_flow"), w)                  # 0〜4 の外
         self.assertIn("部品: 充足度評価表", pr)                        # 誤りのある部品は枠だけ
+
+    def test_flow_and_compare_parts_html(self):
+        """縦の流れ（flow_steps）と 2 列の対比（list_compare）: 文字のまま描く。hl・add_from だけアクセント色。誤りは W_PART_DATA。"""
+        def use(raw):
+            node_of(raw, "f_hours")["props"].update(part="flow_steps", data={"steps": [
+                {"label": "ずれを見る", "note": "どの変数・時間帯か", "hl": True}, {"label": "式を足す"}, {"label": "確かめる", "note": "全データで"}]})
+            node_of(raw, "f_trial")["props"].update(part="list_compare", data={"cols": [
+                {"head": "普通の候補", "items": ["足す・引く"]},
+                {"head": "新しい候補", "items": ["左の全部", "物理モデルの項"], "add_from": 1}], "widths": [0.4, 0.6]})
+            node_of(raw, "f_flow")["props"].update(part="flow_steps", data={"steps": [{"label": "A"}]})   # 1 段は少なすぎる
+        plan, html = build_variant(use)
+        pr = html["present.html"]
+        self.assertIn('class="pt pt-flow_steps"', pr)
+        self.assertEqual(pr.count('<div class="fl-arrow">↓</div>'), 2)
+        self.assertEqual(pr.count('class="fl fl-hl"'), 1)             # 強調は hl の 1 行だけ
+        self.assertIn('class="pt pt-list_compare"', pr)
+        self.assertIn('<li class="lc-add">＋ 物理モデルの項</li>', pr)
+        self.assertIn('<li class="">左の全部</li>', pr)                 # add_from より前は足した扱いにしない
+        self.assertIn("0.4000fr 0.6000fr", pr)
+        w = {(x["code"], x["id"]) for x in plan["warnings"]}
+        self.assertIn(("W_PART_DATA", "f_flow"), w)
+
+    def test_flow_and_compare_problems(self):
+        import part_draw
+        ok = {"cols": [{"head": "a", "items": ["x"]}, {"head": "b", "items": ["y", "z"], "add_from": 1}]}
+        self.assertEqual(part_draw.problems("list_compare", ok), [])
+        self.assertTrue(part_draw.problems("list_compare", {"cols": ok["cols"][:1]}))               # 2 列でない
+        self.assertTrue(part_draw.problems("list_compare", dict(ok, widths=[1])))
+        self.assertTrue(part_draw.problems("list_compare", {"cols": [ok["cols"][0], {"head": "b", "items": ["y"], "add_from": 5}]}))
+        self.assertEqual(part_draw.problems("flow_steps", {"steps": [{"label": "a"}, {"label": "b"}]}), [])
+        self.assertTrue(part_draw.problems("flow_steps", {"steps": [{"label": str(i)} for i in range(8)]}))   # 8 段は多すぎる
+        self.assertTrue(part_draw.problems("flow_steps", {"steps": [{"label": "a"}, {"note": "b"}]}))
 
     def test_drawn_parts_plan(self):
         """2 群目: 矢羽・ロードマップ・ガント。強調（focus）は 1 か所だけ濃く、ガントは期間に合わせた位置と幅。"""
@@ -1133,6 +1166,59 @@ class PointTree(unittest.TestCase):
         self.assertEqual({k: next(n for n in lt["nodes"] if n["id"] == "pt1")[k] for k in ("x", "y")}, {"x": 40, "y": 80})
         self.assertEqual(lt["select"]["expanded"], ["e1"])
 
+
+
+class InlineBoldAndSummaryLead(unittest.TestCase):
+    """v1.66.0: 文の中の **強調** は <b>（字数には数えない）・まとめの文頭の **見出し** は見出し 1 行＋本文の項目（番号なし・均等）。"""
+
+    def mut(self, raw):
+        node_of(raw, "t04a")["name"] = "手戻りは**担当探し**で生じる"
+        node_of(raw, "t11a")["name"] = "**作成時間が 4 分の 1** 人が書く所見は残す"
+        node_of(raw, "t11b")["name"] = "所見は人が書く形を残す"      # 見出しの無い項目は番号のまま
+
+    def test_bold_in_bullets_and_no_asterisks(self):
+        _, html = build_variant(self.mut)
+        for v in VIEWS:
+            if v == "list.html":
+                continue
+            self.assertIn("手戻りは<b>担当探し</b>で生じる", html[v], v)
+            self.assertNotIn("**", re.sub(r"<style>.*?</style>", "", re.sub(r"<script.*?</script>", "", html[v], flags=re.S), flags=re.S), v)
+
+    def test_chars_do_not_count_asterisks(self):
+        self.assertEqual(deck_model.chars("**あ**い"), 2)
+        self.assertEqual(deck_model.strip_bold("a **b** c **d"), "a b c **d")   # 対の無い ** はそのまま
+        self.assertEqual(deck_model.bold_runs("a**b**c"), [("a", False), ("b", True), ("c", False)])
+        raw = deck_model.load_json(SAMPLE)
+        node_of(raw, "t04a")["name"] = "**" + "あ" * 30 + "**"
+        plan = deck_model.plan(raw, deck_model.load_type("tech_talk"))
+        self.assertFalse([w for w in plan["warnings"] if w["code"] == "W_BODY_LONG" and w["id"] == "t04a"])   # 30 字ちょうど
+        node_of(raw, "t04a")["name"] = "**" + "あ" * 31 + "**"
+        plan = deck_model.plan(raw, deck_model.load_type("tech_talk"))
+        self.assertTrue([w for w in plan["warnings"] if w["code"] == "W_BODY_LONG" and w["id"] == "t04a"])
+
+    def test_summary_lead_item(self):
+        _, html = build_variant(self.mut)
+        h = html["present.html"]
+        self.assertIn('<ul class="pts has-lead">', h)
+        self.assertRegex(h, r'<li class="ld " data-id="t11a"><span class="ld-h">作成時間が 4 分の 1</span><span class="ld-b">人が書く所見は残す</span></li>')
+        self.assertRegex(h, r'<li class="" data-id="t11b">所見は人が書く形を残す</li>')   # 見出しの無い項目は従来どおり（番号は CSS の counter）
+        self.assertIn(".L-summary .pts li.ld .ld-h{font-family:var(--font-head);font-size:var(--fs-title);font-weight:700", h)
+        self.assertIn(".L-summary .pts li.ld::before{display:none}", h)
+        self.assertIn(".L-summary .pts.has-lead>li{flex:none;", h)
+
+    def test_summary_without_lead_unchanged(self):
+        _, html = build_variant(lambda raw: None)
+        self.assertNotIn("has-lead\"", html["present.html"].split("</style>", 1)[1])
+
+    def test_cover_subtitle_look(self):
+        _, html = build_variant(lambda raw: None)
+        self.assertIn(".L-cover .pts{font-size:var(--fs-body);color:var(--ink)}", html["present.html"])
+        self.assertIn(".L-cover .who{font-size:var(--fs-caption);color:var(--muted)}", html["present.html"])
+
+    def test_image_figure_has_no_frame(self):
+        _, html = build_variant(lambda raw: None)
+        self.assertIn(".fig.has-img .fig-box{border:0;background:none}", html["present.html"])
+        self.assertIn(".fig.ph .fig-box{border:1.5px dashed var(--muted)", html["present.html"])   # 枠が残るのは画像の無い枠だけ
 
 
 class Lead(unittest.TestCase):

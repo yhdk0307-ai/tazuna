@@ -39,19 +39,34 @@
                                           "quadrants": {"tr": 右上, "tl": 左上, "bl": 左下, "br": 右下}（任意・象限の扱い）}
                                   上ほど・右ほど高い。象限の名前は外側の角に・施策は点と名前（focus は文字色）
 
+  flow_steps         縦の流れ     data = {"steps": [{"label": 段の名前, "note": 補足（任意）, "hl": true（任意・強調）}] × 2〜7}
+                                  細い枠の行を縦に並べ、行のあいだに ↓。左に太字の名前（一番長い名前が 1 行に入る幅）・右に灰色の補足。hl の行だけ枠と名前が強調色（青）。行の高さは一定で伸ばさない
+  list_compare       2 列の対比   data = {"cols": [{"head": 見出し, "items": [短い項目…], "add_from": この番号から先は「足したもの」（任意）}] × 2, "widths": [列の幅の比…]（任意・既定 [0.45, 0.55]）}
+                                  見出しは太字で下に細い罫線・列のあいだに細い縦線・項目は箇条書きの点なし。add_from 以降の項目は強調色（青）の太字で頭に「＋ 」。式は途中で折り返さない
+  （この 2 つは塗った箱・帯・影を使わず、細い灰色の線と強調色 1 色だけで描く。強調色は theme の colors.emphasis・既定は青。赤は良くないことを表すので強調に使わない）
+
 グラフの決まり: 単位は左上・値は棒の先（増減は ＋／−）・積み上げは各段の中と合計を棒の上・凡例は右上・色の濃淡は 2〜3 段まで・棒は 8 本まで。
 矢羽の決まり: 塗りは薄いグレー・枠線なし。強調する段（focus）だけ文字色で塗り、文字を白にする（強調は 1 か所）。
 ガントの決まり: 時間は横軸。棒は濃いグレー、focus の行だけ文字色。マイルストーンは ▲ と名前を棒の上の段に。
 表の決まり（どの部品でも同じ）: 見出しの行は太字で下に太い罫線・行のあいだは細い罫線・最後の行の下には罫線なし・縞模様なし・塗った箱なし。
   表の部品（axis_table・comparison_table・harvey_ball_table・issue_cause_solution）は data の "rules": "three" で論文の三線表になる:
   見出しの上と表の下に太い黒線・見出しの下に細い黒線だけ（行のあいだの線なし）。技術資料・論文の表はこれ。画像にせず文字のまま描くので、人が直せる。
+  三線表でも行のあいだには薄い灰色の罫線を引く（行が目で追える。人の指摘 12/18）。行は中身の高さで、枠いっぱいに伸ばさない（注は表のすぐ下）。
   "widths": [列の幅の比…]（任意・列の数と同じ長さ）で列の幅を決められる（どの表の部品でも）。
+  "hl_col": 強調する列の番号（任意・cols の 0 から）で、その列の見出しと升を強調色（青）にする（推す案の列など）。
+  升が評価の記号 1 つ（◎ ○ △ × －）だけのときは、本文より大きく・どの記号も同じ大きさで中央に置く（ハーベイボールは進み具合の印なので、良し悪しの比べには記号を使う）。
 文字は本文の大きさ（type_scale.body。遠くの席からも読める）、見出しの列（軸・項目）は太字。凡例だけキャプションの大きさ。
 """
 import html as _html
 
+# 文字の多い部品（表・流れ図・2 列の対比）。図＋説明の頁で、図の幅を figure_text_ratio_text（既定 6 割）にする（画像・グラフは 7 割）
+TEXT_PARTS = ("axis_table", "harvey_ball_table", "comparison_table", "issue_cause_solution", "flow_steps", "list_compare")
+# 評価の記号: 字の形で見た目の大きさが違うので、同じ大きさに見える倍率を掛ける（本文の大きさに対して。HTML と PPTX で同じ）
+SYMBOLS = {"◎": 1.5, "○": 1.5, "〇": 1.5, "△": 1.35, "×": 1.85, "✕": 1.5, "－": 1.5, "—": 1.5, "-": 1.5}
+SYM_ROW_PAD_CQW = 1.1   # 三線表の行の上下の空き（スライド幅に対する %）
+
 DRAWN = ("axis_table", "harvey_ball_table", "chevron_steps", "roadmap", "gantt", "waterfall", "stacked_bar", "big_stat_pair", "kpi_dashboard",
-         "cycle", "scenario_lines_cagr", "comparison_table", "issue_cause_solution", "matrix_2x2")
+         "cycle", "scenario_lines_cagr", "comparison_table", "issue_cause_solution", "matrix_2x2", "flow_steps", "list_compare")
 DEFAULT_LEVELS = {4: "満たす", 3: "ほぼ満たす", 2: "一部", 1: "少し", 0: "満たさない"}
 
 
@@ -82,6 +97,26 @@ def problems(part_id, data):
         f = data.get("focus")
         if f is not None and not (_int(f) and 0 <= f < len(xs)):
             out.append(f"focus は 0〜{len(xs) - 1} の番号にします")
+        return out
+    if part_id == "flow_steps":
+        xs = data.get("steps")
+        if not (isinstance(xs, list) and 2 <= len(xs) <= 7):
+            return ["steps は 2〜7 個にします"]
+        return [f"{i} 個目に label がありません" for i, x in enumerate(xs, 1) if not (isinstance(x, dict) and x.get("label"))]
+    if part_id == "list_compare":
+        cs = data.get("cols")
+        if not (isinstance(cs, list) and len(cs) == 2):
+            return ["cols は 2 列にします"]
+        out = []
+        for i, c in enumerate(cs, 1):
+            if not (isinstance(c, dict) and c.get("head") and isinstance(c.get("items"), list) and c["items"]
+                    and all(isinstance(t, str) and t for t in c["items"])):
+                out.append(f"{i} 列目は head（見出し）と items（短い文の並び）にします")
+            elif c.get("add_from") is not None and not (_int(c["add_from"]) and 0 <= c["add_from"] <= len(c["items"])):
+                out.append(f"{i} 列目の add_from は 0〜{len(c['items'])} の番号にします")
+        w = data.get("widths")
+        if w is not None and not (isinstance(w, list) and len(w) == 2 and all(_num(x) and x > 0 for x in w)):
+            out.append("widths は正の数 2 つにします")
         return out
     if part_id == "cycle":
         xs = data.get("steps")
@@ -203,6 +238,20 @@ def grid(part_id, data):
     w = data.get("widths")   # 列の幅の比（任意・列の数と同じ長さのときだけ使う）
     if isinstance(w, list) and len(w) == len(g["widths"]) and all(isinstance(x, (int, float)) and x > 0 for x in w):
         g["widths"] = [float(x) for x in w]
+    lead = len(g["head"]) - len(data.get("cols") or [])   # cols の前にある列（軸・項目）の数
+    g["sym_cols"] = set()
+    for i in range(lead, len(g["head"])):   # 升がどれも記号 1 つの列は、記号の列（中央・大きく）
+        cs = [r[i] for r in g["body"] if i < len(r)]
+        if cs and all(str(c.get("t", "")).strip() in SYMBOLS for c in cs):
+            g["sym_cols"].add(i)
+            for c in cs:
+                c["sym"] = str(c["t"]).strip()
+    h = data.get("hl_col")
+    g["hl_cols"] = {lead + h} if isinstance(h, int) and not isinstance(h, bool) and 0 <= lead + h < len(g["head"]) else set()
+    for r in g["body"]:
+        for i in g["hl_cols"]:
+            if i < len(r):
+                r[i]["hl"] = True
     return g
 
 
@@ -283,6 +332,17 @@ def matrix(data):
 
 # ───────────────────────────── HTML ─────────────────────────────
 
+def _sym_svg(t):
+    """評価の記号を線で描く（書体によって ○ が小さいなど大きさがばらつくため。どの記号も同じ枠・同じ線の太さ）。PPTX は文字で倍率をそろえる。"""
+    sw = 'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"'
+    shapes = {"◎": f'<circle cx="10" cy="10" r="7.5" {sw}/><circle cx="10" cy="10" r="4" {sw}/>',
+              "○": f'<circle cx="10" cy="10" r="7.5" {sw}/>', "〇": f'<circle cx="10" cy="10" r="7.5" {sw}/>',
+              "△": f'<path d="M10 2.8 L17.8 16.6 L2.2 16.6 Z" {sw} stroke-linejoin="round"/>',
+              "×": f'<path d="M4 4 L16 16 M16 4 L4 16" {sw}/>', "✕": f'<path d="M4 4 L16 16 M16 4 L4 16" {sw}/>'}
+    inner = shapes.get(t, f'<path d="M4 10 L16 10" {sw}/>')
+    return f'<svg class="pt-sym" viewBox="0 0 20 20" role="img" aria-label="{_html.escape(t)}">{inner}</svg>'
+
+
 def _ball_svg(v, label=""):
     """ハーベイボール（0〜4 = 塗り 0/4〜4/4）。上から時計回りに塗る。"""
     r, c = 8, 10
@@ -314,11 +374,16 @@ def html(part_id, data):
         return _lines_html(data)
     if part_id == "matrix_2x2":
         return _matrix_html(data)
+    if part_id == "flow_steps":
+        return _flow_html(data)
+    if part_id == "list_compare":
+        return _compare_html(data)
     g = grid(part_id, data)
     e = _html.escape
     cols = " ".join(f"{w:.3f}fr" for w in g["widths"])
     arrows = {i for i, c in enumerate(g["body"][0]) if c.get("arrow")} if g["body"] else set()
-    cells = [f'<div class="pt-h{" pt-h-arrow" if i in arrows else ""}">{e(h)}</div>' for i, h in enumerate(g["head"])]
+    cells = [f'<div class="pt-h{" pt-h-arrow" if i in arrows else ""}{" pt-sc" if i in g["sym_cols"] else ""}{" pt-hl" if i in g["hl_cols"] else ""}">{e(h)}</div>'
+             for i, h in enumerate(g["head"])]
     n = len(g["body"])
     for i, row in enumerate(g["body"]):
         last = " pt-last" if i == n - 1 else ""
@@ -333,14 +398,16 @@ def html(part_id, data):
             elif cell.get("ball") is not None:
                 inner = _ball_svg(cell["ball"])
                 cells.append(f'<div class="pt-c pt-ball{lst}"{st}>{inner}</div>')
+            elif cell.get("sym"):
+                cells.append(f'<div class="pt-c pt-sc{" pt-hl" if cell.get("hl") else ""}{lst or last}"{st}>{_sym_svg(cell["sym"])}</div>')
             else:
-                cells.append(f'<div class="pt-c{" pt-b" if cell.get("b") else ""}{lst or last}"{st}>{e(cell["t"])}</div>')
+                cells.append(f'<div class="pt-c{" pt-b" if cell.get("b") else ""}{" pt-hl" if cell.get("hl") else ""}{lst or last}"{st}>{e(cell["t"])}</div>')
     legend = ""
     if g["legend"]:
         legend = '<div class="pt-legend">' + "".join(f'<span>{_ball_svg(v)}{e(t)}</span>' for v, t in g["legend"]) + "</div>"
-    rows = f"auto repeat({n},minmax(auto,{ROW_MAX_CQW}cqw))"
     three = " pt-three" if data.get("rules") == "three" else ""
-    return (f'<div class="pt pt-{e(part_id)}{three}"><div class="pt-grid" style="grid-template-columns:{cols};grid-template-rows:{rows};flex:1;max-height:max-content">'
+    rows = f"auto repeat({n},auto)" if three else f"auto repeat({n},minmax(auto,{ROW_MAX_CQW}cqw))"   # 三線表は中身の高さ（伸ばさない）
+    return (f'<div class="pt pt-{e(part_id)}{three}"><div class="pt-grid" style="grid-template-columns:{cols};grid-template-rows:{rows};{"" if three else "flex:1;"}max-height:max-content">'
             f'{"".join(cells)}</div>{legend}</div>')
 
 
@@ -490,6 +557,73 @@ def _matrix_html(data):
     return f'<div class="pt pt-matrix_2x2 pt-chart">{"".join(out)}</div>'
 
 
+FLOW_ROW_MAX_CQW = 5.2    # 縦の流れの 1 行の高さ（スライド幅に対する %。PPTX も同じ割合）。枠いっぱいに伸ばさず、かたまりを上下の真ん中に（人の指摘 12/18: 箱が縦に伸びて間延びする）
+FLOW_ARROW_CQW = 2.4      # 行のあいだの ↓ の高さ
+FLOW_LABEL = 0.45         # 名前の列の幅の比の下限（実際は一番長い名前が 1 行に入る幅。上限 FLOW_LABEL_MAX）
+FLOW_LABEL_MAX = 0.55
+
+
+def flow_label_chars(data):
+    """縦の流れの名前の列の幅（本文の字数）。一番長い名前が 1 行に入る幅にして、補足の列の位置を全部の行でそろえる。"""
+    import deck_model
+    return max([deck_model.chars(x.get("label", "")) for x in data.get("steps") or []] + [1]) + 0.6
+COMPARE_WIDTHS = (0.45, 0.55)
+COMPARE_PAD_CQW = 2.0     # 縦線の両側の余白
+
+
+def compare_cols(data):
+    """2 列の対比を「列の幅の比（足して 1）・列ごとの見出しと項目 [{t, add}]」にする。HTML と PPTX が同じものを描く。"""
+    w = data.get("widths") or COMPARE_WIDTHS
+    tot = float(w[0]) + float(w[1])
+    out = []
+    for c in data["cols"]:
+        a = c.get("add_from")
+        a = len(c["items"]) if a is None else a
+        out.append({"head": c["head"], "items": [{"t": ("＋ " if i >= a else "") + t, "add": i >= a} for i, t in enumerate(c["items"])]})
+    return [float(w[0]) / tot, float(w[1]) / tot], out
+
+
+def _flow_html(data):
+    e = _html.escape
+    cells = []
+    for i, x in enumerate(data["steps"]):
+        if i:
+            cells.append('<div class="fl-arrow">↓</div>')
+        note = f'<div class="fl-n">{e(x["note"])}</div>' if x.get("note") else ""
+        cells.append(f'<div class="fl{" fl-hl" if x.get("hl") else ""}"><div class="fl-l">{e(x["label"])}</div>{note}</div>')
+    return (f'<div class="pt pt-flow_steps" style="--lw:{flow_label_chars(data):g}"><div class="pt-grid fl-col">'
+            f'{"".join(cells)}</div></div>')
+
+
+_FORMULA_RE = None
+
+
+def _nowrap_formula(t):
+    """式（空白を含まない英数字・記号・添字の並び）を途中で折り返さない（人の指摘 12/18: 式が途中で折り返される）。"""
+    import re
+    global _FORMULA_RE
+    if _FORMULA_RE is None:
+        _FORMULA_RE = re.compile(r"[A-Za-z0-9θαβγμσ₀-₉⁰-⁹_+\-−·×/()=^.,]{4,}(?:\s*[+\-−=]\s*[A-Za-z0-9θαβγμσ₀-₉⁰-⁹_+\-−·×/()=^.,]+)*")
+    out, pos = [], 0
+    for m in _FORMULA_RE.finditer(t):
+        out.append(_html.escape(t[pos:m.start()]))
+        out.append(f'<span class="nw">{_html.escape(m.group(0))}</span>')
+        pos = m.end()
+    out.append(_html.escape(t[pos:]))
+    return "".join(out)
+
+
+def _compare_html(data):
+    e = _html.escape
+    ws, cols = compare_cols(data)
+    cells = []
+    for k, c in enumerate(cols):
+        items = "".join(f'<li class="{"lc-add" if it["add"] else ""}">{_nowrap_formula(it["t"])}</li>' for it in c["items"])
+        cells.append(f'<div class="lc lc-{k}"><div class="lc-h">{e(c["head"])}</div><ul>{items}</ul></div>')
+    return (f'<div class="pt pt-list_compare"><div class="pt-grid lc-row" style="grid-template-columns:{ws[0]:.4f}fr {ws[1]:.4f}fr">'
+            f'{"".join(cells)}</div></div>')
+
+
 def _cycle_html(data):
     e = _html.escape
     xs, focus = data["steps"], data.get("focus")
@@ -606,8 +740,12 @@ PART_CSS = """
 .pt-three .pt-grid{column-gap:0}
 .pt-three .pt-h,.pt-three .pt-c{padding-right:1.2cqw}
 .pt-three .pt-h{border-top:2.5px solid var(--ink);border-bottom:1px solid var(--ink)}
-.pt-three .pt-c{border-bottom:0}
+.pt-three .pt-c{border-bottom:1px solid var(--line);padding-top:1.1cqw;padding-bottom:1.1cqw}   /* 行のあいだに薄い罫線（人の指摘 12/18） */
 .pt-three .pt-c.pt-last{border-bottom:2.5px solid var(--ink)}
+.pt-sc{justify-content:center;text-align:center}
+.pt-sym{width:1.5em;height:1.5em;flex:none}
+.pt-hl{color:var(--emphasis)}
+.pt-h.pt-hl{color:var(--emphasis)}
 .pt-b{font-weight:700}
 .pt-ball{display:flex;align-items:center}
 .pt .hb{width:1.6em;height:1.6em;color:var(--ink);flex:none}
@@ -702,4 +840,21 @@ PART_CSS = """
 .pt-chart i.mx-dot.mx-focus{background:var(--ink);width:1.3cqw;height:1.3cqw}
 .mx-item{position:absolute;transform:translate(1cqw,-50%);white-space:nowrap;line-height:1.2}
 .mx-item.mx-focus{font-weight:700}
+/* 縦の流れ・2 列の対比: 塗り・帯・影なし。細い灰色の線（#9a9a9a）とアクセント色 1 色だけ */
+.pt-flow_steps .pt-grid{display:flex;flex-direction:column;justify-content:center;flex:1;column-gap:0}
+.fl{flex:none;height:5.2cqw;min-height:0;display:grid;grid-template-columns:min(max(calc(var(--lw,8) * 1.15em),45%),55%) minmax(0,1fr);column-gap:1.6cqw;align-items:center;padding:.4cqw 1.9cqw;border:1.5px solid #9a9a9a}
+.fl.fl-hl{border:2px solid var(--emphasis)}
+.fl-l{font-weight:700;white-space:nowrap;font-size:1.15em}
+.fl.fl-hl .fl-l{color:var(--emphasis)}
+.fl-n{color:var(--muted)}
+.fl-arrow{flex:none;height:2.4cqw;display:flex;align-items:center;justify-content:center;color:#9a9a9a;line-height:1}
+.pt-list_compare .pt-grid{flex:none}
+.pt-list_compare{font-size:calc(var(--fs-body) * 1.15)}   /* 対比と流れ図の名前は本文の 1.15 倍（前の版 23px・24px。人の指摘 12/18） */
+.lc{display:flex;flex-direction:column;min-width:0}
+.lc-0{padding-right:2cqw}
+.lc-1{padding-left:2cqw;border-left:1.5px solid #9a9a9a}
+.lc-h{font-weight:700;padding-bottom:.6cqw;border-bottom:1px solid var(--ink)}
+.lc ul{flex:none;margin:1.7cqw 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:1.7cqw}   /* 項目は詰めて固まりに（高さいっぱいに広げない） */
+.lc li.lc-add{color:var(--emphasis);font-weight:700}
+.lc .nw{white-space:nowrap}
 """

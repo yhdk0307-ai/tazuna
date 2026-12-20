@@ -23,6 +23,8 @@ PPTX のテンプレートと対応表は同じ設定の pptx_template / pptx_la
 import argparse
 import json
 import os
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -77,10 +79,10 @@ def load_theme(config_path, notes, type_theme=None):
         else:
             notes.append(f"{CONFIG_NAME}: theme.type_scale.{k} は使えません（キー: {', '.join(theme['type_scale'])}・6〜96 pt）")
     for k, v in (cfg.get("layout") or {}).items():
-        if k == "figure_text_ratio" and num(v) and 0.3 <= v <= 0.85:
+        if k in ("figure_text_ratio", "figure_text_ratio_text") and num(v) and 0.3 <= v <= 0.85:
             theme["layout"][k] = v
         elif not k.startswith("_"):
-            notes.append(f"{CONFIG_NAME}: layout.{k} は使えません（figure_text_ratio: 0.3〜0.85）")
+            notes.append(f"{CONFIG_NAME}: layout.{k} は使えません（figure_text_ratio・figure_text_ratio_text: 0.3〜0.85）")
     return theme
 
 
@@ -192,7 +194,7 @@ def write_docx(plan, deck_path, out, cfg_path, log):
     return 0, path
 
 
-def write_pptx(plan, deck_path, out, cfg_path, template, log, theme=None):
+def write_pptx(plan, deck_path, out, cfg_path, template, log, theme=None, fuse=None):
     """PPTX を書く。python-pptx はここで初めて読む（HTML だけなら要らない）。戻り値 (終了コード, パス or None)。"""
     import render_pptx  # 標準ライブラリだけで読める（python-pptx は中で確かめる）
     try:
@@ -201,9 +203,22 @@ def write_pptx(plan, deck_path, out, cfg_path, template, log, theme=None):
         if tpl is None:
             log(f"警告: {SAMPLE_TEMPLATE_WARNING}")
         respect = bool(cfg_path and deck_model.load_json(cfg_path).get("respect_template_fonts"))
+        side = None
+        if fuse is None and tpl is not None:   # 会社のテンプレート: 融合の設定（隣の <名前>.fuse.json）を当てる。無い・古いは知らせる
+            import fuse as fuse_mod
+            state, lines = fuse_mod.check(tpl)
+            for ln in lines:
+                log(f"注意: {ln}")
+            fuse = fuse_mod.load(tpl)   # 無いときは今までどおり（勝手に見た目を変えない。人が save してから当てる）
+            if fuse:
+                log(f"融合の設定を当てます: {fuse_mod.config_path(tpl).name}（{fuse.get('decided', '')}）")
+        if fuse:
+            import fuse as fuse_mod
+            theme, side = fuse_mod.apply(theme, fuse)
+            respect = False   # 書体は設定で決めた（会社を選んだなら会社の書体名が入っている）
         path, _mapping, notes = render_pptx.build_pptx(plan, out / "deck.pptx", template=tpl, layouts_cfg=layouts,
                                                        deck_dir=deck_path.parent, log=log, theme=theme,
-                                                       respect_template_fonts=respect)
+                                                       respect_template_fonts=respect, side_in=side)
     except render_pptx.PptxUnavailable as e:
         log(f"誤り: {e}")
         return 3, None
@@ -318,9 +333,11 @@ def log_warnings(plan, log):
 
 
 def build(deck_path, out_dir=None, config="auto", sync_views=False, check_only=False, log=print,
-          pptx=False, template=None, final=False, tool_link=None, docx=False, handout=False, set_path=None):
+          pptx=False, template=None, final=False, tool_link=None, back_link=None, back_label=None, docx=False, handout=False, set_path=None,
+          fuse=None):
     """ビルドの本体（テストからも呼ぶ）。戻り値 (終了コード, plan or None, 書いたファイルの一覧)。
     pptx=True で deck.pptx も書く。template はテンプレートのパス（環境変数・設定の pptx_template より優先）。
+    fuse は融合の設定（dict。fuse.py の見本が渡す）。None ならテンプレートの隣の <名前>.fuse.json を探す。
     final=True なら未確定の印（W_TODO）が 1 つでも残っているとき何も書かずに 5 を返す。"""
     deck_path = Path(deck_path)
     raw = deck_model.load_json(deck_path)
@@ -363,6 +380,9 @@ def build(deck_path, out_dir=None, config="auto", sync_views=False, check_only=F
     written = []
     plan["figure_images"] = copy_figure_images(plan, deck_path.parent, out)
     plan["deck_dir"] = deck_path.parent   # 図の並べ方（deck_model.figure_flow）が画像の縦横比を読む
+    if back_link:   # 各ビューの左ペインのいちばん上の「← 1 つ上の画面」。場所は配信先ごとに違うので外から渡す
+        plan["back_link"] = back_link
+        plan["back_label"] = back_label or "戻る"
     if tool_link:   # 配信先で deck.json を図ツール（構成ツリー・ストーリーボード）で開くリンク。場所は配信先ごとに違うので外から渡す
         plan["tool_link"] = tool_link
     if pptx:   # 落とす名前に作った日時を入れる（同じ deck.pptx が手元に何版も残って取り違えるのを防ぐ）
@@ -398,7 +418,7 @@ def build(deck_path, out_dir=None, config="auto", sync_views=False, check_only=F
         + (f"・設定 {cfg_path}" if cfg_path else ""))
     code = 0
     if pptx:
-        code, path = write_pptx(plan, deck_path, out, cfg_path, template, log, theme)
+        code, path = write_pptx(plan, deck_path, out, cfg_path, template, log, theme, fuse)
         if path:
             written.append(path)
         if path and handout:   # 配る版（右上に番号・ノートなし）を原稿入りの版とは別に
@@ -434,8 +454,11 @@ def main(argv=None):
     ap.add_argument("--no-config", action="store_true", help="設定ファイルを読まない（既定の見た目）")
     ap.add_argument("--sync-views", action="store_true", help="deck.json の図（構成ツリー・ストーリーボード）を graph から作り直して保存する")
     ap.add_argument("--check", action="store_true", help="検査と警告だけ（何も書かない）")
+    ap.add_argument("--no-look", action="store_true", help="書いた後の見た目の検査（空き・つり合い・配置。check_layout.mjs）を飛ばす")
     ap.add_argument("--pptx", action="store_true", help="deck.pptx も書く（python-pptx が要る）")
     ap.add_argument("--docx", action="store_true", help=f"論文調の deck.docx も書く（python-docx が要る。テンプレートは環境変数 {DOCX_TEMPLATE_ENV} か設定の docx_template）")
+    ap.add_argument("--back-link", metavar="URL", help="各ビューの左ペインに「← 1 つ上の画面」を付ける（各ビューからの相対でよい）")
+    ap.add_argument("--back-label", metavar="名前", help="戻り先の名前（既定: 戻る）")
     ap.add_argument("--tool-link", metavar="URL", help="各ビューに「図ツール」のリンクを付ける（配信先で deck.json を図ツールで開く URL。各ビューからの相対でよい）")
     ap.add_argument("--set", metavar="SET_JSON", help="案件のセット（set.json）。省くと deck.json と同じフォルダか 1 つ上の set.json を使う（SET.md）")
     ap.add_argument("--template", help=f"PPTX のテンプレート .pptx / .potx（既定: 環境変数 {TEMPLATE_ENV} → 設定の pptx_template → 見本）")
@@ -495,10 +518,28 @@ def main(argv=None):
         code, _ = apply(a.deck, text, log=lambda m: print(m, file=sys.stderr), out_dir=a.out, config=config,
                         pptx=a.pptx, template=a.template)
         return code
-    code, _, _ = build(a.deck, a.out, config=config, sync_views=a.sync_views, check_only=a.check,
+    code, _, written = build(a.deck, a.out, config=config, sync_views=a.sync_views, check_only=a.check,
                        log=lambda m: print(m, file=sys.stderr), pptx=a.pptx or a.handout, template=a.template, final=a.final, handout=a.handout,
-                       tool_link=a.tool_link, docx=a.docx, set_path=a.set)
+                       tool_link=a.tool_link, back_link=a.back_link, back_label=a.back_label, docx=a.docx, set_path=a.set)
+    if not a.check and not a.no_look:
+        look_check(written, lambda m: print(m, file=sys.stderr))
     return code
+
+
+def look_check(written, log):
+    """書いた発表ビューを描いて、空き・つり合い・配置（check_layout.mjs）を測り、警告を並べる。
+    node と Playwright が無い環境では黙って飛ばす（止めない）。直し方は警告の文と PROCESS.md「見た目の決まり」。"""
+    node = shutil.which("node")
+    present = next((p for p in (written or []) if Path(p).name == "present.html"), None)
+    if not node or not present:
+        return
+    try:
+        r = subprocess.run([node, str(Path(__file__).with_name("check_layout.mjs")), str(present)], capture_output=True, text=True, timeout=180)
+    except (OSError, subprocess.TimeoutExpired):
+        return
+    if r.returncode == 0:
+        for line in r.stdout.splitlines():
+            log(line)
 
 
 if __name__ == "__main__":

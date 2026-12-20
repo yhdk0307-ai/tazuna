@@ -43,6 +43,7 @@ pip install -r tools/tazuna/docs/requirements.txt            # PPTX・Word を�
 | 長い調査・研究を AI に進め続けさせる | 「自律的に調べて」 | `/tazuna-auto` |
 | 物理モデルを試験データに合わせて育てる | 「モデルを組んで」 | `/tazuna-modeling` |
 | 日本語を言い換え表で直す・表を育てる | 「言葉を直して」 | `/tazuna-wording` |
+| 有害なコード・AI だけへの隠れた指示を調べる | 「取り込む前に調べて」 | `/tazuna-security` |
 
 - **前の版を入れている人**は [UPGRADE.md](UPGRADE.md) の先頭の節どおりに `install.mjs --upgrade` 1 回で上げられます
 - 版ごとの変更は [CHANGELOG.md](CHANGELOG.md)
@@ -55,13 +56,14 @@ pip install -r tools/tazuna/docs/requirements.txt            # PPTX・Word を�
 | `repo-map/` | リポジトリの構造図。そのリポジトリの置き場所（`tazuna.config.json` の `repo_map`）で抽出器を呼ぶ入口（`repo_map.mjs init / build / open`） | Node 18+ |
 | `code-map/` | コードの中身の図。Python・C・JavaScript・VBA のモジュール・クラス・関数・import・呼び出しを graph JSON にする（`code_map.py init / build / langs`） | Python 3（追加の導入なし） |
 | `docs/` | 文書作成。正本 `deck.json` から発表・確認・一覧の 3 つの HTML と、会社のテンプレートに流し込んだ PPTX、論文調の Word（`--docx`）を作る | Python 3（PPTX は python-pptx・Word は python-docx） |
-| `skills/tazuna-docs/`・`skills/tazuna-diagram/`・`skills/tazuna-repo-map/`・`skills/tazuna-code-map/` | Claude Code のスキル（段取り・直し方の決まり・コマンド） | Claude Code |
+| `skills/tazuna-docs/`・`skills/tazuna-diagram/`・`skills/tazuna-repo-map/`・`skills/tazuna-code-map/` | Claude Code のスキル（段取り・直し方の決まり・コマンド。tazuna-docs は資料づくりの手順 PROCESS.md と型の一覧 patterns/ 入り） | Claude Code |
 | `skills/tazuna-gate/` | 確認ゲート。作る前に案を計画シート（HTML 1 枚・推奨を選んだ選択肢＋その他＋コメント欄）にして見せ、回答を受けてから実装する | Claude Code・Node 18+ |
 | `skills/tazuna-auto/` | 長い調査・研究を AI が進め続ける型。人は条件ファイル（目的・制約・予算）だけを書き、統括が計画を自分で直す。分岐は戻す手間で進む・並行する・待つを選び、レポートはテーマごとに説明ページ（`tazuna-explain`）1 枚を育て、詳しい根拠は md に置く。ダッシュボード（`auto.mjs room`・手元で開く HTML）で人の番と各案件の今を見る。置き場所は `tazuna/hub/<テーマ>/` | Node 18+ |
 | `skills/tazuna-explain/` | 説明ページ。物語の順（概要 → 前提 → 中身）にカードを並べた HTML 1 枚。レポートから資料（deck.json）や論文調 Word へもつなぐ | Claude Code・Node 18+ |
 | `skills/tazuna-modeling/` | 物理モデルを試験データに合わせて組み、育てる進め方（式を足す・係数を決める・全データと比べる） | Claude Code |
 | `modeling/` | 表（CSV）から短い式を探す道具 `find_formula.py`（記号回帰。使うときだけ PySR を入れる）。進め方は `tazuna-modeling` §10 | Python 3.10+ |
 | `skills/tazuna-wording/` | 日本語の書き方。言い換え表（種の表＋リポジトリの `tazuna/wording.json`）で直し、書き終えたら残りを検索する（`bin/wording.mjs check / add`） | Claude Code・Node 18+ |
+| `security/`・`skills/tazuna-security/` | セキュリティチェック。見えない文字・隠れた指示・読み込みで動くコード・鍵を外へ送るコードを、対象を実行せずに拾う（`scan.py`・取り込み元は `security/NOTICE.md`）。手順は 機械の読み → AI の読み → 判定 | Python 3.10+（標準ライブラリだけ） |
 | `install.mjs` | 使う側のリポジトリへ入れる・更新する | Node 18+ |
 | `export/` | このパッケージを作った書き出しスクリプトと明示リスト（参考。使う側では不要） | ― |
 
@@ -73,7 +75,7 @@ pip install -r tools/tazuna/docs/requirements.txt            # PPTX・Word を�
 
    ```bash
    git clone https://github.com/<owner>/tazuna.git ~/tazuna-pkg
-   git -C ~/tazuna-pkg checkout v1.28.1                           # 版を固定するなら（tag）
+   git -C ~/tazuna-pkg checkout v1.79.0                           # 版を固定するなら（tag）
    ```
 
    git が使えないときは、GitHub の画面（Code → Download ZIP、または Releases の Source code）で ZIP を落として展開し、そのフォルダを `~/tazuna-pkg` として使います。
@@ -175,6 +177,7 @@ python3 tools/tazuna/code-map/tests/test_code_map.py
 node .claude/skills/tazuna-gate/tests/test_gate.mjs
 node .claude/skills/tazuna-auto/tests/test_auto.mjs
 node .claude/skills/tazuna-explain/tests/test_explain.mjs
+python3 -I tools/tazuna/security/tests/test_scan.py
 node tools/tazuna/engine/verification/verify.mjs   # ブラウザ検査（playwright と Chromium が要る）
 ```
 
