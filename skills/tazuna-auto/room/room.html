@@ -11,13 +11,21 @@ html{background:var(--bg);scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.75 Inter,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif}
 a{color:var(--acc);text-underline-offset:3px}
 /* 携帯: 上に暗い帯と横に送る目次。PC（900px〜）: 左に暗い目次、右に本文 */
-.side{background:var(--hero);color:#dfe7e2;padding:14px 20px 0;position:sticky;top:0;z-index:5}
+.side{background:var(--hero);color:#dfe7e2;padding:0 12px;position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;height:44px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.side::-webkit-scrollbar{display:none}
+.side>div{flex:none}
 .brand{display:inline-flex;align-items:baseline;gap:12px;color:#fff;text-decoration:none;font-weight:300;font-size:17px;letter-spacing:.32em;padding:8px 0}
-.brand small{font-size:10px;letter-spacing:.3em;color:var(--dim)}
-.side .label,.side .stamp,.side .cases,.side a.back{display:none}
-.toc{display:flex;gap:2px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;margin:0 -8px}
+.brand small{display:none}
+.brand{flex:none;font-size:12px;letter-spacing:.24em;padding:0}
+/* 1 つ上へ戻る（共通の殻 tools/tazuna/ui/shell.css の .tz-back と同じ形）。携帯は帯の左端の ← だけ */
+.side .backs:empty{display:none}
+.side .backs a.back{display:inline-flex;color:var(--mint);text-decoration:none;font-size:0}
+.side .backs a.back::before{content:"←";font-size:16px}
+.side .backs a.back+a.back{display:none}
+.side .label,.side .stamp,.side .cases{display:none}
+.toc{display:flex;gap:2px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;margin:0}
 .toc::-webkit-scrollbar{display:none}
-.toc a{letter-spacing:.06em;display:inline-flex;align-items:center;gap:6px;padding:12px 10px;color:#dfe7e2;text-decoration:none;font-size:14px;border-bottom:2px solid transparent}
+.toc a{letter-spacing:.06em;display:inline-flex;align-items:center;gap:6px;padding:12px 8px;color:#dfe7e2;text-decoration:none;font-size:12px;border-bottom:2px solid transparent}
 .toc a:hover,.toc a:focus-visible{color:#fff;border-bottom-color:var(--mint)}
 .badge{font-size:12px;line-height:1.5;color:var(--hero);background:var(--mint);padding:0 8px;border-radius:10px;font-weight:600}
 .pane{padding:26px 20px 64px;min-width:0}
@@ -81,6 +89,9 @@ h3{margin:0;font-weight:500;font-size:22px}
 .th .case{padding:8px 0 4px}
 .code{font-size:.72em;letter-spacing:.08em;color:var(--sub);margin-right:.6em;font-variant-numeric:tabular-nums}
 .kind{font-size:12px;letter-spacing:.06em;color:var(--sub);border:1px solid var(--line);padding:1px 6px;margin-left:.6em}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0 1.6em}.chips.docs{margin-left:1.6em;font-size:13px;justify-content:flex-end}.shelf-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}.shelf-line .who{flex:1 1 260px;min-width:0}.chips.main{margin:0;flex:0 0 auto}.chips[hidden]{display:none}.chip{display:inline-block;font-size:13px;padding:1px 9px;border:1px solid var(--ink);line-height:1.6}.chip.have{background:var(--ink)}.chip.have a{color:#fff;text-decoration:none}button.chip{font:inherit;font-size:13px;color:#fff;cursor:pointer}.chip.none{background:var(--soft);border-color:var(--line);color:#b3bab6}.chip.na{border:1px dashed #c4cac7;color:#c4cac7}
+.shelf-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.shelf-bar input{flex:1 1 200px;font:inherit;font-size:15px;padding:6px 10px;border:1px solid var(--line)}.shelf-bar select{font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}.shelf.flash{background:var(--soft)}.to-shelf{font-size:13px;margin-left:.6em}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}.tabs.sub{margin:10px 0 4px}.tab{font:inherit;font-size:14px;letter-spacing:.04em;padding:6px 14px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;min-height:40px}.tab.on{background:var(--ink);color:#fff}.tabs.sub .tab{border-color:var(--line);min-height:36px}.tabs.sub .tab.on{border-color:var(--ink)}
 .th .tstat{font-size:15px;line-height:1.6;padding:4px 0 2px}
 .th .case h4{margin:0;font-size:19px;font-weight:600}
 .meta .warn,.role .warn{color:var(--warn);font-weight:600}
@@ -326,16 +337,20 @@ details.prj>summary h3{font-weight:600;letter-spacing:0}
 .speak [data-speak]:hover{background:var(--hero);color:#fff}
 @media (min-width:900px){
 .shell{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:100vh}
-.side{height:100vh;align-self:start;padding:36px 28px;display:flex;flex-direction:column;gap:32px;overflow-y:auto}
+.side{height:100vh;align-self:start;padding:36px 28px;display:flex;flex-direction:column;align-items:stretch;gap:32px;overflow-y:auto}
 .brand{flex-direction:column;gap:6px;font-size:22px;letter-spacing:.34em;padding:0}
-.brand small{font-size:11px}
+.brand small{display:inline;font-size:11px;letter-spacing:.3em;color:var(--dim)}
+.side .backs{display:flex;flex-direction:column;gap:6px;margin-bottom:-18px}
+.side .backs a.back,.side .backs a.back+a.back{display:block;font-size:12px;line-height:1.5;letter-spacing:.04em}
+.side .backs a.back::before{content:none}
+.side .backs a.back:hover{color:#fff}
 .side .label{display:block;font-size:11px;letter-spacing:.26em;color:var(--dim);margin-bottom:8px}
 .toc{flex-direction:column;gap:4px;overflow:visible;white-space:normal;margin:0}
 .toc a{justify-content:space-between;padding:11px 12px;font-size:15px;border-bottom:0;border-left:2px solid transparent}
 .toc a:hover,.toc a:focus-visible{background:var(--hero2);border-left-color:var(--mint)}
 .side .cases{display:flex;flex-direction:column;gap:2px}
-.side .cases a.sub,.side a.back{display:block;padding:9px 12px;color:#b9c7bf;text-decoration:none;font-size:14px}
-.side .cases a.sub:hover,.side a.back:hover{color:#fff}
+.side .cases a.sub{display:block;padding:9px 12px;color:#b9c7bf;text-decoration:none;font-size:14px}
+.side .cases a.sub:hover{color:#fff}
 .side .stamp{display:block;margin:auto 0 0;font-size:12px;line-height:1.7;color:var(--dim)}
 .pane{padding:44px 56px 80px;max-width:1080px}
 .figbox{padding:16px}
@@ -379,14 +394,15 @@ details.prj>summary h3 .code{display:inline-block;min-width:3em}
 .turn .cond-form .cond-h{font-weight:600;margin-bottom:6px}
 .turn .cond-form input{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:6px 8px;margin-bottom:6px}
 @media (max-width:600px){.turn .ans.opts .optw{width:calc((100% - 16px)/3)}.turn .ans.opts .optw .opt{width:100%}}
+/*{{TZ_SHELL_CSS}}*/
 </style>
 </head>
 <body>
 <div class="shell">
 <aside class="side">
+{{TZ_FOLD}}<div class="backs">{{NAV}}</div>
 <a class="brand" href="{{HOME}}">TAZUNA<small>DASHBOARD</small></a>
 <div><div class="label">CONTENTS</div><nav class="toc" aria-label="目次">{{TOC}}</nav></div>
-<div>{{NAV}}</div>
 </aside>
 <div class="pane">
 <header class="top"><div class="kicker">{{KICKER}}</div><h1>{{HEAD}}</h1>{{LEAD}}</header>
@@ -396,5 +412,6 @@ details.prj>summary h3 .code{display:inline-block;min-width:3em}
 </div>
 </div>
 {{SCRIPT}}
+{{TZ_SHELL_JS}}
 </body>
 </html>

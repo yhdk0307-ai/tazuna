@@ -1,7 +1,7 @@
 {
   "_comment": "tazuna の公開パッケージに入れるものの明示リスト（export.mjs が読む）。ファイルは 1 件ずつ、フォルダは拾う名前（拡張子まで）と除外を明示する。** や拡張子なしの * は書けない。ここに無いものは公開リポジトリへ出ない。",
   "name": "tazuna",
-  "version": "1.64.0",
+  "version": "1.79.0",
   "license": { "from": "tools/tazuna/package/LICENSE", "to": "LICENSE" },
   "entries": [
     { "from": "tools/tazuna/package/README.md", "to": "README.md" },
@@ -66,6 +66,8 @@
       "exclude": ["verify_patched*.mjs", "fixtures/sample_graph.json"]
     },
 
+    { "from": "tools/tazuna/ui/shell.css", "to": "ui/shell.css" },
+    { "from": "tools/tazuna/ui/shell.js", "to": "ui/shell.js" },
     {
       "from": "tools/tazuna/docs", "to": "docs",
       "include": [
@@ -80,7 +82,9 @@
         "examples/sample_paper/deck.json", "examples/sample_paper/interactive/*.html",
         "examples/sample_paper/figures/*.png", "examples/sample_paper/interactive/figures/*.png", "examples/sample_paper/analysis/*.py", "examples/sample_paper/analysis/*.json",
         "examples/sample_tech_paper/deck.json", "examples/sample_tech_paper/interactive/*.html",
-        "examples/sample_tech_paper/figures/*.png", "examples/sample_tech_paper/interactive/figures/*.png", "examples/sample_tech_paper/analysis/*.py", "examples/sample_tech_paper/analysis/*.json"
+        "examples/sample_tech_paper/figures/*.png", "examples/sample_tech_paper/interactive/figures/*.png", "examples/sample_tech_paper/analysis/*.py", "examples/sample_tech_paper/analysis/*.json",
+        "examples/sample_inverter/deck.json", "examples/sample_inverter/figures/*.png", "examples/sample_inverter/interactive/*.html", "examples/sample_inverter/interactive/figures/*.png",
+        "examples/sample_hymech/deck.json", "examples/sample_hymech/figures/*.png", "examples/sample_hymech/interactive/*.html", "examples/sample_hymech/interactive/figures/*.png"
       ],
       "exclude": []
     },
@@ -98,6 +102,12 @@
     },
 
     {
+      "from": "tools/tazuna/security", "to": "security",
+      "include": ["scan.py", "vetscan/*.py", "references/*.md", "tests/*.py", "README.md", "NOTICE.md", "LICENSE.agent-security-vet"],
+      "exclude": []
+    },
+
+    {
       "from": "tools/tazuna/modeling", "to": "modeling",
       "include": ["*.py", "*.md", "tests/*.py", "examples/*.json", "examples/*.csv"],
       "exclude": []
@@ -106,10 +116,19 @@
     { "from": ".claude/skills/tazuna-docs/SKILL.md", "to": "skills/tazuna-docs/SKILL.md" },
     { "from": ".claude/skills/tazuna-docs/IMAGE_PROMPTS.md", "to": "skills/tazuna-docs/IMAGE_PROMPTS.md" },
     { "from": ".claude/skills/tazuna-docs/RESEARCH.md", "to": "skills/tazuna-docs/RESEARCH.md" },
+    { "from": ".claude/skills/tazuna-docs/PROCESS.md", "to": "skills/tazuna-docs/PROCESS.md" },
+    {
+      "from": ".claude/skills/tazuna-docs/patterns", "to": "skills/tazuna-docs/patterns",
+      "include": ["patterns.json", "index.html", "template.html", "build.py"],
+      "exclude": []
+    },
     { "from": ".claude/skills/tazuna-modeling/SKILL.md", "to": "skills/tazuna-modeling/SKILL.md" },
     { "from": ".claude/skills/tazuna-diagram/SKILL.md", "to": "skills/tazuna-diagram/SKILL.md" },
     { "from": ".claude/skills/tazuna-repo-map/SKILL.md", "to": "skills/tazuna-repo-map/SKILL.md" },
+    { "from": ".claude/skills/tazuna-repo-map/RULES.md", "to": "skills/tazuna-repo-map/RULES.md" },
     { "from": ".claude/skills/tazuna-code-map/SKILL.md", "to": "skills/tazuna-code-map/SKILL.md" },
+    { "from": ".claude/skills/tazuna-code-map/RULES.md", "to": "skills/tazuna-code-map/RULES.md" },
+    { "from": ".claude/skills/tazuna-security/SKILL.md", "to": "skills/tazuna-security/SKILL.md" },
     {
       "from": ".claude/skills/tazuna-gate", "to": "skills/tazuna-gate",
       "include": ["SKILL.md", "CLAUDE_SECTION.md", "runtime/*.js", "runtime/*.css", "bin/*.mjs", "tests/*.mjs", "examples/*.json", "examples/*.svg"],
@@ -117,7 +136,7 @@
     },
     {
       "from": ".claude/skills/tazuna-explain", "to": "skills/tazuna-explain",
-      "include": ["SKILL.md", "bin/*.mjs", "bin/*.js", "tests/*.mjs"],
+      "include": ["SKILL.md", "terms.default.json", "bin/*.mjs", "bin/*.js", "tests/*.mjs"],
       "exclude": []
     },
     {

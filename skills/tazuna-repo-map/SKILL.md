@@ -1,6 +1,7 @@
 ---
 name: tazuna-repo-map
 role: 研究
+pages: [{label: リポジトリ解析の作法, path: RULES.md}]
 description: いま開いているリポジトリの構造図（フォルダ・ファイル・import・文書リンク・スコープ）を、図エンジンで開ける graph JSON として作る・直す・作り直す。区分け（スコープ）や説明は AI が案を出し、人が採ったものだけを残す。「このリポジトリの構造図を作って」「repo-map」「構造図を更新して」「/tazuna-repo-map」で発動。
 user-invocable: true
 ---

@@ -1,0 +1,2468 @@
+{
+ "project": {
+  "id": "DECK-sample_hymech",
+  "title": "物理モデルのずれを、読める式で直す",
+  "entry": "logic_tree",
+  "description": "深さの研究 Q13: HyMech の資料を資料ツール（tazuna-docs）の正本に戻した版",
+  "tazuna": {
+   "format": "deck",
+   "version": 1,
+   "doc_type": "research",
+   "chapter_type": "report",
+   "stage": 5
+  }
+ },
+ "graph": {
+  "nodes": [
+   {
+    "id": "deck",
+    "name": "物理モデルのずれを、読める式で直す",
+    "props": {
+     "kind": "deck",
+     "audience": "この件を初めて聞く技術者",
+     "minutes": 17.0,
+     "change": "式探しの道具に、物理モデルの部品を候補に入れる考え方を足す",
+     "presenter": "tazuna docs 見本（公開論文による例題・元論文 Rossi ら 2026・CC BY 4.0）",
+     "date": "2026-12-17"
+    }
+   },
+   {
+    "id": "question",
+    "name": "HyMech は、私たちの物理モデルづくりに使えるか",
+    "props": {
+     "kind": "question"
+    }
+   },
+   {
+    "id": "claim",
+    "name": "物理モデルの部品を探索の候補に入れると、少ないデータでも「ずれの原因」が読める式で見つかる。式探しの道具に取り込む価値がある",
+    "props": {
+     "kind": "claim"
+    }
+   },
+   {
+    "id": "p1",
+    "name": "物理モデルはずれ、今の直し方は原因を教えない",
+    "props": {
+     "kind": "pillar"
+    }
+   },
+   {
+    "id": "e1",
+    "name": "4 つの作り方のうち、読める・少データ・合うを満たすのは HyMech",
+    "props": {
+     "kind": "evidence"
+    }
+   },
+   {
+    "id": "p2",
+    "name": "物理の部品を候補に入れ、ずれだけを式で直す",
+    "props": {
+     "kind": "pillar"
+    }
+   },
+   {
+    "id": "e2",
+    "name": "候補に部品を足すと骨組みを再発見する",
+    "props": {
+     "kind": "evidence"
+    }
+   },
+   {
+    "id": "p3",
+    "name": "2 事例で真の構造を言い当て、データが粗くても形は変わらない",
+    "props": {
+     "kind": "pillar"
+    }
+   },
+   {
+    "id": "e3",
+    "name": "外れは 100 分の 1・係数は真値の 3% 以内",
+    "props": {
+     "kind": "evidence"
+    }
+   },
+   {
+    "id": "ch00",
+    "name": "表紙",
+    "props": {
+     "kind": "chapter",
+     "section": "表紙"
+    }
+   },
+   {
+    "id": "s01",
+    "name": "物理モデルのずれを、読める式で直す",
+    "props": {
+     "kind": "slide",
+     "layout": "cover",
+     "minutes": 0.5,
+     "notes": "HyMech（2026）の要点と、私たちの式探しへの取り込み。元論文: Rossi, Bezzo, Barolo, Comput. Chem. Eng. 210 (2026) 109634（CC BY 4.0）"
+    }
+   },
+   {
+    "id": "s01_t1",
+    "name": "HyMech（2026）の要点と、私たちの式探しへの取り込み",
+    "props": {
+     "kind": "text",
+     "role": "内容"
+    }
+   },
+   {
+    "id": "ch01",
+    "name": "本報告の概要",
+    "props": {
+     "kind": "chapter",
+     "section": "概要"
+    }
+   },
+   {
+    "id": "s02",
+    "name": "",
+    "props": {
+     "kind": "slide",
+     "layout": "figure_text",
+     "minutes": 1.5,
+     "says": "構造",
+     "no_title": true
+    }
+   },
+   {
+    "id": "s02_t1",
+    "name": "**背景:** 物理モデルは**少ないデータで決まり**外挿も効くが、知識が欠けると測定とずれる",
+    "props": {
+     "kind": "text",
+     "role": "内容"
+    }
+   },
+   {
+    "id": "s02_t2",
+    "name": "**課題:** ずれを AI で埋める今のハイブリッドは、**中身が読めず**原因を教えない",
+    "props": {
+     "kind": "text",
+     "role": "内容"
+    }
+   },
+   {
+    "id": "s02_t3",
+    "name": "**アプローチ:** HyMech は**物理モデルの部品を式探しの候補に入れ**、ずれている所だけを読める式で直す",
+    "props": {
+     "kind": "text",
+     "role": "内容"
+    }
+   },
+   {
+    "id": "f02",
+    "name": "HyMech の流れ",
+    "props": {
+     "kind": "figure",
+     "figure_type": "ダイアグラム",
+     "image": "figures/paper_fig1_workflow.png",
+     "caption": "※ 出典: Rossi, Bezzo, Barolo, Comput. Chem. Eng. 210 (2026) 109634 の図 1（CC BY 4.0）",
+     "source": "drawn"
+    }
+   },
+   {
+    "id": "ch02",
+    "name": "作り方の比較",
+    "props": {
+     "kind": "chapter",
+     "section": "作り方の比較"
+    }
+   },
+   {
+    "id": "s03",
+    "name": "読める、少ないデータで決まる、測定に合う、の 3 つを同時に満たすのは HyMech である",
+    "props": {
+     "kind": "slide",
+     "layout": "figure_only",
+     "minutes": 1.5,
+     "says": "比較"
+    }
+   },
+   {
+    "id": "f03",
+    "name": "物理モデル・データ駆動・ハイブリッド・HyMech の特性比較",
+    "props": {
+     "kind": "figure",
+     "figure_type": "表",
+     "part": "axis_table",
+     "data": {
+      "label_head": "",
+      "cols": [
+       "物理モデル",
+       "データだけ",
+       "従来のハイブリッド",
+       "HyMech"
+      ],
+      "rows": [
+       {
+        "label": "測定に合う",
+        "cells": [
+         "△",
+         "◎",
+         "◎",
+         "◎"
+        ]
+       },
+       {
+        "label": "式が読める",
+        "cells": [
+         "◎",
+         "×",
+         "△",
+         "◎"
+        ]
+       },
+       {
+        "label": "少ないデータで決まる",
+        "cells": [
+         "◎",
+         "×",
+         "△",
+         "○"
+        ]
+       },
+       {
+        "label": "範囲の外へ使える",
+        "cells": [
+         "○",
+         "×",
+         "△",
+         "○"
+        ]
+       },
+       {
+        "label": "ずれの原因が分かる",
+        "cells": [
+         "×",
+         "×",
+         "×",
+         "◎"
+        ]
+       }
+      ],
+      "rules": "three",
+      "widths": [
+       0.28,
+       0.18,
+       0.18,
+       0.18,
+       0.18
+      ],
+      "hl_col": 3
+     },
+     "caption": "◎ よい　○ 条件つき　△ 一部　× できない（元論文の主張から整理した目安）",
+     "source": "drawn"
+    }
+   },
+   {
+    "id": "ch03",
+    "name": "進め方",
+    "props": {
+     "kind": "chapter",
+     "section": "進め方"
+    }
+   },
+   {
+    "id": "s04",
+    "name": "ずれを見てから探す範囲を決める点が、普通の式探しと違う",
+    "props": {
+     "kind": "slide",
+     "layout": "figure_text",
+     "minutes": 1.5,
+     "says": "手順"
+    }
+   },
+   {
+    "id": "s04_t1",
+    "name": "**ずれの大きい所から**、どの部品と変数を候補に入れるかを決める",
+    "props": {
+     "kind": "text",
+     "role": "内容"
+    }
+   },
+   {
+    "id": "s04_t2",
+    "name": "部品は**使うことを強いない**。知識が間違っていれば探索の途中で捨てられる",
+    "props": {
+     "kind": "text",
+     "role": "内容"
+    }
+   },
+   {
+    "id": "f04",
+    "name": "進め方の 5 段",
+    "props": {
+     "kind": "figure",
+     "figure_type": "ダイアグラム",
+     "part": "flow_steps",
+     "data": {
+      "steps": [
+       {
+        "label": "測定と物理モデル",
+        "note": "2 バッチ分"
+       },
+       {
+        "label": "ずれを見る",
+        "note": "どの変数・時間帯か",
+        "hl": true
+       },
+       {
+        "label": "物理の部品を候補に足す",
+        "note": "項・反応速度式",
+        "hl": true
+       },
+       {
+        "label": "式を探す",
+        "note": "遺伝的プログラミング"
+       },
+       {
+        "label": "係数を決める",
+        "note": "最小二乗・95% 区間"
+       }
+      ]
+     },
+     "caption": "",
+     "source": "drawn"
+    }
+   },
+   {
+    "id": "s05",
+    "name": "候補に物理モデルの部品を足すと、探索は骨組みを再発見し、残ったずれだけを直す",
+    "props": {
+     "kind": "slide",
+     "layout": "figure_text",
+     "minutes": 1.5,
+     "says": "構造"
+    }
+   },
+   {
+    "id": "s05_t1",
+    "name": "足した部品が**探索の偏りとして効き**、少ないデータでも読める式に辿り着く",
+    "props": {
+     "kind": "text",
+     "role": "内容"
+    }
+   },
+   {
+    "id": "s05_t2",
+    "name": "部品は 1 つの記号として扱うので、**式の長さは増えにくい**",
+    "props": {
+     "kind": "text",
+     "role": "内容"
+    }
+   },
+   {
+    "id": "f05",
+    "name": "式探しの候補の比べ",
+    "props": {
+     "kind": "figure",
+     "figure_type": "ダイアグラム",
+     "part": "list_compare",
+     "data": {
+      "cols": [
+       {
+        "head": "普通の式探しの候補",
+        "items": [
+         "足す・引く・掛ける・割る",
+         "exp・log・べき",
+         "測った変数 y₁, y₂, u₁, u₂"
+        ]
+       },
+       {
+        "head": "HyMech の候補",
+        "items": [
+         "左の全部",
+         "物理モデルの項 r·y₁、u₁(u₂ − y₂)",
+         "反応速度の式 θ₁y₂/(θ₂ + y₂)",
+         "変数の組み合わせ（子の変数）"
+        ],
+        "add_from": 1
+       }
+      ]
+     },
+     "caption": "",
+     "source": "drawn"
+    }
+   },
+   {
+    "id": "ch04",
+    "name": "事例 1: パン酵母の培養",
+    "props": {
+     "kind": "chapter",
+     "section": "事例 1: パン酵母の培養"
+    }
+   },
+   {
+    "id": "s06",
+    "name": "係数を合わせても、物理モデルは生物量を高く見積もり続ける",
+    "props": {
+     "kind": "slide",
+     "layout": "figure_text",
+     "minutes": 1.5,
+     "says": "量"
+    }
+   },
+   {
+    "id": "s06_t1",
+    "name": "時間とともに差が開く。**係数ではなく式の形**が足りない",
+    "props": {
+     "kind": "text",
+     "role": "内容"
+    }
+   },
+   {
+    "id": "s06_t2",
+    "name": "測ったのは**生物量と基質**を 30 分おき、10 時間、2 バッチ",
+    "props": {
+     "kind": "text",
+     "role": "内容"
+    }
+   },
+   {
+    "id": "f06",
+    "name": "パン酵母の生物量の経時変化：測定値と物理モデル",
+    "props": {
+     "kind": "figure",
+     "figure_type": "グラフ",
+     "image": "figures/s_fp.png",
+     "caption": "",
+     "source": "drawn"
+    }
+   },
+   {
+    "id": "s07",
+    "name": "見つかった 3 つの補正は、阻害・減衰・消費の重みという、真のモデルと同じ現象だった",
+    "props": {
+     "kind": "slide",
+     "layout": "figure_only",
+     "minutes": 1.5,
+     "says": "比較"
+    }
+   },
+   {
+    "id": "f07",
+    "name": "物理モデルの式と探索で得た式の項別比較",
+    "props": {
+     "kind": "figure",
+     "figure_type": "表",
+     "part": "axis_table",
+     "data": {
+      "label_head": "",
+      "cols": [
+       "今の物理モデル",
+       "見つかった式",
+       "読み取れる現象"
+      ],
+      "rows": [
+       {
+        "label": "増殖の速さ r",
+        "cells": [
+         "θ₁y₂/(θ₂+y₂)",
+         "θ₁y₂/(θ₂+y₂)·exp(−αy₂)",
+         "基質が濃いと増殖が鈍る（阻害）"
+        ]
+       },
+       {
+        "label": "生物量の式",
+        "cells": [
+         "(r − u₁)y₁",
+         "(r − u₁ − β)y₁",
+         "収支に無かった生物量の減り"
+        ]
+       },
+       {
+        "label": "基質の式",
+        "cells": [
+         "−ry₁ + u₁(u₂−y₂)",
+         "−γry₁ + u₁(u₂−y₂)",
+         "思っていたより多く食べる（γ = 1.5）"
+        ]
+       }
+      ],
+      "rules": "three",
+      "widths": [
+       0.16,
+       0.22,
+       0.3,
+       0.32
+      ]
+     },
+     "caption": "骨組みが残ったのは探索の結果で、制約は掛けていない。探索は 1 式あたり 2.1 分以内",
+     "source": "drawn"
+    }
+   },
+   {
+    "id": "s08",
+    "name": "補正した式に係数を合わせ直すと、外れは 100 分の 1 になり、5 つの係数は真の値の 3% 以内に戻る",
+    "props": {
+     "kind": "slide",
+     "layout": "figure_text",
+     "minutes": 1.5,
+     "says": "量"
+    }
+   },
+   {
+    "id": "s08_t1",
+    "name": "測定との外れ（RMSE）は **2.07 g/L から 0.017 g/L に下がる**",
+    "props": {
+     "kind": "text",
+     "role": "内容"
+    }
+   },
+   {
+    "id": "s08_t2",
+    "name": "5 つの係数は、**どれも真の値との差が 3% 以内**",
+    "props": {
+     "kind": "text",
+     "role": "内容"
+    }
+   },
+   {
+    "id": "s08_t3",
+    "name": "手元の再現では探索はせず、**見つかった式の形に係数だけ**を合わせた",
+    "props": {
+     "kind": "text",
+     "role": "内容"
+    }
+   },
+   {
+    "id": "f08",
+    "name": "生物量と基質濃度の経時変化：測定値と補正式による再現",
+    "props": {
+     "kind": "figure",
+     "figure_type": "グラフ",
+     "image": "figures/s_hy.png",
+     "caption": "手元での再現計算",
+     "source": "drawn"
+    }
+   },
+   {
+    "id": "s09",
+    "name": "雑音を 10 倍、測定を 4 分の 1 にしても式の形は同じで、係数の幅が広がるだけ",
+    "props": {
+     "kind": "slide",
+     "layout": "figure_text",
+     "minutes": 1.5,
+     "says": "比較"
+    }
+   },
+   {
+    "id": "s09_t1",
+    "name": "見つかる**式の形は 2 つの条件で同じ**",
+    "props": {
+     "kind": "text",
+     "role": "内容"
+    }
+   },
+   {
+    "id": "s09_t2",
+    "name": "係数を締めるのは**追加の実験**（実験計画 MBDoE）の役目",
+    "props": {
+     "kind": "text",
+     "role": "内容"
+    }
+   },
+   {
+    "id": "s09_t3",
+    "name": "手元の再現では **θ₂ と γ が定まりにくかった**",
+    "props": {
+     "kind": "text",
+     "role": "内容"
+    }
+   },
+   {
+    "id": "f09",
+    "name": "測定雑音・測定間隔の違いによる補正式の当てはまりと 95% 区間",
+    "props": {
+     "kind": "figure",
+     "figure_type": "グラフ",
+     "image": "figures/s_noise.png",
+     "caption": "左: 雑音 0.02 g/L・30 分おき　右: 雑音 0.2 g/L・2 時間おき",
+     "source": "drawn"
+    }
+   },
+   {
+    "id": "ch05",
+    "name": "事例 2: ウレタンの反応",
+    "props": {
+     "kind": "chapter",
+     "section": "事例 2: ウレタンの反応"
+    }
+   },
+   {
+    "id": "s10",
+    "name": "知らなかった逆反応と、その速さの温度依存まで式で見つかった",
+    "props": {
+     "kind": "slide",
+     "layout": "figure_text",
+     "minutes": 1.5,
+     "says": "構造"
+    }
+   },
+   {
+    "id": "s10_t1",
+    "name": "**1 回目の探索:** C に +αC_D、D に −αC_D が同じ係数で出る。**D が分解して C に戻る**と読める",
+    "props": {
+     "kind": "text",
+     "role": "内容"
+    }
+   },
+   {
+    "id": "s10_t2",
+    "name": "**2 回目の探索:** α を変数に足すと α = β·exp(−γ/T) が出る。**逆反応の速度定数**（アレニウス式）にあたる",
+    "props": {
+     "kind": "text",
+     "role": "内容"
+    }
+   },
+   {
+    "id": "f10",
+    "name": "反応の網",
+    "props": {
+     "kind": "figure",
+     "figure_type": "ダイアグラム",
+     "image": "figures/reaction.png",
+     "caption": "手元の物理モデルは 3 つとも一方向",
+     "source": "drawn"
+    }
+   },
+   {
+    "id": "ch06",
+    "name": "部品の効き目",
+    "props": {
+     "kind": "chapter",
+     "section": "部品の効き目"
+    }
+   },
+   {
+    "id": "s11",
+    "name": "物理の部品を外すと、同じデータでも読める式にならない",
+    "props": {
+     "kind": "slide",
+     "layout": "figure_only",
+     "minutes": 1.5,
+     "says": "比較"
+    }
+   },
+   {
+    "id": "f11",
+    "name": "物理モデルの部品の有無による探索結果の比較",
+    "props": {
+     "kind": "figure",
+     "figure_type": "表",
+     "part": "axis_table",
+     "data": {
+      "label_head": "",
+      "cols": [
+       "部品なし（測った変数と関数だけ）",
+       "部品あり（HyMech）"
+      ],
+      "rows": [
+       {
+        "label": "パン酵母",
+        "cells": [
+         "合うが、入れ子の長い式。範囲の外で外れる",
+         "真のモデルと同じ形の 3 項"
+        ]
+       },
+       {
+        "label": "ウレタン",
+        "cells": [
+         "収束せず、式が得られない",
+         "逆反応と温度依存を言い当てる"
+        ]
+       }
+      ],
+      "rules": "three",
+      "widths": [
+       0.16,
+       0.44,
+       0.4
+      ],
+      "hl_col": 1
+     },
+     "caption": "どちらも同じデータ・同じ探索の設定",
+     "source": "drawn"
+    }
+   },
+   {
+    "id": "ch07",
+    "name": "まとめ",
+    "props": {
+     "kind": "chapter",
+     "section": "まとめ"
+    }
+   },
+   {
+    "id": "s12",
+    "name": "物理の部品を候補に入れる考え方を、私たちの式探しの道具に足す",
+    "props": {
+     "kind": "slide",
+     "layout": "summary",
+     "minutes": 1.5,
+     "says": "結論",
+     "side": [
+      "限界",
+      "次の一手"
+     ]
+    }
+   },
+   {
+    "id": "s12_t1",
+    "name": "**ずれの原因が式で読める**足された項が、次に何を調べるかになる",
+    "props": {
+     "kind": "text",
+     "role": "内容"
+    }
+   },
+   {
+    "id": "s12_t2",
+    "name": "**少ないデータで効く**2 バッチ・雑音 10 倍でも同じ形",
+    "props": {
+     "kind": "text",
+     "role": "内容"
+    }
+   },
+   {
+    "id": "s12_t3",
+    "name": "**取り込みは軽い**中身は公開の部品の組み合わせで、考え方だけを足せる",
+    "props": {
+     "kind": "text",
+     "role": "内容"
+    }
+   },
+   {
+    "id": "s12_t4",
+    "name": "模擬データ 2 例だけ。真のモデルが部品で書ける場合に限る",
+    "props": {
+     "kind": "text",
+     "role": "内容",
+     "column": 0
+    }
+   },
+   {
+    "id": "s12_t5",
+    "name": "候補の作り方と探索の設定は、まだ人が決める",
+    "props": {
+     "kind": "text",
+     "role": "内容",
+     "column": 0
+    }
+   },
+   {
+    "id": "s12_t6",
+    "name": "スラスターでも同じやり方を試す",
+    "props": {
+     "kind": "text",
+     "role": "内容",
+     "column": 1
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "c_question_claim",
+    "rel": "contains",
+    "from": "question",
+    "to": "claim"
+   },
+   {
+    "id": "c_claim_p1",
+    "rel": "contains",
+    "from": "claim",
+    "to": "p1"
+   },
+   {
+    "id": "c_p1_e1",
+    "rel": "contains",
+    "from": "p1",
+    "to": "e1"
+   },
+   {
+    "id": "c_claim_p2",
+    "rel": "contains",
+    "from": "claim",
+    "to": "p2"
+   },
+   {
+    "id": "c_p2_e2",
+    "rel": "contains",
+    "from": "p2",
+    "to": "e2"
+   },
+   {
+    "id": "c_claim_p3",
+    "rel": "contains",
+    "from": "claim",
+    "to": "p3"
+   },
+   {
+    "id": "c_p3_e3",
+    "rel": "contains",
+    "from": "p3",
+    "to": "e3"
+   },
+   {
+    "id": "c_ch00",
+    "rel": "contains",
+    "from": "deck",
+    "to": "ch00"
+   },
+   {
+    "id": "c_s01",
+    "rel": "contains",
+    "from": "ch00",
+    "to": "s01"
+   },
+   {
+    "id": "c_s01_t1",
+    "rel": "contains",
+    "from": "s01",
+    "to": "s01_t1"
+   },
+   {
+    "id": "c_ch01",
+    "rel": "contains",
+    "from": "deck",
+    "to": "ch01"
+   },
+   {
+    "id": "c_s02",
+    "rel": "contains",
+    "from": "ch01",
+    "to": "s02"
+   },
+   {
+    "id": "c_s02_t1",
+    "rel": "contains",
+    "from": "s02",
+    "to": "s02_t1"
+   },
+   {
+    "id": "c_s02_t2",
+    "rel": "contains",
+    "from": "s02",
+    "to": "s02_t2"
+   },
+   {
+    "id": "c_s02_t3",
+    "rel": "contains",
+    "from": "s02",
+    "to": "s02_t3"
+   },
+   {
+    "id": "c_f02",
+    "rel": "contains",
+    "from": "s02",
+    "to": "f02"
+   },
+   {
+    "id": "c_ch02",
+    "rel": "contains",
+    "from": "deck",
+    "to": "ch02"
+   },
+   {
+    "id": "c_s03",
+    "rel": "contains",
+    "from": "ch02",
+    "to": "s03"
+   },
+   {
+    "id": "c_f03",
+    "rel": "contains",
+    "from": "s03",
+    "to": "f03"
+   },
+   {
+    "id": "c_ch03",
+    "rel": "contains",
+    "from": "deck",
+    "to": "ch03"
+   },
+   {
+    "id": "c_s04",
+    "rel": "contains",
+    "from": "ch03",
+    "to": "s04"
+   },
+   {
+    "id": "c_s04_t1",
+    "rel": "contains",
+    "from": "s04",
+    "to": "s04_t1"
+   },
+   {
+    "id": "c_s04_t2",
+    "rel": "contains",
+    "from": "s04",
+    "to": "s04_t2"
+   },
+   {
+    "id": "c_f04",
+    "rel": "contains",
+    "from": "s04",
+    "to": "f04"
+   },
+   {
+    "id": "c_s05",
+    "rel": "contains",
+    "from": "ch03",
+    "to": "s05"
+   },
+   {
+    "id": "c_s05_t1",
+    "rel": "contains",
+    "from": "s05",
+    "to": "s05_t1"
+   },
+   {
+    "id": "c_s05_t2",
+    "rel": "contains",
+    "from": "s05",
+    "to": "s05_t2"
+   },
+   {
+    "id": "c_f05",
+    "rel": "contains",
+    "from": "s05",
+    "to": "f05"
+   },
+   {
+    "id": "c_ch04",
+    "rel": "contains",
+    "from": "deck",
+    "to": "ch04"
+   },
+   {
+    "id": "c_s06",
+    "rel": "contains",
+    "from": "ch04",
+    "to": "s06"
+   },
+   {
+    "id": "c_s06_t1",
+    "rel": "contains",
+    "from": "s06",
+    "to": "s06_t1"
+   },
+   {
+    "id": "c_s06_t2",
+    "rel": "contains",
+    "from": "s06",
+    "to": "s06_t2"
+   },
+   {
+    "id": "c_f06",
+    "rel": "contains",
+    "from": "s06",
+    "to": "f06"
+   },
+   {
+    "id": "c_s07",
+    "rel": "contains",
+    "from": "ch04",
+    "to": "s07"
+   },
+   {
+    "id": "c_f07",
+    "rel": "contains",
+    "from": "s07",
+    "to": "f07"
+   },
+   {
+    "id": "c_s08",
+    "rel": "contains",
+    "from": "ch04",
+    "to": "s08"
+   },
+   {
+    "id": "c_s08_t1",
+    "rel": "contains",
+    "from": "s08",
+    "to": "s08_t1"
+   },
+   {
+    "id": "c_s08_t2",
+    "rel": "contains",
+    "from": "s08",
+    "to": "s08_t2"
+   },
+   {
+    "id": "c_s08_t3",
+    "rel": "contains",
+    "from": "s08",
+    "to": "s08_t3"
+   },
+   {
+    "id": "c_f08",
+    "rel": "contains",
+    "from": "s08",
+    "to": "f08"
+   },
+   {
+    "id": "c_s09",
+    "rel": "contains",
+    "from": "ch04",
+    "to": "s09"
+   },
+   {
+    "id": "c_s09_t1",
+    "rel": "contains",
+    "from": "s09",
+    "to": "s09_t1"
+   },
+   {
+    "id": "c_s09_t2",
+    "rel": "contains",
+    "from": "s09",
+    "to": "s09_t2"
+   },
+   {
+    "id": "c_s09_t3",
+    "rel": "contains",
+    "from": "s09",
+    "to": "s09_t3"
+   },
+   {
+    "id": "c_f09",
+    "rel": "contains",
+    "from": "s09",
+    "to": "f09"
+   },
+   {
+    "id": "c_ch05",
+    "rel": "contains",
+    "from": "deck",
+    "to": "ch05"
+   },
+   {
+    "id": "c_s10",
+    "rel": "contains",
+    "from": "ch05",
+    "to": "s10"
+   },
+   {
+    "id": "c_s10_t1",
+    "rel": "contains",
+    "from": "s10",
+    "to": "s10_t1"
+   },
+   {
+    "id": "c_s10_t2",
+    "rel": "contains",
+    "from": "s10",
+    "to": "s10_t2"
+   },
+   {
+    "id": "c_f10",
+    "rel": "contains",
+    "from": "s10",
+    "to": "f10"
+   },
+   {
+    "id": "c_ch06",
+    "rel": "contains",
+    "from": "deck",
+    "to": "ch06"
+   },
+   {
+    "id": "c_s11",
+    "rel": "contains",
+    "from": "ch06",
+    "to": "s11"
+   },
+   {
+    "id": "c_f11",
+    "rel": "contains",
+    "from": "s11",
+    "to": "f11"
+   },
+   {
+    "id": "c_ch07",
+    "rel": "contains",
+    "from": "deck",
+    "to": "ch07"
+   },
+   {
+    "id": "c_s12",
+    "rel": "contains",
+    "from": "ch07",
+    "to": "s12"
+   },
+   {
+    "id": "c_s12_t1",
+    "rel": "contains",
+    "from": "s12",
+    "to": "s12_t1"
+   },
+   {
+    "id": "c_s12_t2",
+    "rel": "contains",
+    "from": "s12",
+    "to": "s12_t2"
+   },
+   {
+    "id": "c_s12_t3",
+    "rel": "contains",
+    "from": "s12",
+    "to": "s12_t3"
+   },
+   {
+    "id": "c_s12_t4",
+    "rel": "contains",
+    "from": "s12",
+    "to": "s12_t4"
+   },
+   {
+    "id": "c_s12_t5",
+    "rel": "contains",
+    "from": "s12",
+    "to": "s12_t5"
+   },
+   {
+    "id": "c_s12_t6",
+    "rel": "contains",
+    "from": "s12",
+    "to": "s12_t6"
+   },
+   {
+    "id": "f_e1_s03",
+    "rel": "traces",
+    "from": "e1",
+    "to": "s03"
+   },
+   {
+    "id": "f_e2_s05",
+    "rel": "traces",
+    "from": "e2",
+    "to": "s05"
+   },
+   {
+    "id": "f_e3_s08",
+    "rel": "traces",
+    "from": "e3",
+    "to": "s08"
+   }
+  ]
+ },
+ "diagrams": [
+  {
+   "meta": {
+    "id": "logic_tree",
+    "title": "構成ツリー",
+    "caption": "主張 → 柱 → 根拠 → 要素（段1）。要素は ▸ で開く。破線の箱は AI の提案（残せば採用・消せば却下）。副ラベルは使っているスライドの番号",
+    "projection": "flat",
+    "theme": "mono-light",
+    "grid": 20
+   },
+   "layers": [
+    {
+     "id": "main",
+     "label": "Main",
+     "z": 0,
+     "elevation": 0
+    }
+   ],
+   "groups": [],
+   "nodes": [
+    {
+     "id": "question",
+     "entityId": "question",
+     "sublabel": "問い（主張はこの問いへの答え）"
+    },
+    {
+     "id": "claim",
+     "entityId": "claim",
+     "style": {
+      "bold": true
+     }
+    },
+    {
+     "id": "p1",
+     "entityId": "p1",
+     "style": {
+      "bold": true
+     }
+    },
+    {
+     "id": "e1",
+     "entityId": "e1",
+     "sublabel": "→ #4"
+    },
+    {
+     "id": "p2",
+     "entityId": "p2",
+     "style": {
+      "bold": true
+     }
+    },
+    {
+     "id": "e2",
+     "entityId": "e2",
+     "sublabel": "→ #8"
+    },
+    {
+     "id": "p3",
+     "entityId": "p3",
+     "style": {
+      "bold": true
+     }
+    },
+    {
+     "id": "e3",
+     "entityId": "e3",
+     "sublabel": "→ #10"
+    }
+   ],
+   "edges": [],
+   "select": {
+    "roots": [
+     "question"
+    ],
+    "rels": [
+     "contains"
+    ],
+    "depth": 3,
+    "expanded": []
+   },
+   "layout": {
+    "algorithm": "tree",
+    "direction": "TB",
+    "hierarchyRel": "contains",
+    "node": {
+     "w": 300,
+     "h": 50,
+     "wrap": true
+    }
+   }
+  },
+  {
+   "meta": {
+    "id": "storyboard",
+    "title": "ストーリーボード",
+    "caption": "章を縦・スライドを横（段2）。1 枚 = 16:9 の縮小図（上の帯がアクションタイトル、中が言うこと・図）。枠の左上は番号・レイアウト・時間。［写真］［図］［グラフ］［表］は図の箱",
+    "projection": "flat",
+    "theme": "mono-light",
+    "grid": 20
+   },
+   "layers": [
+    {
+     "id": "main",
+     "label": "Main",
+     "z": 0,
+     "elevation": 0
+    }
+   ],
+   "groups": [
+    {
+     "id": "sb_s01",
+     "label": "#1 ①表紙 ・ 0.5 分",
+     "kind": "container",
+     "x": 300,
+     "y": 0,
+     "w": 640,
+     "h": 360,
+     "members": [
+      "sb_s01_bg",
+      "sb_s01_t",
+      "s01_t1"
+     ]
+    },
+    {
+     "id": "sb_s02",
+     "label": "#2 ④図＋説明 ・ 1.5 分",
+     "kind": "container",
+     "x": 300,
+     "y": 420,
+     "w": 640,
+     "h": 360,
+     "members": [
+      "sb_s02_bg",
+      "sb_s02_t",
+      "f02",
+      "s02_t1",
+      "s02_t2",
+      "s02_t3"
+     ]
+    },
+    {
+     "id": "sb_s03",
+     "label": "#3 ④図＋説明 ・ 1.5 分",
+     "kind": "container",
+     "x": 300,
+     "y": 840,
+     "w": 640,
+     "h": 360,
+     "members": [
+      "sb_s03_bg",
+      "sb_s03_t",
+      "f03",
+      "s03_t1",
+      "s03_t2"
+     ]
+    },
+    {
+     "id": "sb_s04",
+     "label": "#4 ④図＋説明 ・ 1.5 分",
+     "kind": "container",
+     "x": 300,
+     "y": 1260,
+     "w": 640,
+     "h": 360,
+     "members": [
+      "sb_s04_bg",
+      "sb_s04_t",
+      "f04",
+      "s04_t1",
+      "s04_t2",
+      "s04_t3"
+     ]
+    },
+    {
+     "id": "sb_s05",
+     "label": "#5 ⑤図のみ ・ 1.5 分",
+     "kind": "container",
+     "x": 980,
+     "y": 1260,
+     "w": 640,
+     "h": 360,
+     "members": [
+      "sb_s05_bg",
+      "sb_s05_t",
+      "f05"
+     ]
+    },
+    {
+     "id": "sb_s06",
+     "label": "#6 ⑤図のみ ・ 1.5 分",
+     "kind": "container",
+     "x": 300,
+     "y": 1680,
+     "w": 640,
+     "h": 360,
+     "members": [
+      "sb_s06_bg",
+      "sb_s06_t",
+      "f06"
+     ]
+    },
+    {
+     "id": "sb_s07",
+     "label": "#7 ④図＋説明 ・ 1.5 分",
+     "kind": "container",
+     "x": 300,
+     "y": 2100,
+     "w": 640,
+     "h": 360,
+     "members": [
+      "sb_s07_bg",
+      "sb_s07_t",
+      "f07",
+      "s07_t1",
+      "s07_t2"
+     ]
+    },
+    {
+     "id": "sb_s08",
+     "label": "#8 ④図＋説明 ・ 1.5 分",
+     "kind": "container",
+     "x": 300,
+     "y": 2520,
+     "w": 640,
+     "h": 360,
+     "members": [
+      "sb_s08_bg",
+      "sb_s08_t",
+      "f08",
+      "s08_t1",
+      "s08_t2"
+     ]
+    },
+    {
+     "id": "sb_s09",
+     "label": "#9 ④図＋説明 ・ 1.5 分",
+     "kind": "container",
+     "x": 980,
+     "y": 2520,
+     "w": 640,
+     "h": 360,
+     "members": [
+      "sb_s09_bg",
+      "sb_s09_t",
+      "f09",
+      "s09_t1",
+      "s09_t2",
+      "s09_t3"
+     ]
+    },
+    {
+     "id": "sb_s10",
+     "label": "#10 ④図＋説明 ・ 1.5 分",
+     "kind": "container",
+     "x": 1660,
+     "y": 2520,
+     "w": 640,
+     "h": 360,
+     "members": [
+      "sb_s10_bg",
+      "sb_s10_t",
+      "f10",
+      "s10_t1",
+      "s10_t2"
+     ]
+    },
+    {
+     "id": "sb_s11",
+     "label": "#11 ⑦まとめ・行動喚起 ・ 1.5 分",
+     "kind": "container",
+     "x": 300,
+     "y": 2940,
+     "w": 640,
+     "h": 360,
+     "members": [
+      "sb_s11_bg",
+      "sb_s11_t",
+      "s11_t1",
+      "s11_t2",
+      "s11_t3"
+     ]
+    },
+    {
+     "id": "sb_s12",
+     "label": "#12 ⑦まとめ・行動喚起 ・ 1.5 分",
+     "kind": "container",
+     "x": 300,
+     "y": 3360,
+     "w": 640,
+     "h": 360,
+     "members": [
+      "sb_s12_bg",
+      "sb_s12_t",
+      "s12_t1",
+      "s12_t2",
+      "s12_t3"
+     ]
+    },
+    {
+     "id": "sb_s13",
+     "label": "#13 ⑤図のみ ・ 1.5 分",
+     "kind": "container",
+     "x": 300,
+     "y": 3780,
+     "w": 640,
+     "h": 360,
+     "members": [
+      "sb_s13_bg",
+      "sb_s13_t",
+      "f13"
+     ]
+    }
+   ],
+   "nodes": [
+    {
+     "id": "ch00",
+     "entityId": "ch00",
+     "type": "text",
+     "x": 0,
+     "y": 0,
+     "w": 260,
+     "h": 360,
+     "layer": "main",
+     "style": {
+      "bold": true,
+      "fontSize": 40
+     },
+     "sublabel": "表紙 ・ 0.5 分"
+    },
+    {
+     "id": "sb_s01_bg",
+     "type": "rect",
+     "x": 301,
+     "y": 1,
+     "w": 638,
+     "h": 358,
+     "layer": "main",
+     "style": {
+      "fontSize": 11,
+      "fill": "#ffffff",
+      "stroke": "#ffffff"
+     },
+     "label": ""
+    },
+    {
+     "id": "sb_s01_t",
+     "type": "text",
+     "x": 316,
+     "y": 110,
+     "w": 608,
+     "h": 72,
+     "layer": "main",
+     "style": {
+      "fontSize": 30,
+      "bold": true
+     },
+     "entityId": "s01"
+    },
+    {
+     "id": "s01_t1",
+     "type": "text",
+     "x": 316,
+     "y": 200,
+     "w": 608,
+     "h": 64,
+     "layer": "main",
+     "style": {
+      "fontSize": 16
+     },
+     "entityId": "s01_t1"
+    },
+    {
+     "id": "ch01",
+     "entityId": "ch01",
+     "type": "text",
+     "x": 0,
+     "y": 420,
+     "w": 260,
+     "h": 360,
+     "layer": "main",
+     "style": {
+      "bold": true,
+      "fontSize": 40
+     },
+     "sublabel": "概要 ・ 1.5 分"
+    },
+    {
+     "id": "sb_s02_bg",
+     "type": "rect",
+     "x": 301,
+     "y": 421,
+     "w": 638,
+     "h": 358,
+     "layer": "main",
+     "style": {
+      "fontSize": 11,
+      "fill": "#ffffff",
+      "stroke": "#ffffff"
+     },
+     "label": ""
+    },
+    {
+     "id": "sb_s02_t",
+     "type": "text",
+     "x": 316,
+     "y": 444,
+     "w": 608,
+     "h": 60,
+     "layer": "main",
+     "style": {
+      "fontSize": 20,
+      "bold": true
+     },
+     "entityId": "s02"
+    },
+    {
+     "id": "f02",
+     "type": "rect",
+     "x": 316,
+     "y": 510,
+     "w": 376,
+     "h": 254,
+     "layer": "main",
+     "style": {
+      "fontSize": 16,
+      "dash": "6 4",
+      "fill": "#eef1f5"
+     },
+     "entityId": "f02",
+     "sublabel": "［イラスト］"
+    },
+    {
+     "id": "s02_t1",
+     "type": "text",
+     "x": 708,
+     "y": 510,
+     "w": 215,
+     "h": 64,
+     "layer": "main",
+     "style": {
+      "fontSize": 16
+     },
+     "entityId": "s02_t1"
+    },
+    {
+     "id": "s02_t2",
+     "type": "text",
+     "x": 708,
+     "y": 582,
+     "w": 215,
+     "h": 64,
+     "layer": "main",
+     "style": {
+      "fontSize": 16
+     },
+     "entityId": "s02_t2"
+    },
+    {
+     "id": "s02_t3",
+     "type": "text",
+     "x": 708,
+     "y": 654,
+     "w": 215,
+     "h": 64,
+     "layer": "main",
+     "style": {
+      "fontSize": 16
+     },
+     "entityId": "s02_t3"
+    },
+    {
+     "id": "ch02",
+     "entityId": "ch02",
+     "type": "text",
+     "x": 0,
+     "y": 840,
+     "w": 260,
+     "h": 360,
+     "layer": "main",
+     "style": {
+      "bold": true,
+      "fontSize": 40
+     },
+     "sublabel": "検証の考え方 ・ 1.5 分"
+    },
+    {
+     "id": "sb_s03_bg",
+     "type": "rect",
+     "x": 301,
+     "y": 841,
+     "w": 638,
+     "h": 358,
+     "layer": "main",
+     "style": {
+      "fontSize": 11,
+      "fill": "#ffffff",
+      "stroke": "#ffffff"
+     },
+     "label": ""
+    },
+    {
+     "id": "sb_s03_t",
+     "type": "text",
+     "x": 316,
+     "y": 864,
+     "w": 608,
+     "h": 60,
+     "layer": "main",
+     "style": {
+      "fontSize": 20,
+      "bold": true
+     },
+     "entityId": "s03"
+    },
+    {
+     "id": "f03",
+     "type": "rect",
+     "x": 316,
+     "y": 930,
+     "w": 376,
+     "h": 254,
+     "layer": "main",
+     "style": {
+      "fontSize": 16,
+      "dash": "6 4",
+      "fill": "#eef1f5"
+     },
+     "entityId": "f03",
+     "sublabel": "［図］"
+    },
+    {
+     "id": "s03_t1",
+     "type": "text",
+     "x": 708,
+     "y": 930,
+     "w": 215,
+     "h": 64,
+     "layer": "main",
+     "style": {
+      "fontSize": 16
+     },
+     "entityId": "s03_t1"
+    },
+    {
+     "id": "s03_t2",
+     "type": "text",
+     "x": 708,
+     "y": 1002,
+     "w": 215,
+     "h": 64,
+     "layer": "main",
+     "style": {
+      "fontSize": 16
+     },
+     "entityId": "s03_t2"
+    },
+    {
+     "id": "ch03",
+     "entityId": "ch03",
+     "type": "text",
+     "x": 0,
+     "y": 1260,
+     "w": 260,
+     "h": 360,
+     "layer": "main",
+     "style": {
+      "bold": true,
+      "fontSize": 40
+     },
+     "sublabel": "効率特性と比較モデル ・ 3 分"
+    },
+    {
+     "id": "sb_s04_bg",
+     "type": "rect",
+     "x": 301,
+     "y": 1261,
+     "w": 638,
+     "h": 358,
+     "layer": "main",
+     "style": {
+      "fontSize": 11,
+      "fill": "#ffffff",
+      "stroke": "#ffffff"
+     },
+     "label": ""
+    },
+    {
+     "id": "sb_s04_t",
+     "type": "text",
+     "x": 316,
+     "y": 1284,
+     "w": 608,
+     "h": 60,
+     "layer": "main",
+     "style": {
+      "fontSize": 20,
+      "bold": true
+     },
+     "entityId": "s04"
+    },
+    {
+     "id": "f04",
+     "type": "rect",
+     "x": 316,
+     "y": 1350,
+     "w": 376,
+     "h": 254,
+     "layer": "main",
+     "style": {
+      "fontSize": 16,
+      "dash": "6 4",
+      "fill": "#eef1f5"
+     },
+     "entityId": "f04",
+     "sublabel": "［グラフ］"
+    },
+    {
+     "id": "s04_t1",
+     "type": "text",
+     "x": 708,
+     "y": 1350,
+     "w": 215,
+     "h": 64,
+     "layer": "main",
+     "style": {
+      "fontSize": 16
+     },
+     "entityId": "s04_t1"
+    },
+    {
+     "id": "s04_t2",
+     "type": "text",
+     "x": 708,
+     "y": 1422,
+     "w": 215,
+     "h": 64,
+     "layer": "main",
+     "style": {
+      "fontSize": 16
+     },
+     "entityId": "s04_t2"
+    },
+    {
+     "id": "s04_t3",
+     "type": "text",
+     "x": 708,
+     "y": 1494,
+     "w": 215,
+     "h": 64,
+     "layer": "main",
+     "style": {
+      "fontSize": 16
+     },
+     "entityId": "s04_t3"
+    },
+    {
+     "id": "sb_s05_bg",
+     "type": "rect",
+     "x": 981,
+     "y": 1261,
+     "w": 638,
+     "h": 358,
+     "layer": "main",
+     "style": {
+      "fontSize": 11,
+      "fill": "#ffffff",
+      "stroke": "#ffffff"
+     },
+     "label": ""
+    },
+    {
+     "id": "sb_s05_t",
+     "type": "text",
+     "x": 996,
+     "y": 1284,
+     "w": 608,
+     "h": 60,
+     "layer": "main",
+     "style": {
+      "fontSize": 20,
+      "bold": true
+     },
+     "entityId": "s05"
+    },
+    {
+     "id": "f05",
+     "type": "rect",
+     "x": 996,
+     "y": 1350,
+     "w": 608,
+     "h": 254,
+     "layer": "main",
+     "style": {
+      "fontSize": 16,
+      "dash": "6 4",
+      "fill": "#eef1f5"
+     },
+     "entityId": "f05",
+     "sublabel": "［表］"
+    },
+    {
+     "id": "ch04",
+     "entityId": "ch04",
+     "type": "text",
+     "x": 0,
+     "y": 1680,
+     "w": 260,
+     "h": 360,
+     "layer": "main",
+     "style": {
+      "bold": true,
+      "fontSize": 40
+     },
+     "sublabel": "Sandia 式の構造 ・ 1.5 分"
+    },
+    {
+     "id": "sb_s06_bg",
+     "type": "rect",
+     "x": 301,
+     "y": 1681,
+     "w": 638,
+     "h": 358,
+     "layer": "main",
+     "style": {
+      "fontSize": 11,
+      "fill": "#ffffff",
+      "stroke": "#ffffff"
+     },
+     "label": ""
+    },
+    {
+     "id": "sb_s06_t",
+     "type": "text",
+     "x": 316,
+     "y": 1704,
+     "w": 608,
+     "h": 60,
+     "layer": "main",
+     "style": {
+      "fontSize": 20,
+      "bold": true
+     },
+     "entityId": "s06"
+    },
+    {
+     "id": "f06",
+     "type": "rect",
+     "x": 316,
+     "y": 1770,
+     "w": 608,
+     "h": 254,
+     "layer": "main",
+     "style": {
+      "fontSize": 16,
+      "dash": "6 4",
+      "fill": "#eef1f5"
+     },
+     "entityId": "f06",
+     "sublabel": "［表］"
+    },
+    {
+     "id": "ch05",
+     "entityId": "ch05",
+     "type": "text",
+     "x": 0,
+     "y": 2100,
+     "w": 260,
+     "h": 360,
+     "layer": "main",
+     "style": {
+      "bold": true,
+      "fontSize": 40
+     },
+     "sublabel": "係数の求め方 ・ 1.5 分"
+    },
+    {
+     "id": "sb_s07_bg",
+     "type": "rect",
+     "x": 301,
+     "y": 2101,
+     "w": 638,
+     "h": 358,
+     "layer": "main",
+     "style": {
+      "fontSize": 11,
+      "fill": "#ffffff",
+      "stroke": "#ffffff"
+     },
+     "label": ""
+    },
+    {
+     "id": "sb_s07_t",
+     "type": "text",
+     "x": 316,
+     "y": 2124,
+     "w": 608,
+     "h": 60,
+     "layer": "main",
+     "style": {
+      "fontSize": 20,
+      "bold": true
+     },
+     "entityId": "s07"
+    },
+    {
+     "id": "f07",
+     "type": "rect",
+     "x": 316,
+     "y": 2190,
+     "w": 376,
+     "h": 254,
+     "layer": "main",
+     "style": {
+      "fontSize": 16,
+      "dash": "6 4",
+      "fill": "#eef1f5"
+     },
+     "entityId": "f07",
+     "sublabel": "［図］"
+    },
+    {
+     "id": "s07_t1",
+     "type": "text",
+     "x": 708,
+     "y": 2190,
+     "w": 215,
+     "h": 64,
+     "layer": "main",
+     "style": {
+      "fontSize": 16
+     },
+     "entityId": "s07_t1"
+    },
+    {
+     "id": "s07_t2",
+     "type": "text",
+     "x": 708,
+     "y": 2262,
+     "w": 215,
+     "h": 64,
+     "layer": "main",
+     "style": {
+      "fontSize": 16
+     },
+     "entityId": "s07_t2"
+    },
+    {
+     "id": "ch06",
+     "entityId": "ch06",
+     "type": "text",
+     "x": 0,
+     "y": 2520,
+     "w": 260,
+     "h": 360,
+     "layer": "main",
+     "style": {
+      "bold": true,
+      "fontSize": 40
+     },
+     "sublabel": "精度と発電量への影響 ・ 4.5 分"
+    },
+    {
+     "id": "sb_s08_bg",
+     "type": "rect",
+     "x": 301,
+     "y": 2521,
+     "w": 638,
+     "h": 358,
+     "layer": "main",
+     "style": {
+      "fontSize": 11,
+      "fill": "#ffffff",
+      "stroke": "#ffffff"
+     },
+     "label": ""
+    },
+    {
+     "id": "sb_s08_t",
+     "type": "text",
+     "x": 316,
+     "y": 2544,
+     "w": 608,
+     "h": 60,
+     "layer": "main",
+     "style": {
+      "fontSize": 20,
+      "bold": true
+     },
+     "entityId": "s08"
+    },
+    {
+     "id": "f08",
+     "type": "rect",
+     "x": 316,
+     "y": 2610,
+     "w": 376,
+     "h": 254,
+     "layer": "main",
+     "style": {
+      "fontSize": 16,
+      "dash": "6 4",
+      "fill": "#eef1f5"
+     },
+     "entityId": "f08",
+     "sublabel": "［グラフ］"
+    },
+    {
+     "id": "s08_t1",
+     "type": "text",
+     "x": 708,
+     "y": 2610,
+     "w": 215,
+     "h": 64,
+     "layer": "main",
+     "style": {
+      "fontSize": 16
+     },
+     "entityId": "s08_t1"
+    },
+    {
+     "id": "s08_t2",
+     "type": "text",
+     "x": 708,
+     "y": 2682,
+     "w": 215,
+     "h": 64,
+     "layer": "main",
+     "style": {
+      "fontSize": 16
+     },
+     "entityId": "s08_t2"
+    },
+    {
+     "id": "sb_s09_bg",
+     "type": "rect",
+     "x": 981,
+     "y": 2521,
+     "w": 638,
+     "h": 358,
+     "layer": "main",
+     "style": {
+      "fontSize": 11,
+      "fill": "#ffffff",
+      "stroke": "#ffffff"
+     },
+     "label": ""
+    },
+    {
+     "id": "sb_s09_t",
+     "type": "text",
+     "x": 996,
+     "y": 2544,
+     "w": 608,
+     "h": 60,
+     "layer": "main",
+     "style": {
+      "fontSize": 20,
+      "bold": true
+     },
+     "entityId": "s09"
+    },
+    {
+     "id": "f09",
+     "type": "rect",
+     "x": 996,
+     "y": 2610,
+     "w": 376,
+     "h": 254,
+     "layer": "main",
+     "style": {
+      "fontSize": 16,
+      "dash": "6 4",
+      "fill": "#eef1f5"
+     },
+     "entityId": "f09",
+     "sublabel": "［グラフ］"
+    },
+    {
+     "id": "s09_t1",
+     "type": "text",
+     "x": 1388,
+     "y": 2610,
+     "w": 215,
+     "h": 64,
+     "layer": "main",
+     "style": {
+      "fontSize": 16
+     },
+     "entityId": "s09_t1"
+    },
+    {
+     "id": "s09_t2",
+     "type": "text",
+     "x": 1388,
+     "y": 2682,
+     "w": 215,
+     "h": 64,
+     "layer": "main",
+     "style": {
+      "fontSize": 16
+     },
+     "entityId": "s09_t2"
+    },
+    {
+     "id": "s09_t3",
+     "type": "text",
+     "x": 1388,
+     "y": 2754,
+     "w": 215,
+     "h": 64,
+     "layer": "main",
+     "style": {
+      "fontSize": 16
+     },
+     "entityId": "s09_t3"
+    },
+    {
+     "id": "sb_s10_bg",
+     "type": "rect",
+     "x": 1661,
+     "y": 2521,
+     "w": 638,
+     "h": 358,
+     "layer": "main",
+     "style": {
+      "fontSize": 11,
+      "fill": "#ffffff",
+      "stroke": "#ffffff"
+     },
+     "label": ""
+    },
+    {
+     "id": "sb_s10_t",
+     "type": "text",
+     "x": 1676,
+     "y": 2544,
+     "w": 608,
+     "h": 60,
+     "layer": "main",
+     "style": {
+      "fontSize": 20,
+      "bold": true
+     },
+     "entityId": "s10"
+    },
+    {
+     "id": "f10",
+     "type": "rect",
+     "x": 1676,
+     "y": 2610,
+     "w": 376,
+     "h": 254,
+     "layer": "main",
+     "style": {
+      "fontSize": 16,
+      "dash": "6 4",
+      "fill": "#eef1f5"
+     },
+     "entityId": "f10",
+     "sublabel": "［グラフ］"
+    },
+    {
+     "id": "s10_t1",
+     "type": "text",
+     "x": 2068,
+     "y": 2610,
+     "w": 215,
+     "h": 64,
+     "layer": "main",
+     "style": {
+      "fontSize": 16
+     },
+     "entityId": "s10_t1"
+    },
+    {
+     "id": "s10_t2",
+     "type": "text",
+     "x": 2068,
+     "y": 2682,
+     "w": 215,
+     "h": 64,
+     "layer": "main",
+     "style": {
+      "fontSize": 16
+     },
+     "entityId": "s10_t2"
+    },
+    {
+     "id": "ch07",
+     "entityId": "ch07",
+     "type": "text",
+     "x": 0,
+     "y": 2940,
+     "w": 260,
+     "h": 360,
+     "layer": "main",
+     "style": {
+      "bold": true,
+      "fontSize": 40
+     },
+     "sublabel": "考察 ・ 1.5 分"
+    },
+    {
+     "id": "sb_s11_bg",
+     "type": "rect",
+     "x": 301,
+     "y": 2941,
+     "w": 638,
+     "h": 358,
+     "layer": "main",
+     "style": {
+      "fontSize": 11,
+      "fill": "#ffffff",
+      "stroke": "#ffffff"
+     },
+     "label": ""
+    },
+    {
+     "id": "sb_s11_t",
+     "type": "text",
+     "x": 316,
+     "y": 2964,
+     "w": 608,
+     "h": 60,
+     "layer": "main",
+     "style": {
+      "fontSize": 20,
+      "bold": true
+     },
+     "entityId": "s11"
+    },
+    {
+     "id": "s11_t1",
+     "type": "text",
+     "x": 316,
+     "y": 3030,
+     "w": 608,
+     "h": 64,
+     "layer": "main",
+     "style": {
+      "fontSize": 16
+     },
+     "entityId": "s11_t1"
+    },
+    {
+     "id": "s11_t2",
+     "type": "text",
+     "x": 316,
+     "y": 3102,
+     "w": 608,
+     "h": 64,
+     "layer": "main",
+     "style": {
+      "fontSize": 16
+     },
+     "entityId": "s11_t2"
+    },
+    {
+     "id": "s11_t3",
+     "type": "text",
+     "x": 316,
+     "y": 3174,
+     "w": 608,
+     "h": 64,
+     "layer": "main",
+     "style": {
+      "fontSize": 16
+     },
+     "entityId": "s11_t3"
+    },
+    {
+     "id": "ch08",
+     "entityId": "ch08",
+     "type": "text",
+     "x": 0,
+     "y": 3360,
+     "w": 260,
+     "h": 360,
+     "layer": "main",
+     "style": {
+      "bold": true,
+      "fontSize": 40
+     },
+     "sublabel": "まとめ ・ 1.5 分"
+    },
+    {
+     "id": "sb_s12_bg",
+     "type": "rect",
+     "x": 301,
+     "y": 3361,
+     "w": 638,
+     "h": 358,
+     "layer": "main",
+     "style": {
+      "fontSize": 11,
+      "fill": "#ffffff",
+      "stroke": "#ffffff"
+     },
+     "label": ""
+    },
+    {
+     "id": "sb_s12_t",
+     "type": "text",
+     "x": 316,
+     "y": 3384,
+     "w": 608,
+     "h": 60,
+     "layer": "main",
+     "style": {
+      "fontSize": 20,
+      "bold": true
+     },
+     "entityId": "s12"
+    },
+    {
+     "id": "s12_t1",
+     "type": "text",
+     "x": 316,
+     "y": 3450,
+     "w": 608,
+     "h": 64,
+     "layer": "main",
+     "style": {
+      "fontSize": 16
+     },
+     "entityId": "s12_t1"
+    },
+    {
+     "id": "s12_t2",
+     "type": "text",
+     "x": 316,
+     "y": 3522,
+     "w": 608,
+     "h": 64,
+     "layer": "main",
+     "style": {
+      "fontSize": 16
+     },
+     "entityId": "s12_t2"
+    },
+    {
+     "id": "s12_t3",
+     "type": "text",
+     "x": 316,
+     "y": 3594,
+     "w": 608,
+     "h": 64,
+     "layer": "main",
+     "style": {
+      "fontSize": 16
+     },
+     "entityId": "s12_t3"
+    },
+    {
+     "id": "ch09",
+     "entityId": "ch09",
+     "type": "text",
+     "x": 0,
+     "y": 3780,
+     "w": 260,
+     "h": 360,
+     "layer": "main",
+     "style": {
+      "bold": true,
+      "fontSize": 40
+     },
+     "sublabel": "参考資料 ・ 1.5 分"
+    },
+    {
+     "id": "sb_s13_bg",
+     "type": "rect",
+     "x": 301,
+     "y": 3781,
+     "w": 638,
+     "h": 358,
+     "layer": "main",
+     "style": {
+      "fontSize": 11,
+      "fill": "#ffffff",
+      "stroke": "#ffffff"
+     },
+     "label": ""
+    },
+    {
+     "id": "sb_s13_t",
+     "type": "text",
+     "x": 316,
+     "y": 3804,
+     "w": 608,
+     "h": 60,
+     "layer": "main",
+     "style": {
+      "fontSize": 20,
+      "bold": true
+     },
+     "entityId": "s13"
+    },
+    {
+     "id": "f13",
+     "type": "rect",
+     "x": 316,
+     "y": 3870,
+     "w": 608,
+     "h": 254,
+     "layer": "main",
+     "style": {
+      "fontSize": 16,
+      "dash": "6 4",
+      "fill": "#eef1f5"
+     },
+     "entityId": "f13",
+     "sublabel": "［表］"
+    }
+   ],
+   "edges": []
+  }
+ ]
+}

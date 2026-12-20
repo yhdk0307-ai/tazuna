@@ -268,13 +268,13 @@ class PaperView(unittest.TestCase):
             code, _, _ = build.build(TECH, out, config=None, log=quiet)
             self.assertIn(code, (0, 1))
             h = (out / "paper.html").read_text(encoding="utf-8")
-            self.assertIn('href="paper.html" aria-current="page">論文', h)
+            self.assertIn('href="paper.html" aria-current="page" title="論文"><i class="tz-ic" data-ic="paper"></i><span class="tz-t">論文', h)
             self.assertIn('id="tz-edit"', h)
             self.assertIn("1　", h.replace('<span class="no">1</span>', "1　"))
             self.assertIn("表 1：", h)
             self.assertIn("図 1：", h)
             self.assertIn('<span class="n">(1)</span>', h)
-            self.assertIn('href="paper.html">論文', (out / "review.html").read_text(encoding="utf-8"))
+            self.assertIn('href="paper.html" title="論文"><i class="tz-ic" data-ic="paper"></i><span class="tz-t">論文', (out / "review.html").read_text(encoding="utf-8"))
 
     def test_no_paper_view_for_talk(self):
         with tempfile.TemporaryDirectory() as t:

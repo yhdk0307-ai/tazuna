@@ -863,22 +863,7 @@ g[data-kind="edge"]:hover .de-elab-lift, g[data-kind="edge"].de-near .de-elab-li
 
 /* §110 地と光（全用途で 1 つ）: 灰の地に、上の中央から楕円の光。中央ほど明るく、端と下は少し沈む。
    2D（浮かぶパネルの図）と CAD（STL の舞台）が同じ変数を読むので、どちらかだけ変わることがない */
-:root {
-  --de-stage:   /* §113 光は手前から中央へ。§115 中央はほぼ白・周りは濃いグレーまで沈め、差をはっきりさせた（§114 では弱かった）。§116 光の広がりを大きく */
-    radial-gradient(85% 80% at 50% 46%, rgba(255, 255, 255, .95) 0%, rgba(255, 255, 255, .6) 50%, rgba(255, 255, 255, 0) 100%),
-    radial-gradient(28% 34% at 10% 16%, rgba(255, 255, 255, .5) 0%, rgba(255, 255, 255, 0) 100%),   /* §121 副光: 大見出し・左の欄の上 */
-    radial-gradient(26% 30% at 86% 30%, rgba(255, 255, 255, .45) 0%, rgba(255, 255, 255, 0) 100%),  /* §121 副光: 右の欄の上 */
-    radial-gradient(130% 120% at 50% 46%, rgba(0, 0, 0, 0) 55%, rgba(20, 24, 30, .5) 100%),
-    linear-gradient(180deg, #c3c6ca 0%, #a9adb3 100%);
-}
-:root[data-theme="dark"] {
-  --de-stage:
-    radial-gradient(85% 80% at 50% 46%, rgba(255, 255, 255, .2) 0%, rgba(255, 255, 255, .08) 50%, rgba(255, 255, 255, 0) 100%),
-    radial-gradient(28% 34% at 10% 16%, rgba(255, 255, 255, .08) 0%, rgba(255, 255, 255, 0) 100%),
-    radial-gradient(26% 30% at 86% 30%, rgba(255, 255, 255, .07) 0%, rgba(255, 255, 255, 0) 100%),
-    radial-gradient(130% 120% at 50% 46%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, .55) 100%),
-    linear-gradient(180deg, #1f2022 0%, #161718 100%);
-}
+/* §166 で無地に変更（--de-stage は灰のグラデーションだった。定義は末尾の §166） */
 .de-body.de-stl-on .de-stl-host { background: var(--de-stage); }
 /* §120 携帯（≤720px・浮かぶパネルではなく下のシート）でも 2D の地と光は同じ（--de-stage）。
    キャンバスは透明にし、方眼は消す。枠の面も PC と同じ明るい灰 */
@@ -1062,7 +1047,7 @@ g[data-kind="node"] .de-node-shape.de-imp-3:not(.de-selected) { stroke-width: 3.
 .de-memo-btn:hover { border-color: var(--de-ink); }
 .de-memo-btn[aria-pressed="true"] { background: var(--de-ink); color: var(--de-bg); border-color: var(--de-ink); }
 .de-memo-btn.wide { padding: 0 14px; white-space: nowrap; }
-.de-memo-btn.primary { background: var(--de-accent); border-color: var(--de-accent); color: #fff; font-weight: 600; }
+.de-memo-btn.primary { background: #1f4d3a; border-color: #1f4d3a; color: #fff; font-weight: 600; }   /* §166 明るい緑をやめ、差し色（acc）に */
 .de-memo-said { position: absolute; left: 50%; bottom: 68px; transform: translateX(-50%); z-index: 30; padding: 6px 12px; border-radius: 6px; background: var(--de-ink); color: var(--de-bg); font: 13px var(--de-font); max-width: 90%; }
 .de-memo-said:empty { display: none; }
 /* §163 選んだものの帯（描く場所の上に浮かぶ）と、道具の小さな選び窓 */
@@ -1111,4 +1096,95 @@ g[data-kind="node"] .de-node-shape.de-imp-3:not(.de-selected) { stroke-width: 3.
   .de-memo-ai { left: 6px; bottom: 6px; width: min(270px, 42%); padding: 6px; gap: 4px; }
   .de-memo-ai:has([data-role="memo-ai-yes"]:not([hidden])) :is(.de-memo-ai-hint, .de-memo-ai-say) { display: none; }
   .de-memo-ai textarea { font-size: 13px; }
+}
+
+/* ═══ §166 画面の型をそろえる（ダッシュボード・常駐レポートと同じ型）═══
+   ① 左ペインは反転色（暗い地・明るい字）。上のツールバー（§100）と L 字につながる。右のペインは明るいまま。
+   ② 2D の地は無地（--de-stage。§110〜§121 の灰のグラデーションをやめた）。 */
+:root { --de-stage: #ffffff; }
+:root[data-theme="dark"] { --de-stage: #1b1c1e; }
+:root:not([data-theme="dark"]) .de-body.de-float { --de-paper: #ffffff; }   /* §104 の灰（縁取り・札の地）も白に */
+:root:not([data-theme="dark"]) .de-body.de-float .de-group-shape:not([fill]) { fill: #eef0f1; fill-opacity: 1; }
+
+.de-sidebar {
+  --de-panel: #0e1a15; --de-bg: #0e1a15; --de-paper: #0e1a15; --de-fill: #14241d; --de-fill-alt: #1a2b24;
+  --de-ink: #dfe7e2; --de-line: #dfe7e2; --de-soft: #8fa39a; --de-muted: rgba(223, 231, 226, .30);
+  --de-grid: rgba(223, 231, 226, .13); --de-accent: #7fd1ae; --de-accent-soft: rgba(127, 209, 174, .14);
+  --de-shadow: rgba(0, 0, 0, .4);
+  background: #0e1a15; color: var(--de-ink); color-scheme: dark; }
+.de-sidebar .de-tab { letter-spacing: .24em; font-weight: 500; }
+.de-sidebar .de-tab.active { border-bottom-color: #7fd1ae; color: #dfe7e2; }
+.de-sidebar .de-hero-word { color: #dfe7e2; }
+.de-sidebar .de-hero-sub { color: #7fd1ae; }
+.de-sidebar .de-navrow:hover { background: rgba(223, 231, 226, .07); }
+.de-sidebar .de-navrow.current { background: rgba(127, 209, 174, .12); color: #fff; box-shadow: inset 3px 0 0 #7fd1ae; border-radius: 0 3px 3px 0; }
+.de-sidebar .de-navrow.current .de-folder-ic svg, .de-sidebar .de-navrow.current .de-entrydoor svg { stroke: #7fd1ae; }
+.de-sidebar .de-navrow.current .de-entcount { color: #7fd1ae; }
+.de-sidebar .de-chev:hover { background: rgba(223, 231, 226, .12); }
+.de-sidebar .de-entsearch { background: #14241d; color: #dfe7e2; border-color: rgba(223, 231, 226, .18); }
+.de-sidebar .de-entsearch::placeholder { color: #8fa39a; }
+.de-sidebar .de-btn, .de-sidebar .de-btn-mini, .de-sidebar .de-stl-add { background: transparent; color: #dfe7e2; border-color: rgba(223, 231, 226, .28); }
+.de-sidebar .de-btn:hover, .de-sidebar .de-btn-mini:hover, .de-sidebar .de-stl-add:hover { border-color: #7fd1ae; }
+.de-sidebar .de-btn.active { background: #1f4d3a; border-color: #7fd1ae; color: #fff; }
+.de-sidebar .de-btn:disabled:hover { border-color: rgba(223, 231, 226, .28); }
+.de-sidebar .de-btn-tour { color: #e8a273; }
+.de-sidebar .de-vsplit { background: rgba(223, 231, 226, .13); border-color: transparent; }
+.de-sidebar, .de-sidebar * { scrollbar-width: thin; scrollbar-color: rgba(223, 231, 226, .28) transparent; }
+.de-sidebar ::-webkit-scrollbar { width: 6px; height: 6px; background: transparent; }
+.de-sidebar ::-webkit-scrollbar-track { background: transparent; }
+.de-sidebar ::-webkit-scrollbar-thumb { background: rgba(223, 231, 226, .28); border-radius: 3px; }
+.de-sidebar ::-webkit-scrollbar-button { display: none; }
+
+/* §166 左上の「← 1 つ上へ」（URL の back=<URL> があるときだけ。図の履歴を戻す ← ボタンとは別） */
+.de-backlink { display: block; flex: 0 0 auto; padding: 12px 14px 10px; font: 500 12px/1 var(--de-font); letter-spacing: .22em; color: #7fd1ae; text-decoration: none; text-transform: uppercase;
+  border-bottom: 1px solid rgba(223, 231, 226, .13); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.de-backlink:hover { color: #fff; }
+
+@media (min-width: 721px) {
+  /* 浮かぶパネルでも左は反転色の固定ペイン（上のツールバーと L 字・右のペインは今までどおり浮かぶ） */
+  .de-body.de-float > .de-sidebar { left: 0 !important; top: 0 !important; background: #0e1a15; border: 0; filter: none; box-shadow: none; border-radius: 0; text-shadow: none; }
+  .de-body.de-float > .de-sidebar:not(.de-float-min) { height: 100% !important; }
+  .de-body.de-float > .de-sidebar > :not(.de-lowarea):not(.de-floatedge) { --de-panel: #0e1a15; background: transparent; text-shadow: none; }
+  .de-body.de-float > .de-sidebar > .de-lowarea { --de-panel: #0e1a15; background: #0e1a15; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  :root[data-theme="dark"] .de-body.de-float > .de-sidebar > .de-lowarea { --de-panel: #0e1a15; }
+  .de-body.de-float > .de-sidebar .de-entsearch { background: #14241d; }
+  .de-body.de-float > .de-sidebar > .de-floathead { border-bottom-color: rgba(223, 231, 226, .13); }
+  .de-body.de-float > .de-sidebar > .de-entsec, .de-body.de-float > .de-sidebar > .de-tabpane { -webkit-mask-image: none; mask-image: none; padding-bottom: 12px; }
+  .de-body.de-float > .de-sidebar > .de-floatedge { background: transparent; }
+  .de-body.de-float > .de-sidebar .de-floatedge:hover { background: rgba(127, 209, 174, .35); }
+  .de-body.de-float > .de-sidebar, .de-body.de-float > .de-sidebar * { scrollbar-color: rgba(223, 231, 226, .28) transparent; }
+  .de-body.de-float > .de-sidebar ::-webkit-scrollbar-thumb { background: rgba(223, 231, 226, .28); }
+}
+@media (min-width: 721px) {
+  /* 右のペインは明るいまま。3D（STL）の間は、後ろに格子が通っても字が読めるよう地を薄く敷く（2D は §103 の透明のまま） */
+  .de-body.de-stl-on.de-float > .de-jsonpanel { --de-panel: rgba(251, 251, 250, .9); background: var(--de-panel);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  :root[data-theme="dark"] .de-body.de-stl-on.de-float > .de-jsonpanel { --de-panel: rgba(25, 26, 27, .9); }
+}
+
+/* §166 手描きメモ（?memo=1）: 広い画面（幅 900px 以上・高さ 501px 以上）では、道具と保存を 1 本の反転色の左ペインにまとめる。
+   いちばん上に「← 戻る」、道具は 2 列、下に保存。描く面は右に広く。900px 未満・携帯の縦横は今までどおり（上の帯 1 行・横は左右の列）。
+   DOM は変えず、.de-memobar / .de-memofoot を display: contents にして、ボタンを .de-app の格子へ直接並べる。 */
+.de-memo-b { display: none; }
+@media (min-width: 900px) and (min-height: 501px) {
+  .de-app.de-memo { display: grid; grid-template-columns: 56px 56px minmax(0, 1fr); grid-template-rows: repeat(9, auto) minmax(0, 1fr) auto auto;
+    align-content: stretch; background: linear-gradient(to right, #0e1a15 112px, #F7F6F3 112px) !important; }
+  .de-memo > .de-body { grid-column: 3; grid-row: 1 / -1; min-height: 0; min-width: 0; }
+  .de-memobar, .de-memofoot { display: contents; --de-panel: #0e1a15; --de-bg: #0e1a15; --de-fill: #1a2b24; --de-ink: #dfe7e2; --de-soft: rgba(223, 231, 226, .30); --de-accent: #1f4d3a; }
+  .de-memo .de-memo-btn { margin: 3px; min-width: 0; height: 38px; padding: 0; background: #1a2b24; color: #dfe7e2; border: 1px solid rgba(223, 231, 226, .22); border-radius: 6px; }
+  .de-memo .de-memo-btn:hover { border-color: #7fd1ae; }
+  .de-memo .de-memo-btn[aria-pressed="true"] { background: #1f4d3a; border-color: #7fd1ae; color: #fff; }
+  .de-memo .de-memo-btn.wide { grid-column: 1 / 3; padding: 0 8px; white-space: normal; line-height: 1.25; text-align: center; font-size: 12.5px; letter-spacing: .04em; }
+  .de-memo .de-memo-btn.primary { background: #1f4d3a; border-color: rgba(127, 209, 174, .5); color: #fff; font-weight: 600; }
+  .de-memo .de-memo-btn.primary:hover { border-color: #7fd1ae; }
+  .de-memo .de-memo-btn svg { width: 20px; height: 20px; }
+  /* 上の「← 戻る」: 面を塗らず、緑の字で。閉じる（×）と字は出さない */
+  .de-memo [data-role="memo-close"] { grid-row: 1; justify-content: flex-start; padding: 0 10px; margin: 6px 3px 6px; background: transparent; border-color: transparent; border-bottom: 1px solid rgba(223, 231, 226, .13); border-radius: 0; height: 40px; color: #7fd1ae; }
+  .de-memo [data-role="memo-close"]:hover { color: #fff; border-color: transparent; border-bottom-color: #7fd1ae; }
+  .de-memo [data-role="memo-close"] svg, .de-memo [data-role="memo-close"] .de-memo-l { display: none !important; }
+  .de-memo [data-role="memo-close"] .de-memo-b { display: inline; font-size: 12px; font-weight: 500; letter-spacing: .22em; }
+  .de-memo .de-memo-gap { grid-column: 1 / 3; grid-row: 10; }
+  .de-memo [data-role="memo-save-idea"] { grid-row: 11; }
+  .de-memo [data-role="memo-save"] { grid-row: 12; margin-bottom: 8px; }
+  .de-memo-said { left: calc(50% + 56px); }
 }

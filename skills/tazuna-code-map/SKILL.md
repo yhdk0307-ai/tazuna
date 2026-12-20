@@ -1,6 +1,7 @@
 ---
 name: tazuna-code-map
 role: 研究
+pages: [{label: コード解析の作法, path: RULES.md}]
 description: ソースコードの中身（モジュール・クラス・関数・import・呼び出し・継承）を図エンジンで開ける graph JSON にし、コードの種類を判定し、数値ソルバならフローチャートと要所（メッシュ作成・離散化・行列を解く・収束判定）を示す。Python・C・JavaScript・VBA。区分け・種類・箱の名前は AI が提案し、人が採ったものだけを残す。「このコードの中身を図にして」「呼び出し関係を見たい」「計算の流れをフローチャートに」「code-map」「/tazuna-code-map」で発動。
 user-invocable: true
 ---

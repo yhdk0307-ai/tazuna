@@ -242,6 +242,15 @@
    "ref": "m10"
   },
   {
+   "id": "list_compare",
+   "chapter": "C",
+   "name": "2 列の対比（前と後・なしとあり）",
+   "shows": "左右 2 列の短い項目。右の増えた分だけアクセント色の「＋」",
+   "data": "2 列 × （見出し, 項目 数個, 足した項目の始まる番号）",
+   "status": "drawn",
+   "ref": "-"
+  },
+  {
    "id": "scenario_table",
    "chapter": "C",
    "name": "シナリオ比較表",
@@ -492,6 +501,15 @@
    "data": "4段 × （時点, ラベル, 説明）",
    "status": "drawn",
    "ref": "b05"
+  },
+  {
+   "id": "flow_steps",
+   "chapter": "E",
+   "name": "縦の流れ（手順）",
+   "shows": "細い枠の行を縦に並べ、行のあいだに ↓。強調したい段だけアクセント色",
+   "data": "2〜7 段 × （ラベル, 補足, 強調か）",
+   "status": "drawn",
+   "ref": "-"
   },
   {
    "id": "chevron_value_chain",

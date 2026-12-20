@@ -21,6 +21,7 @@ import re
 import zipfile
 from pathlib import Path
 
+import deck_model
 import part_draw
 import parts
 
@@ -333,7 +334,12 @@ class Style:
         import render_html  # 標準ライブラリだけ（既定の見た目は HTML と共通）
         t = theme or render_html.DEFAULT_THEME
         self.scale = dict(render_html.DEFAULT_THEME["type_scale"], **(t.get("type_scale") or {}))
-        self.ratio = float((t.get("layout") or render_html.DEFAULT_THEME["layout"])["figure_text_ratio"])
+        self.scale["part"] = round(self.scale["body"] * 1.15, 1)   # 対比の項目・流れ図の名前（HTML の 1.15 倍と同じ）
+        lay = dict(render_html.DEFAULT_THEME["layout"], **(t.get("layout") or {}))
+        self.ratio = float(lay["figure_text_ratio"])
+        self.ratio_text = float(lay.get("figure_text_ratio_text", self.ratio))
+        emph = str(dict(render_html.DEFAULT_THEME["colors"], **(t.get("colors") or {}))["emphasis"]).lstrip("#")
+        self.emphasis = RGBColor(int(emph[0:2], 16), int(emph[2:4], 16), int(emph[4:6], 16))   # 図・表の強調（青。赤は良くないことの色）
         fonts = t.get("fonts") or render_html.DEFAULT_THEME["fonts"]
         self.font = None if respect_template_fonts else render_html.first_family(fonts.get("body"))
         self.head_font = None if respect_template_fonts else render_html.first_family(fonts.get("heading"))
@@ -475,13 +481,14 @@ class Painter:
             for k, chunk in enumerate(str(it["text"]).split("\n")):
                 if k:
                     par.add_line_break()
-                r = par.add_run()
-                r.text = chunk
-                self.st.run(r, key, bold=bool(it.get("bold")), head=bool(it.get("head")), light=bool(it.get("light")))
-                if it.get("muted"):
-                    _muted(r.font)
-                elif it.get("ink"):
-                    r.font.color.theme_color = MSO_THEME_COLOR.TEXT_1
+                for seg, strong in deck_model.bold_runs(chunk):   # 文の中の **強調** は太字の run
+                    r = par.add_run()
+                    r.text = seg
+                    self.st.run(r, key, bold=bool(it.get("bold")) or strong, head=bool(it.get("head")), light=bool(it.get("light")))
+                    if it.get("muted"):
+                        _muted(r.font)
+                    elif it.get("ink"):
+                        r.font.color.theme_color = MSO_THEME_COLOR.TEXT_1
             if it.get("math"):   # 式は文の下の行に、組んだ数式（OMML）で置く。数式を描けない道具には行形式の文字を見せる
                 par.add_line_break()
                 el, end = _math_el(it["math"], self.st.scale[key]), par._p.find(f"{{{A_NS}}}endParaRPr")
@@ -544,11 +551,12 @@ def _fit(img_w, img_h, b):
 
 # ───────────────────────────── スライド ─────────────────────────────
 
-BAND_PAD = int(0.15 * IN)  # 見出しの帯 = 24pt の 1 行（行間 1.5）＋この空き。会社のテンプレートの上の帯（24pt の題がちょうど入る）に合わせる
+BAND_PAD = int(0.257 * IN)  # 見出しの帯 = 24pt の 1 行（行間 1.5）＋この空き。会社のテンプレートの上の帯（24pt の題がちょうど入る）に合わせる
 TITLE_LS = 1.2             # アクションタイトルの行間（2 行ぶんの箱にぴったり入る）
-BOTTOM = int(0.4 * IN)     # 下の余白（フッターは会社のマスタが出す）
+BOTTOM = int(0.2 * IN)     # 下の余白（フッターは会社のマスタが出す）。HTML の .in の下の padding 1.5cqw
+SIDE = int(0.5 * IN)       # 左右の余白（自動の対応のとき）。HTML の .in の左右の padding 3.75cqw
 GAP = int(0.3 * IN)        # 図と文・2 列の間
-UNDER_TITLE = int(0.15 * IN)   # タイトルの下の罫線（0.05in 下）＋中身までの空き
+UNDER_TITLE = int(0.227 * IN)    # タイトルの下 → 中身までの空き（罫線は引かない）。HTML の .s-title の margin-bottom .75cqw
 RULE_GAP = int(0.05 * IN)
 PAD = int(0.1 * IN)        # 文字の箱の上下の内側の余白（2 × 0.05in）
 # 列のあるレイアウト（比較・3 列）。HTML の .cg と同じ寸法（1in = 7.5cqw）
@@ -583,9 +591,13 @@ class Builder:
         self.total = len(plan["slides"])
         self.missing = []
         self.reveals = []   # いまのスライドでクリックで出す画像の図形 id（slide() の最後に動きを書く）
+        self.auto = True    # いまのスライドが自動の対応か（自動なら左右の余白は SIDE・設定の対応ならテンプレートの枠に合わせる）
 
     # ── 枠の位置 ──
     def frame_x(self, layout):
+        W = self.prs.slide_width
+        if self.auto:
+            return (SIDE, W - 2 * SIDE)
         t = layout_info(layout, self.prs.slide_height)["title"]
         W = self.prs.slide_width
         return (t.left, t.width) if t is not None else (int(W * 0.06), int(W * 0.88))
@@ -594,12 +606,17 @@ class Builder:
         """上の見出しの帯の高さ（24pt = heading の 1 行＋空き）。"""
         return int(self.st.pt("heading") * 1.5 * 12700) + BAND_PAD
 
-    def header(self, layout):
+    def title_lines(self, text, w):
+        """アクションタイトルが幅 w（EMU）の箱で何行になるか（文字の幅の見積もり: deck_model.line_count。1 行か 2 行・もっと長ければ行数ぶん）。"""
+        import deck_model
+        return deck_model.line_count(text, w / 12700, self.st.pt("title"))
+
+    def header(self, layout, title_text=""):
         """自動の対応のときの見出し: いちばん上の帯（24pt の 1 行ぶん）の上下中央に章の名前（アクションタイトルと
-        同じ大きさ・左右の中央）→ 帯のすぐ下にアクションタイトルの箱（ちょうど 2 行ぶん。1 行なら上下中央）。罫線と中身はその下。"""
+        同じ大きさ・左右の中央）→ 帯のすぐ下にアクションタイトルの箱（その行数ぶんだけ。罫線なし）。中身はその下。"""
         x, w = self.frame_x(layout)
         band = self.band_h()
-        tt_h = int(2 * self.st.pt("title") * TITLE_LS * 12700) + PAD
+        tt_h = int(self.title_lines(title_text, w) * self.st.pt("title") * TITLE_LS * 12700)
         return Box(x, 0, w, band), Box(x, band, w, tt_h)
 
     def content_box(self, layout, title_shape=None):
@@ -638,23 +655,12 @@ class Builder:
             self.pa.fill(ph.text_frame, [{"text": text, "size": size, "bold": bold, "head": True}], bullets=None,
                          anchor=MSO_ANCHOR.MIDDLE if box is not None else None,
                          spacing=(TITLE_LS, 0) if box is not None else None)
-        if box is not None:  # 2 行ぶんの箱: 内側の余白は上下 0.05in（PAD）・1 行なら上下中央
+        if box is not None:  # 行数ぶんの箱: 内側の余白は上下 0（HTML の .s-title と同じ）
             tf = ph.text_frame
-            tf.margin_top = tf.margin_bottom = Emu(PAD // 2)
+            tf.margin_top = tf.margin_bottom = Emu(0)
             tf.vertical_anchor = MSO_ANCHOR.MIDDLE
         _name(ph, f"{ref}:title")
         return ph
-
-    def rule(self, slide, title_shape, ref):
-        """アクションタイトルの下に中身の幅いっぱいの細い罫線（線の色 = テーマの文字色を薄く）。"""
-        y = title_shape.top + title_shape.height + RULE_GAP
-        ln = _line(slide, Emu(title_shape.left), Emu(y),
-                                        Emu(title_shape.left + title_shape.width), Emu(y))
-        ln.line.width = Pt(0.75)
-        ln.line.color.theme_color = MSO_THEME_COLOR.TEXT_1
-        ln.line.color.brightness = 0.8
-        _name(ln, f"{ref}:rule")
-        return ln
 
     def lead(self, slide, area, s, align=None):
         """結論 1 行（slide の props.lead・型 research）。中身の箱のいちばん上に本文の大きさの太字で 1 行置き、
@@ -741,6 +747,10 @@ class Builder:
             return self._lines(slide, f, b)
         if p["part"] == "matrix_2x2":
             return self._matrix(slide, f, b)
+        if p["part"] == "flow_steps":
+            return self._flow(slide, f, b)
+        if p["part"] == "list_compare":
+            return self._compare(slide, f, b)
         g = part_draw.grid(p["part"], p["data"])
         pt = self.st.pt("body")          # 表の文字は本文の大きさ（HTML の .pt と同じ）。凡例だけキャプション
         lh = int(pt * 1.45 * 12700)
@@ -750,29 +760,42 @@ class Builder:
         xs = [b.x + sum(ws[:i]) + gap * i for i in range(len(ws))]
         nlines = lambda t, w: max(1, -(-deck_model.chars(t) // max(int(w / 12700 / pt), 1)))  # noqa: E731
         ball = int(pt * 1.6 * 12700)
+        three = p["data"].get("rules") == "three"   # 論文の三線表: 見出しの上と表の下に太い線・見出しの下に細い黒線・行のあいだに薄い罫線
         pad = int(0.06 * IN)
+        rpad = int(self.prs.slide_width * part_draw.SYM_ROW_PAD_CQW / 100) if three else pad   # 三線表の行の上下の空き（HTML と同じ）
         head_h = max(nlines(h, ws[i]) for i, h in enumerate(g["head"])) * lh + 2 * pad
         row_h = []
         for row in g["body"]:
-            hs = [ball if c.get("ball") is not None else nlines(c.get("t", ""), ws[i]) * lh for i, c in enumerate(row) if c.get("span") != 0]
-            row_h.append(max(hs + [lh]) + 2 * pad)
+            hs = [ball if c.get("ball") is not None else (int(pt * 1.9 * 12700) if c.get("sym") else nlines(c.get("t", ""), ws[i]) * lh)
+                  for i, c in enumerate(row) if c.get("span") != 0]
+            row_h.append(max(hs + [lh]) + 2 * rpad)
         legend_h = (int(self.st.pt("caption") * 1.45 * 12700) + pad) if g["legend"] else 0
         total = head_h + sum(row_h) + legend_h
         if total > b.h:   # 入りきらないときは全体を縮める（文字は自動調整でも縮む）
             k = b.h / total
             head_h, row_h, legend_h = int(head_h * k), [int(h * k) for h in row_h], int(legend_h * k)
-        else:   # 上下のつり合い（HTML と同じ）: 行を ROW_MAX までのばして埋め、余りは上下の真ん中へ
+        elif not three:   # 上下のつり合い（HTML と同じ）: 行を ROW_MAX までのばして埋め、余りは上下の真ん中へ（三線表は中身の高さのまま）
             cap = int(self.prs.slide_width * part_draw.ROW_MAX_CQW / 100)
             each = (b.h - head_h - legend_h) // max(len(row_h), 1)
             row_h = [max(h, min(each, cap)) for h in row_h]
         off = max(0, (b.h - head_h - sum(row_h) - legend_h) // 2)
         fid = f["id"]
 
-        def text(box, t, bold=False, name="cell"):
-            tb = self._plain_box(slide, box, [{"text": t, "bold": bold, "size": "body"}], anchor=MSO_ANCHOR.MIDDLE)
+        def text(box, t, bold=False, name="cell", hl=False, center=False):
+            tb = self._plain_box(slide, box, [{"text": t, "bold": bold, "size": "body"}], anchor=MSO_ANCHOR.MIDDLE,
+                                 align=PP_ALIGN.CENTER if center else None)
+            if hl:
+                for r in tb.text_frame.paragraphs[0].runs:
+                    r.font.color.rgb = self.st.emphasis
             _name(tb, f"{fid}:{name}")
 
-        three = p["data"].get("rules") == "three"   # 論文の三線表: 見出しの上と表の下に太い線・見出しの下に細い黒線だけ
+        def symbol(box, t, name, hl=False):   # 評価の記号: 本文より大きく・どの記号も同じ大きさに見える倍率で中央に（HTML の .pt-sym と同じ）
+            tb = self._plain_box(slide, box, [{"text": t, "size": "body"}], anchor=MSO_ANCHOR.MIDDLE, align=PP_ALIGN.CENTER)
+            for r in tb.text_frame.paragraphs[0].runs:
+                r.font.size = Pt(self.st.pt("body") * part_draw.SYMBOLS.get(t, 1.5))
+                if hl:
+                    r.font.color.rgb = self.st.emphasis
+            _name(tb, f"{fid}:{name}")
 
         def rule(y, x1, x2, heavy, name, width=None):
             ln = _line(slide, Emu(x1), Emu(y), Emu(x2), Emu(y))
@@ -787,7 +810,7 @@ class Builder:
             rule(y, b.x, b.x + b.w, True, "top-rule", 2.0)
         for i, h in enumerate(g["head"]):
             if h:
-                text(Box(xs[i], y + pad, ws[i], head_h - 2 * pad), h, True, f"head-{i}")
+                text(Box(xs[i], y + pad, ws[i], head_h - 2 * pad), h, True, f"head-{i}", hl=i in g["hl_cols"], center=i in g["sym_cols"])
         y += head_h
         rule(y, b.x, b.x + b.w, True, "head-rule", 0.75 if three else None)
         tops = []
@@ -807,11 +830,13 @@ class Builder:
                     _name(tb, f"{fid}:arrow-{r}-{i}")
                 elif c.get("ball") is not None:
                     self._harvey(slide, Box(xs[i], y0 + (h - ball) // 2, ball, ball), c["ball"], f"{fid}:ball-{r}-{i}")
+                elif c.get("sym"):
+                    symbol(Box(xs[i], y0 + pad, ws[i], h - 2 * pad), c["sym"], f"cell-{r}-{i}", hl=bool(c.get("hl")))
                 elif c.get("t"):
-                    text(Box(xs[i], y0 + pad, ws[i], h - 2 * pad), c["t"], bool(c.get("b")), f"cell-{r}-{i}")
+                    text(Box(xs[i], y0 + pad, ws[i], h - 2 * pad), c["t"], bool(c.get("b")), f"cell-{r}-{i}", hl=bool(c.get("hl")))
             if three and r == len(g["body"]) - 1:
                 rule(tops[r] + row_h[r], b.x, b.x + b.w, True, "bottom-rule", 2.0)
-            if r < len(g["body"]) - 1 and not three:   # 行のあいだの細い罫線（束ねた軸の列の中は引かない）
+            if r < len(g["body"]) - 1:   # 行のあいだの細い罫線（三線表でも薄く引く。束ねた軸の列の中は引かない）
                 bottom = tops[r] + row_h[r]
                 x1 = b.x
                 nxt = g["body"][r + 1]
@@ -833,6 +858,7 @@ class Builder:
                 x -= lb + int(0.05 * IN)
                 self._harvey(slide, Box(x, ly + (lh - lb) // 2, lb, lb), v, f"{fid}:legend-ball-{v}")
                 x -= int(0.2 * IN)
+        return y + legend_h   # 描いた下端（注をすぐ下に置く）
 
     def _fill(self, shape, brightness=None):
         """塗りだけ（枠線なし）。brightness で文字色を明るくした色（0.9 = 薄いグレー）。"""
@@ -1004,6 +1030,119 @@ class Builder:
             tb = self._plain_box(slide, Box(lx, Y(it["y"]) - h // 2, max(b.x + b.w - lx, int(b.w * 0.2)), h), [{"text": it["label"], "bold": it["focus"]}],
                                  anchor=MSO_ANCHOR.MIDDLE)
             _name(tb, f"{fid}:item-{k}")
+
+    def _gray_line(self, slide, x1, y1, x2, y2, name, width=1.5, ink=False):
+        """細い線。既定は灰色（#9a9a9a・HTML と同じ）、ink=True は文字色。"""
+        ln = _line(slide, Emu(x1), Emu(y1), Emu(x2), Emu(y2))
+        ln.line.width = Pt(width)
+        if ink:
+            ln.line.color.theme_color = MSO_THEME_COLOR.TEXT_1
+        else:
+            ln.line.color.rgb = RGBColor(0x9A, 0x9A, 0x9A)
+        _name(ln, name)
+        return ln
+
+    def _flow(self, slide, f, b):
+        """縦の流れ（flow_steps）。HTML の .fl と同じ: 塗りなしの細い枠の行（名前は太字・補足は灰色）を縦に並べ、行のあいだに ↓。
+        hl の行は枠と名前がアクセント色（2pt）。行の高さは均等（上限あり）で、かたまりは上下の真ん中。"""
+        import deck_model
+        p, fid = _p(f), f["id"]
+        xs = p["data"]["steps"]
+        n = len(xs)
+        sw = self.prs.slide_width
+        pad = int(sw * 1.9 / 100)
+        arrow_h = int(sw * part_draw.FLOW_ARROW_CQW / 100)
+        row_h = min((b.h - arrow_h * (n - 1)) // n, int(sw * part_draw.FLOW_ROW_MAX_CQW / 100))
+        inner = b.w - 2 * pad
+        # 名前の列は一番長い名前が 1 行に入る幅（補足の列の位置を全部の行でそろえる。HTML の --lw と同じ）
+        lw = min(max(int(part_draw.flow_label_chars(p["data"]) * self.st.pt("part") * 12700), int(inner * part_draw.FLOW_LABEL)),
+                 int(inner * part_draw.FLOW_LABEL_MAX))
+        nw = inner - lw - pad
+        y0 = b.y + max(0, (b.h - (n * row_h + (n - 1) * arrow_h)) // 2)
+
+        def need(size):   # この大きさで、どの行も行の高さに入るか
+            pt = self.st.pt(size)
+            lh = pt * 1.4 * 12700
+            for x in xs:
+                k = max(-(-deck_model.chars(x["label"]) // max(int(lw / 12700 / pt), 1)),
+                        -(-deck_model.chars(x.get("note", "")) // max(int(nw / 12700 / pt), 1)), 1)
+                if k * lh > row_h - int(0.1 * IN):
+                    return False
+            return True
+        size = "body" if need("part") else "caption"
+        lsize = "part" if size == "body" else size   # 名前は本文の 1.15 倍（HTML の .fl-l と同じ）
+        for i, x in enumerate(xs):
+            y = y0 + i * (row_h + arrow_h)
+            if i:
+                tb = self._plain_box(slide, Box(b.x, y - arrow_h, b.w, arrow_h), [{"text": "↓", "size": "caption"}],
+                                     anchor=MSO_ANCHOR.MIDDLE, align=PP_ALIGN.CENTER)
+                tb.text_frame.paragraphs[0].runs[0].font.color.rgb = RGBColor(0x9A, 0x9A, 0x9A)
+                _name(tb, f"{fid}:arrow-{i}")
+            hl = bool(x.get("hl"))
+            box = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Emu(b.x), Emu(y), Emu(b.w), Emu(row_h))
+            box.fill.background()
+            if hl:
+                box.line.color.rgb = self.st.emphasis
+                box.line.width = Pt(2)
+            else:
+                box.line.color.rgb = RGBColor(0x9A, 0x9A, 0x9A)
+                box.line.width = Pt(1.5)
+            _strip_theme_style(box)
+            _name(box, f"{fid}:row-{i}")
+            tb = self._plain_box(slide, Box(b.x + pad, y, lw, row_h), [{"text": x["label"], "bold": True, "size": lsize}], anchor=MSO_ANCHOR.MIDDLE)
+            if hl:
+                for r in tb.text_frame.paragraphs[0].runs:
+                    r.font.color.rgb = self.st.emphasis
+            _name(tb, f"{fid}:label-{i}")
+            if x.get("note"):
+                tb = self._plain_box(slide, Box(b.x + pad + lw + pad, y, nw, row_h), [{"text": x["note"], "muted": True, "size": size}],
+                                     anchor=MSO_ANCHOR.MIDDLE)
+                _name(tb, f"{fid}:note-{i}")
+        return y0 + n * row_h + (n - 1) * arrow_h   # 描いた下端（注をすぐ下に置く）
+
+    def _compare(self, slide, f, b):
+        """2 列の対比（list_compare）。HTML の .lc と同じ: 見出し（太字）＋下に細い文字色の罫線・列のあいだに細い灰色の縦線・
+        項目は点なしで高さいっぱいに均等に。add_from 以降の項目はアクセント色の太字で「＋ 」付き。"""
+        import deck_model
+        p, fid = _p(f), f["id"]
+        ws, cols = part_draw.compare_cols(p["data"])
+        sw = self.prs.slide_width
+        pad = int(sw * part_draw.COMPARE_PAD_CQW / 100)
+        mid = b.x + int(b.w * ws[0])
+        spans = [(b.x, mid - pad), (mid + pad, b.x + b.w)]
+        lh = lambda pt: int(pt * 1.4 * 12700)  # noqa: E731
+        sep = int(0.05 * IN)
+
+        def lines_of(c, w, pt):
+            per = max(int(w / 12700 / pt), 1)
+            return [max(1, -(-deck_model.chars(it["t"]) // per)) for it in c["items"]]
+        size = "part"
+        for k, c in enumerate(cols):   # どの列も入るか。入らなければ全体を caption に
+            x1, x2 = spans[k]
+            pt = self.st.pt("part")
+            if sum(lines_of(c, x2 - x1, pt)) * lh(pt) + lh(pt) + sep > b.h:
+                size = "caption"
+        pt = self.st.pt(size)
+        head_h = lh(self.st.pt(size)) + sep
+        gap = int(sw * 1.7 / 100)   # 項目のあいだ・罫線の下（HTML の .lc ul と同じ。高さいっぱいに広げず固まりで上下の真ん中）
+        tall = max(sum(n * lh(pt) for n in lines_of(c, spans[k][1] - spans[k][0], pt)) + gap * len(c["items"]) for k, c in enumerate(cols))
+        top = b.y + max(0, (b.h - head_h - tall) // 2)
+        self._gray_line(slide, mid, top, mid, top + head_h + tall, f"{fid}:divider")
+        for k, c in enumerate(cols):
+            x1, x2 = spans[k]
+            tb = self._plain_box(slide, Box(x1, top, x2 - x1, head_h), [{"text": c["head"], "bold": True, "size": size}], anchor=MSO_ANCHOR.TOP)
+            _name(tb, f"{fid}:head-{k}")
+            self._gray_line(slide, x1, top + head_h, x2, top + head_h, f"{fid}:head-rule-{k}", width=1, ink=True)
+            ks = lines_of(c, x2 - x1, pt)
+            hs = [n * lh(pt) for n in ks]
+            y = top + head_h + gap
+            for i, it in enumerate(c["items"]):
+                tb = self._plain_box(slide, Box(x1, y, x2 - x1, hs[i]), [{"text": it["t"], "bold": it["add"], "size": size}], anchor=MSO_ANCHOR.MIDDLE)
+                if it["add"]:
+                    for r in tb.text_frame.paragraphs[0].runs:
+                        r.font.color.rgb = self.st.emphasis
+                _name(tb, f"{fid}:item-{k}-{i}")
+                y += hs[i] + gap
 
     def _cycle(self, slide, f, b):
         """循環。HTML の .cy と同じ: 段（角丸の塗り・focus は文字色）を → でつなぎ、最後の段から最初の段へ下を回る戻りの線（▲）。言葉は線の下。"""
@@ -1205,6 +1344,37 @@ class Builder:
         return pic, fit
 
     def figure(self, slide, f, b, marks=(), ph=None, caption=True):
+        """図の題（グラフ・表は既定で図の名前。HTML の .fig-h と同じ）を図のすぐ上に下線つきで描き、残りを図に使う。
+        題の高さを先に箱の上から取り、図を描いた後で、描いた図形のいちばん上のすぐ上へ題を置く（真ん中に寄せた表・画像にも付く）。"""
+        import deck_model
+        hd = deck_model.heading_of(f) if caption else ""
+        if not hd:
+            return self._figure(slide, f, b, marks, ph, caption)
+        pt = self.st.pt("body")
+        hh = int(pt * 1.4 * 12700) + int(0.12 * IN)
+        self._figure(slide, f, Box(b.x, b.y + hh, b.w, b.h - hh), marks, ph, caption)
+        fid = PREFIX + f["id"]   # この図が描いた図形（名前が図の id か「図の id:…」）。注は図の下なので数えない
+        new = [sh for sh in slide.shapes if sh.name == fid or (sh.name or "").startswith(fid + ":")]
+        body = [sh for sh in new if sh.top is not None and not sh.name.endswith(":caption")]
+        top = min(sh.top for sh in body) if body else b.y + hh
+        y = max(b.y, top - hh)
+        # 題は描いた図の幅の真ん中に（人の指摘 12/18。HTML の .fig-h も真ん中）
+        x0 = min((sh.left for sh in body), default=b.x)
+        x1 = max((sh.left + sh.width for sh in body), default=b.x + b.w)
+        x0, x1 = max(x0, b.x), min(x1, b.x + b.w)
+        cx = (x0 + x1) // 2
+        tw = min(b.w, int(deck_model.chars(hd) * pt * 12700 * 1.05) + int(0.1 * IN))
+        tb = self._plain_box(slide, Box(b.x, y, b.w, hh - int(0.06 * IN)), [{"text": hd, "bold": True, "size": "body"}],
+                             anchor=MSO_ANCHOR.BOTTOM, align=PP_ALIGN.CENTER)
+        tb.left, tb.width = Emu(max(b.x, cx - tw // 2 - int(0.3 * IN))), Emu(min(b.w, tw + int(0.6 * IN)))
+        _name(tb, f"{f['id']}:heading")
+        lx = max(b.x, cx - tw // 2)
+        ln = _line(slide, Emu(lx), Emu(y + hh - int(0.05 * IN)), Emu(min(b.x + b.w, lx + tw)), Emu(y + hh - int(0.05 * IN)))
+        ln.line.width = Pt(0.5)
+        ln.line.color.theme_color = MSO_THEME_COLOR.TEXT_1
+        _name(ln, f"{f['id']}:heading-rule")
+
+    def _figure(self, slide, f, b, marks=(), ph=None, caption=True):
         """図 1 つを箱 b に描く（下にキャプション。キャプションも b の高さの中）。caption=False は列の頭の図（HTML と同じく出さない）。
         正式な指定（HTML と同じ）: 注釈の差し替え・削除（caption）・図の下の画像（below_image）・重ねる小さな図（inset）・クリックで重ねる画像（reveal）。"""
         import deck_model
@@ -1222,8 +1392,11 @@ class Builder:
         if img is None and part_draw.can_draw(p) and not part_draw.problems(p["part"], p["data"]):
             if ph is not None:
                 _remove(ph)
-            self.part(slide, f, fb)
+            bottom = self.part(slide, f, fb)
             self._overlays(slide, f, fb, draw=True)
+            if isinstance(bottom, int) and p["part"] in ("flow_steps",) + (("axis_table", "comparison_table", "harvey_ball_table", "issue_cause_solution")
+                                                                             if p["data"].get("rules") == "three" else ()):
+                cb = Box(b.x, min(bottom + PAD, b.y + b.h - cap_h), b.w, cap_h)   # 表・流れ図は中身の高さなので、注はすぐ下（HTML と同じ）
             if caption:
                 cap = self.pa.textbox(slide, cb, [{"text": cap_text, "muted": True, "size": "caption"}], anchor=MSO_ANCHOR.TOP)
                 _name(cap, f"{f['id']}:caption")
@@ -1348,8 +1521,11 @@ class Builder:
             if _ph_type(ph) in FOOTERS:
                 _remove(ph)
 
-    def split_figure_text(self, area, ratio=None):
-        r = ratio if isinstance(ratio, (int, float)) and not isinstance(ratio, bool) else self.st.ratio
+    def split_figure_text(self, area, ratio=None, figs=()):
+        import render_html
+        # 図の幅: スライドの figure_ratio → 文字の多い部品（表・流れ図・2 列の対比）は 6 割 → 画像・グラフは 7 割（HTML の .fr-text と同じ）
+        r = ratio if isinstance(ratio, (int, float)) and not isinstance(ratio, bool) else (
+            self.st.ratio_text if render_html.text_heavy(figs) else self.st.ratio)
         return area.split_x(r, GAP)
 
     # ── 本編 ──
@@ -1368,8 +1544,9 @@ class Builder:
         dp = _p(self.plan["deck"])
 
         if lay == "cover":  # 表紙はテンプレートの配置のまま。大きさだけ 4 段に合わせる
+            self.auto = False   # 表紙の左右はテンプレートの題の枠のまま
             title = self.title(slide, layout, phs, m, s["title"], sid, size="cover", bold=True)
-            items = [{"text": t.get("name", ""), "muted": True} for t in body]
+            items = [{"text": t.get("name", ""), "ink": True, "size": "body"} for t in body]   # 副題は本文の大きさ・濃い色（HTML の .L-cover .pts）
             refs = [t["id"] for t in body]
             who = " ・ ".join(x for x in (dp.get("presenter"), dp.get("date")) if x)
             if who:
@@ -1393,7 +1570,8 @@ class Builder:
             self.flush_reveals(slide)
             return slide
 
-        lab_box, tt_box = self.header(layout) if auto else (None, None)
+        self.auto = auto
+        lab_box, tt_box = self.header(layout, s["title"]) if auto else (None, None)
         no_title = bool(_p(node).get("no_title")) and not s["title"].strip()   # 題を置かない頁（概要など）
         title = self.title(slide, layout, phs, m, s["title"], sid, box=tt_box)
         head = s["layout"].get("header")  # 目次（章扉・目次）は章の名前の代わりに型の見出しを出す
@@ -1403,7 +1581,6 @@ class Builder:
             area = Box(area.x, title.top, area.w, area.y + area.h - title.top)
             title.element.getparent().remove(title.element)
         if lay != "message" and not no_title:
-            self.rule(slide, title, sid)
             area = self.lead(slide, area, s)
 
         if lay == "section":
@@ -1451,10 +1628,10 @@ class Builder:
                 if not auto and pic_ph is not None and m.get("body") in phs:
                     fbox, tbox = Box.of(pic_ph), Box.of(phs[m["body"]])
                 else:  # 図 7 割（設定 layout.figure_text_ratio・スライドの figure_ratio）・文 3 割。高さは中身の箱いっぱい
-                    fbox, tbox = self.split_figure_text(area, _p(node).get("figure_ratio"))
+                    fbox, tbox = self.split_figure_text(area, _p(node).get("figure_ratio"), figs)
                 self.figures(slide, figs, fbox, marks, pic_ph, grid=_p(node).get("figure_grid"))
                 self.body(slide, phs, m, "body", body, tbox, anchor=MSO_ANCHOR.MIDDLE,
-                          spacing=(1.4, self.st.pt(bsize) * 0.8), size=bsize)
+                          spacing=(1.6, self.st.pt(bsize) * 1.0), size=bsize)   # 行 1.6・項目の間は字 1 つぶん（HTML と同じ）
             else:
                 fbox = Box.of(pic_ph) if (pic_ph is not None and not auto) else area
                 tbox = None
@@ -1471,14 +1648,77 @@ class Builder:
                 self.figures(slide, figs, fb)
             if box is None and m.get("body") not in phs:
                 box = area
-            # 上下のつり合い: 文だけのまとめは本体の上下の真ん中に（HTML の .L-summary と同じ）
-            self.body(slide, phs, m, "body", body, box, summary=(lay == "summary"),
-                      anchor=MSO_ANCHOR.MIDDLE if (lay == "summary" and not figs) else MSO_ANCHOR.TOP, size=bsize)
+            import render_html
+            sides = render_html._side_groups(_p(node), body) if lay == "summary" else []
+            if sides:   # まとめの右に「限界」「次の一手」などの小さな列（HTML の .has-side と同じ: 左 3・右 2、細い縦線）
+                main = [t for t in body if not isinstance(_p(t).get("column"), int)]
+                lb, rb = (box if box is not None else area).split_x(0.6, int(0.45 * IN))
+                self.summary_leads(slide, phs, m, main, lb, bsize) if any(deck_model.split_lead(t.get("name")) for t in main) else \
+                    self.body(slide, phs, m, "body", main, lb, summary=True, anchor=MSO_ANCHOR.MIDDLE, size=bsize)
+                self.side_groups(slide, sides, rb, node["id"])
+            elif lay == "summary" and any(deck_model.split_lead(t.get("name")) for t in body):
+                self.summary_leads(slide, phs, m, body, box if box is not None else area, bsize)
+            else:
+                # 上下のつり合い: 文だけのまとめは本体の上下の真ん中に（HTML の .L-summary と同じ）
+                self.body(slide, phs, m, "body", body, box, summary=(lay == "summary"),
+                          anchor=MSO_ANCHOR.MIDDLE if (lay == "summary" and not figs) else MSO_ANCHOR.TOP, size=bsize)
         self.next_hint(slide, s)
         self.cleanup(slide, phs)
         self.notes(slide, s)
         self.flush_reveals(slide)
         return slide
+
+    def side_groups(self, slide, groups, box, sid):
+        """まとめの右の小さな列（HTML の .side と同じ）: 左に細い灰色の縦線、見出し（本文の大きさの太字）＋ ダッシュの箇条書きを上下の真ん中に。"""
+        import deck_model
+        pad = int(0.3 * IN)
+        self._gray_line(slide, box.x, box.y + int(box.h * 0.15), box.x, box.y + int(box.h * 0.85), f"{sid}:side-rule", width=0.75)
+        pt = self.st.pt("body")
+        lh = int(pt * 1.5 * 12700)
+        w = box.w - pad
+        per = max(int(w / 12700 / pt), 1)
+        hs = [lh + int(0.08 * IN) + sum(max(1, -(-deck_model.chars("– " + t.get("name", "")) // per)) * lh for t in ts) for _, ts in groups]
+        gap = int(0.41 * IN)   # 3.1cqw（HTML の .side と同じ）
+        y = box.y + max(0, (box.h - sum(hs) - gap * (len(hs) - 1)) // 2)
+        for k, (h, ts) in enumerate(groups):
+            items = [{"text": h, "bold": True}] + [{"text": "– " + t.get("name", "")} for t in ts]
+            tb = self.pa.textbox(slide, Box(box.x + pad, y, w, hs[k]), items, anchor=MSO_ANCHOR.TOP, spacing=(1.3, pt * 0.3))
+            _name(tb, f"{sid}:side-{k}", *[t["id"] for t in ts])
+            y += hs[k] + gap
+
+    def summary_leads(self, slide, phs, m, texts, box, size="body"):
+        """まとめの文頭が **見出し** の項目（HTML の .L-summary .pts.has-lead と同じ）: 本体の高さを項目の数で等分し、
+        各セルの上下の真ん中に、見出しを題の大きさの太字で 1 行・本文を次の行に本文の大きさで置く。見出しのある項目は番号なし・
+        ない項目は従来どおりの番号（全体の何番目か）。"""
+        ph = self.take(phs, m, "body")
+        if ph is not None:
+            _remove(ph)
+        import deck_model as _dm
+        base = _text_items(texts, summary=True)
+        # 項目は詰めて固まりで上下の真ん中に（あいだ 3.4cqw。HTML の .has-lead と同じ。前の版の空き・人の指摘 12/18）
+        gap = int(self.prs.slide_width * 3.4 / 100)
+        per = lambda pt: max(int(box.w / 12700 / pt), 1)  # noqa: E731
+
+        def hgt(t):
+            ld = _dm.split_lead(t.get("name"))
+            tp, bp = self.st.pt("title"), self.st.pt(size)
+            if ld:
+                return int(tp * 1.3 * 12700) + int(bp * 0.3 * 12700) + max(1, -(-_dm.chars(ld[1] or "") // per(bp))) * int(bp * 1.3 * 12700) + PAD
+            return max(1, -(-_dm.chars(t.get("name", "")) // per(bp))) * int(bp * 1.3 * 12700) + PAD
+        hs = [hgt(t) for t in texts]
+        y = box.y + max(0, (box.h - sum(hs) - gap * (len(hs) - 1)) // 2)
+        for i, t in enumerate(texts):
+            ld = deck_model.split_lead(t.get("name"))
+            if ld:
+                items = [{"text": ld[0], "bold": True, "size": "title", "head": True}]
+                if ld[1] or base[i]["math"]:
+                    items.append({"text": ld[1], "math": base[i]["math"], "size": size})
+            else:
+                items = [dict(base[i], numbered=False, text=f"{i + 1}. {t.get('name', '')}")]
+            tb = self.pa.textbox(slide, Box(box.x, y, box.w, hs[i]), items, anchor=MSO_ANCHOR.MIDDLE,
+                                 spacing=(1.3, self.st.pt(size) * 0.3), size=size)
+            _name(tb, t["id"])
+            y += hs[i] + gap
 
     def next_hint(self, slide, s):
         """主張のページの右下に「実施例は次ページ」（props.next_hint。HTML の .s-next と同じ: キャプションの大きさ・補助の色・右寄せ）。"""
@@ -1488,7 +1728,7 @@ class Builder:
         W, H = self.prs.slide_width, self.prs.slide_height
         h = int(self.st.pt("caption") * 1.5 * 12700) + PAD
         w = int(W * 0.4)
-        tb = self.pa.textbox(slide, Box(W - int(0.75 * IN) - w, H - BOTTOM + (BOTTOM - h) // 2, w, h),
+        tb = self.pa.textbox(slide, Box(W - SIDE - w, H - BOTTOM + (BOTTOM - h) // 2, w, h),
                              [{"text": t, "muted": True, "size": "caption"}], anchor=MSO_ANCHOR.MIDDLE, align=PP_ALIGN.RIGHT)
         _no_inset(tb.text_frame)
         _name(tb, f"{s['node']['id']}:next_hint")
@@ -1722,11 +1962,11 @@ class Builder:
         our = "figure_text" if figs else "summary"
         slide, layout, m, phs = self.new_slide(our, f"{sid}#{a['no']}")
         auto = not m.get("configured")
-        lab_box, tt_box = self.header(layout) if auto else (None, None)
+        self.auto = auto
+        lab_box, tt_box = self.header(layout, src["title"]) if auto else (None, None)
         title = self.title(slide, layout, phs, m, src["title"], sid, box=tt_box)
         self.label(slide, lab_box, title, f"予備 {a['no']} ・ 本編 {src['no']} 枚目の補足", f"{sid}:label", accent=True)
         area = self.content_box(layout, title)
-        self.rule(slide, title, sid)
         items = [{"text": t.get("name", ""), "tag": _p(t).get("role", "")} for t in texts]
         tbox = area if auto else None
         if figs:
@@ -1753,10 +1993,21 @@ class Builder:
 
 
 def build_pptx(plan, out_path, template=None, layouts_cfg=None, deck_dir=None, log=print, theme=None,
-               respect_template_fonts=False):
+               respect_template_fonts=False, side_in=None):
     """計画 → PPTX を out_path に書く。戻り値 (書いたパス, 使った対応 mapping, 注意の一覧)。
-    theme は HTML と同じもの（type_scale・fonts・layout を使う）。"""
+    theme は HTML と同じもの（type_scale・fonts・layout を使う）。side_in は左右の余白（融合の設定。None なら作法の 0.5in）。"""
+    global SIDE
     require()
+    side_keep = SIDE
+    if side_in:
+        SIDE = int(float(side_in) * IN)
+    try:
+        return _build_pptx(plan, out_path, template, layouts_cfg, deck_dir, log, theme, respect_template_fonts)
+    finally:
+        SIDE = side_keep
+
+
+def _build_pptx(plan, out_path, template, layouts_cfg, deck_dir, log, theme, respect_template_fonts):
     notes = []
     tpl = Path(template) if template else SAMPLE_TEMPLATE
     prs = open_template(tpl)

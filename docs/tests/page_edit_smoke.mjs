@@ -132,9 +132,11 @@ ok('Ctrl+Z で最後の直しを戻す', (await page.evaluate(() => window.tzEdi
 // ⑦ 送る: ◁ ▷・← →・▶ 発表
 await page.keyboard.press('ArrowRight');
 ok('→ で次へ', (await page.locator('#cnt').textContent()).startsWith('5 '));
-await page.mouse.move(30, 400);
+// 左の端（左ペインの細い帯の右。帯の幅は --tz-rail）
+const edgeX = await page.evaluate(() => { const r = document.querySelector('.tz-edge.l').getBoundingClientRect(); return r.left + r.width / 2; });
+await page.mouse.move(edgeX - 6, 400);
 ok('左端に寄せると ◁ が出る', await page.locator('.tz-edge.l.near').count() === 1);
-await page.mouse.click(36, 380);
+await page.mouse.click(edgeX, 380);
 ok('端の ◁ で前へ', (await page.locator('#cnt').textContent()).startsWith('4 '));
 await page.locator('[data-role="show"]').click();
 await page.mouse.click(900, 400);

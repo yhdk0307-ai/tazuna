@@ -2,7 +2,7 @@
 // tazuna-explain — 説明の台本（explain.json）を検査し、読み上げと図の光る枠が同期する説明ページ（HTML 1 枚）を組む。
 //
 //   node explain.mjs check   <台本.json> [--root <リポジトリ>]
-//   node explain.mjs build   <台本.json> --out <フォルダ> [--root <リポジトリ>] [--tool <図ツールの URL>] [--log <記録.json> --thread <名前> --url <配信先の URL>]
+//   node explain.mjs build   <台本.json> --out <フォルダ> [--root <リポジトリ>] [--tool <図ツールの URL>] [--back-link <上の頁の URL> --back-label <名前>] [--terms <用語集.json>] [--log <記録.json> --thread <名前> --url <配信先の URL>]
 //   node explain.mjs deck    <台本.json> --out <資料のフォルダ> [--root <リポジトリ>] [--chapter report|paper] [--force]   … レポートから deck.json（tazuna-docs の正本）を起こす
 //   node explain.mjs collect --log <記録.json> --git-ref <ref> --prefix <返事のフォルダ> [--repo <リポジトリ>]
 //   node explain.mjs stats   --log <記録.json> [--json]
@@ -343,7 +343,7 @@ if (isMain) {
     const n = isReport ? ['premise', 'findings', 'results'].reduce((a, k) => a + (script[k] || []).length, 1) : (script.steps || []).length;
     if (cmd === 'check') { const r = isReport ? checkReport(script, { base, root }) : check(script, { base, root }); report(r); console.log(r.errors.length ? `不合格 ${r.errors.length} 件` : `合格（${isReport ? `カード ${n} 枚` : `${n} 歩`}）`); process.exit(r.errors.length ? 1 : 0); }
     const out = opt('--out'); if (!out) { console.error('--out が要る'); process.exit(2); }
-    const r = isReport ? await buildReport(script, { base, root, out: resolve(out), tool: opt('--tool'), engineDir: opt('--engine') ? resolve(opt('--engine')) : undefined, mdLite, planDiagram }) : build(script, { base, root, out: resolve(out), tool: opt('--tool') }); report(r);
+    const r = isReport ? await buildReport(script, { base, root, out: resolve(out), tool: opt('--tool'), back: opt('--back-link'), backLabel: opt('--back-label'), termsFile: opt('--terms'), engineDir: opt('--engine') ? resolve(opt('--engine')) : undefined, mdLite, planDiagram }) : build(script, { base, root, out: resolve(out), tool: opt('--tool') }); report(r);
     const logf = opt('--log');
     if (logf) { saveLog(logf, logPack(loadLog(logf), { id: String(script.id), title: String(script.title), thread: opt('--thread', ''), url: opt('--url', ''), date: new Date().toISOString().slice(0, 10), steps: n, kind: isReport ? 'report' : 'tour', note: opt('--note', ''), check: { errors: r.errors.length, warnings: r.warnings.length } })); }
     console.log(r.built ? `✓ ${relative(process.cwd(), join(resolve(out), 'index.html'))}` : `不合格 ${r.errors.length} 件（組み立てなかった）`);

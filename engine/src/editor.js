@@ -1203,7 +1203,8 @@ export class DiagramEditor {
       if (!el || el.classList.contains('de-collapsed') || el.classList.contains('de-float-min')) continue;
       const r = el.getBoundingClientRect();
       if (!r.width || r.bottom < sr.top || r.top > sr.bottom) continue;
-      if (side === 'left') out.left = Math.max(0, r.right - sr.left); else out.right = Math.max(0, sr.right - r.left);
+      if (side === 'left') out.left = Math.max(0, r.right - sr.left) + 12; else   // §166 左は端に付いた固定ペイン。図との間に 12px の余白を残す
+         out.right = Math.max(0, sr.right - r.left);
     }
     return out;
   }
@@ -2107,6 +2108,16 @@ export class DiagramEditor {
     return 'light';
   }
 
+  // §166 ?back=<URL>（相対でもよい。http/https/file だけ。javascript: などは捨てる）。無ければ null
+  backUrl() {
+    try {
+      const raw = new URLSearchParams(location.search).get('back');
+      if (!raw) return null;
+      const u = new URL(raw, location.href);
+      return (u.protocol === 'http:' || u.protocol === 'https:' || u.protocol === 'file:') ? u.href : null;
+    } catch { return null; }
+  }
+
   // 左サイドバー: 上=MODEL（graph 全アイテムの木・リサイズ可）／スプリッタ／下=タブ[VIEWS|Palette]
   buildSidebar() {
     const sb = document.createElement('div'); sb.className = 'de-sidebar'; this.sidebar = sb;
@@ -2116,6 +2127,13 @@ export class DiagramEditor {
     this.heroWord = document.createElement('div'); this.heroWord.className = 'de-hero-word';
     this.heroSub = document.createElement('div'); this.heroSub.className = 'de-hero-sub';
     this.hero.append(this.heroWord, this.heroSub);
+    // §166 URL に back=<URL> があるときだけ、いちばん上に「← 1 つ上へ」（開いた元の画面へ戻る。図の履歴を戻す ← ボタンとは別）
+    const backUrl = this.backUrl();
+    if (backUrl) {
+      const a = document.createElement('a'); a.className = 'de-backlink'; a.dataset.role = 'back-link'; a.href = backUrl;
+      a.textContent = '← 1 つ上へ'; a.title = '開いた元の画面へ戻る';
+      sb.appendChild(a);
+    }
     sb.appendChild(this.hero);
     const head = this.buildFloatHead('left', '');
     head.querySelector('.de-floathead-t')?.remove();
@@ -5540,7 +5558,8 @@ export class DiagramEditor {
       const b = btn(bot, role, text, `${icon ? I(icon) : ''}<span class="de-memo-l">${text}</span>${short ? `<span class="de-memo-s">${short}</span>` : ''}`, fn);
       b.classList.add('wide'); if (icon) b.classList.add('has-icon'); if (short) b.classList.add('has-short'); return b;
     };
-    wide('memo-close', '閉じる', () => this.closeMemo(), { icon: '<path d="M6 6 L18 18 M18 6 L6 18"/>' });
+    wide('memo-close', '閉じる', () => this.closeMemo(), { icon: '<path d="M6 6 L18 18 M18 6 L6 18"/>' })
+      .insertAdjacentHTML('beforeend', '<span class="de-memo-b">← 戻る</span>');   // §166 広い画面では左ペインのいちばん上の「← 戻る」（＝閉じる）。狭い画面では出さない
     wide('memo-copy', '画像をコピー', () => this.copyMemoImage(), { icon: '<rect x="8" y="8" width="12" height="12" rx="1"/><path d="M16 8 V4 H4 V16 H8"/>' });
     btn(bot, 'memo-undo', '戻す', I('<path d="M9 7 L4 12 L9 17 M4 12 H14 a5 5 0 0 1 0 10 H11"/>'), () => this.undo());
     btn(bot, 'memo-redo', 'やり直す', I('<path d="M15 7 L20 12 L15 17 M20 12 H10 a5 5 0 0 0 0 10 H13"/>'), () => this.redo());

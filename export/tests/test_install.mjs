@@ -133,6 +133,24 @@ ok('上げる: --parts で減らしても、前に入れた部品（skills）も
 ok('上げる: 手で変えたファイルで止まらず、よけてから置き換える', read(REPO5, 'tools/tazuna/engine/b.js') !== 'b-mine5\n' && read(REPO5, 'tools/tazuna/.upgrade-backup/1.1.0/tools/tazuna/engine/b.js') === 'b-mine5\n' && /よけてから置き換えました/.test(r.stdout), r.stdout);
 ok('上げる: tazuna-auto が無ければ立ち上げの書き直しは飛ばすと言う', /立ち上げの書き直しは飛ばしました/.test(r.stdout), r.stdout);
 
+// 融合の段: 立ち上げ・更新の最後に、会社のテンプレートがあれば fuse.py check を回す（2026-12-19）
+{
+  const { fuseTemplate, fuseCheck } = await import('../package/install.mjs');
+  const t = join(TMP, 'fuse_target');
+  mkdirSync(t, { recursive: true });
+  ok('融合: テンプレートの指定が無ければ何もしない', fuseCheck(t, { env: {}, log: () => {} }) === 'no-template');
+  writeFileSync(join(t, 'tazuna.config.json'), JSON.stringify({ pptx_template: 'tpl/company.potx' }));
+  ok('融合: 設定の pptx_template はリポジトリからの場所', fuseTemplate(t, {}) === join(t, 'tpl/company.potx'));
+  ok('融合: 環境変数が設定より先', fuseTemplate(t, { TAZUNA_PPTX_TEMPLATE: '/x/a.pptx' }) === '/x/a.pptx');
+  ok('融合: テンプレートが無ければ知らせる', fuseCheck(t, { env: {}, log: () => {} }) === 'missing');
+  mkdirSync(join(t, 'tpl'), { recursive: true });
+  writeFileSync(join(t, 'tpl/company.potx'), '');
+  const lines = [];
+  const needs = fuseCheck(t, { env: {}, log: (l) => lines.push(l), run: () => { const e = new Error('x'); e.status = 1; e.stdout = '設定がありません\n  ⚡ 本文の字'; throw e; } });
+  ok('融合: 設定が無ければ表を出す', needs === 'needs' && lines.join('\n').includes('⚡ 本文の字'));
+  ok('融合: 合っていれば 1 行', fuseCheck(t, { env: {}, log: () => {}, run: () => '✓ 合っています' }) === 'ok');
+}
+
 rmSync(TMP, { recursive: true, force: true });
 const failed = results.filter((x) => !x.pass);
 for (const x of results) console.log(`${x.pass ? '✓' : '✗'} ${x.name}${x.pass || !x.extra ? '' : `\n    ${x.extra.trim().split('\n').join('\n    ')}`}`);

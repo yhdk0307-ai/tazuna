@@ -71,7 +71,7 @@ class WebGLThreeRenderer {
     try {
       const T = THREE;
       this.scene = new T.Scene();
-      this.scene.background = new T.Color(cssColor('--de-paper'));
+      this.scene.background = new T.Color(cssColor('--de-stage') !== '#888' ? cssColor('--de-stage') : cssColor('--de-paper'));   // §166 2D と同じ無地の地
       const rect = this.el.getBoundingClientRect();
       this.camera = new T.PerspectiveCamera(42, rect.width / Math.max(1, rect.height), 0.1, 500);
       this.renderer3 = new T.WebGLRenderer({ antialias: true, failIfMajorPerformanceCaveat: false });
@@ -95,6 +95,7 @@ class WebGLThreeRenderer {
     this.root = new T.Group();
     this.scene.add(this.root);
     this.buildScene();
+    this.buildFloorGrid();
     this.frameAll();
 
     const loop = () => {
@@ -123,7 +124,7 @@ class WebGLThreeRenderer {
 
   update(model) {
     this.model = model;
-    if (this.root) this.buildScene();
+    if (this.root) { this.buildScene(); this.buildFloorGrid(); }
   }
 
   setSelection() { /* webgl はビュー専用 */ }
@@ -566,6 +567,22 @@ class WebGLThreeRenderer {
       while (o && !o.userData.nodeId) o = o.parent;
       if (o?.userData.nodeId) { this.ctx.onNodePick(o.userData.nodeId); return; }
     }
+  }
+
+  // §166 床の格子。一番下の段の下に、論理 100px ごとの線（中心の線だけ濃く）。内容（root）の外に置くので Fit・クリックには効かない
+  buildFloorGrid() {
+    const T = THREE;
+    if (this.floorGrid) { this.scene.remove(this.floorGrid); this.floorGrid.geometry.dispose(); this.floorGrid.material.dispose(); this.floorGrid = null; }
+    const bb = new T.Box3().setFromObject(this.root);
+    if (bb.isEmpty()) return;
+    const cell = 100 * S, ext = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z, cell * 4) * 1.6;
+    const n = Math.max(8, Math.ceil(ext / cell / 2) * 2);
+    const dark = new T.Color(cssColor('--de-bg')).getHSL({ h: 0, s: 0, l: 0 }).l < 0.4;
+    const g = new T.GridHelper(n * cell, n, dark ? 0x8a949b : 0x6b777f, dark ? 0x4a5258 : 0xc3cbd0);
+    g.material.transparent = true; g.material.opacity = 0.7; g.material.depthWrite = false;
+    g.position.set((bb.min.x + bb.max.x) / 2, bb.min.y - 0.003, (bb.min.z + bb.max.z) / 2);
+    g.renderOrder = -1;
+    this.scene.add(g); this.floorGrid = g;
   }
 
   // ─── カメラ ───

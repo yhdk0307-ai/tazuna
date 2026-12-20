@@ -34,6 +34,9 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 { const n = Number(process.env.GIT_CONFIG_COUNT) || 0; process.env.GIT_CONFIG_COUNT = String(n + 1); process.env[`GIT_CONFIG_KEY_${n}`] = 'core.quotePath'; process.env[`GIT_CONFIG_VALUE_${n}`] = 'false'; }
 const TEMPLATES = join(HERE, '../templates');
 const ROOM = join(HERE, '../room');
+// 共通の殻（左ペインを畳む・目次のアイコン）。開発元と入れた先は <repo>/tools/tazuna/ui、公開パッケージの中は <pkg>/ui。無ければ殻なし（畳めないだけ）
+const TZ_UI = [join(HERE, '../../../../tools/tazuna/ui'), join(HERE, '../../../ui')].find((d) => existsSync(join(d, 'shell.css')));
+const tzShell = (f) => (TZ_UI ? readFileSync(join(TZ_UI, f), 'utf8') : '');
 const SKILL_DIR = join(HERE, '..');
 const DEFAULT_DIR = 'tazuna/hub';
 const FORMS = ['doc', 'model', 'diagram', 'code-map', 'repo-map', 'cad'];
@@ -1134,6 +1137,7 @@ export function loadThreads(dir, { strict = false } = {}) {
 export const STALE_DAYS = 7;
 // 答え済みのカードを Answered に出しておく日数（それより前は画面から外す・ファイルはそのまま）
 export const ANSWERED_DAYS = 7;
+export const PROGRESS_SINCE_DAYS = 14; // 「進行中」の行は、カードを出した日からこの日数で外す（答えた日が書き直しで新しくなっても残り続けない）
 // この日以降に出したカードだけ「チャットに出ていない」を数える（決まりを入れた日。それより前のカードは card を書く決まりが無かった）
 export const NOCHAT_SINCE = '2026-12-06';
 //   answered: 人がもう答えた印（見回りの記録 patrol.json から answeredOf で作る）。ボタンを押したカード・回答を送った計画シートのカードは
@@ -1205,8 +1209,8 @@ export function cardTrack(sg, why = '') {
   return CARD_TRACK.map((l) => [l, '', '']);
 }
 // 丸は字（①❶）ではなく CSS の丸に数字を入れる（字だと塗りと白抜きで大きさが揃わない）。塗り = 済んだ工程
-export function trackLegend() {
-  return `<div class="meta answer-here track-legend"><div class="tl-row">${CARD_TRACK.map((l, i) => `<span class="tl"><span class="dot">${i + 1}</span><span class="tl-l">${esc(l)}</span></span>`).join('')}</div><div class="tl-chat"><span class="chat ok">チャット</span> スレッドで承認</div></div>`;
+export function trackLegend() { // 畳んでおく（2026-12-19 人「スペースの無駄」）
+  return `<details class="more track-fold"><summary>進み方の印（①〜⑤）</summary><div class="meta answer-here track-legend"><div class="tl-row">${CARD_TRACK.map((l, i) => `<span class="tl"><span class="dot">${i + 1}</span><span class="tl-l">${esc(l)}</span></span>`).join('')}</div><div class="tl-chat"><span class="chat ok">チャット</span> スレッドで承認</div></div></details>`;
 }
 // git の履歴からマージ済みの PR 番号を拾う（squash の題の末尾「(#1234)」と、マージコミットの「Merge pull request #1234」）。git が無ければ空
 export function mergedFromGit(dir, prs = []) {
@@ -1944,6 +1948,18 @@ export function askGate(dir, to, from, now = new Date().toISOString()) {
 // 止まりの物差し（2026-11-30 計画シート lead_mail_20261130）: 未読 MAIL_H 時間（hub 当番が 1 時間で鳴らし直した後も読まれない）・返事なし MAIL_REPLY_D 日・受け取り箱の起きた記録 SEEN_H 時間
 export const MAIL_H = 0.25; export const MAIL_REPLY_D = 3; export const SEEN_H = 14; // 未読は 15 分（2026-12-06 全パターン検査: 起こされれば 1〜2 分で読まれる。3 時間では P1 の依頼が半日埋もれた）
 const agoText = (now, t) => { const m = Math.floor((ms(now) - t) / 60000); return m < 60 ? `${m} 分` : `${Math.floor(m / 60)} 時間`; };
+// 起きた記録だけの PR を間引く（2026-12-17 トークン効率の研究: 受け取り箱の PR 108 件/日のうち 56 件が「起きたが何も無い」の _seen.json だけだった。
+//   PR 1 件ごとに作る・マージの呼び出しと、マージの知らせで起きる回が付く）。変わったのが自分の _seen.json の seen の時刻だけ・前の記録から SEEN_QUIET_H 時間以内・
+//   箱に未読も渡し待ちも無い、のときは書かない（生きている印は SEEN_QUIET_H ごとに残るので、止まりの見張り max_gap_h・呼び鈴の判定は変わらない）
+export const SEEN_QUIET_H = 3;
+export function seenOnlyQuiet(dir, P, porcelain, showHead, now) {
+  const files = String(porcelain || '').split('\n').filter((l) => l.trim()).map((l) => l.slice(3).replace(/^"|"$/g, ''));
+  if (files.length !== 1 || !files[0].endsWith(`mail/${P}/_seen.json`)) return false;
+  let prev; let cur; try { prev = JSON.parse(showHead('_seen.json')); cur = JSON.parse(readFileSync(join(dir, 'mail', P, '_seen.json'), 'utf8')); } catch { return false; }
+  const strip = (v) => JSON.stringify({ ...v, seen: '' });
+  if (strip(prev) !== strip(cur) || !Number.isFinite(ms(prev.seen)) || ms(now) - ms(prev.seen) >= SEEN_QUIET_H * 3600000) return false;
+  return !loadMail(dir, P).some((m) => (m.status || 'open') === 'open' || needsHand(m));
+}
 // 受け取り箱の起きた記録（mail/<P>/_seen.json。inbox <P> --mark が毎回書く。宛先が 0 件でも）
 export function seenOf(dir, registry) {
   const out = {};
@@ -3692,6 +3708,17 @@ const ROOM_JS = String.raw`(function () {
     var age = (Date.now() - Date.parse(el.getAttribute('data-built'))) / 36e5;
     if (age > 2) { el.classList.add('old'); el.textContent += '　— ' + Math.floor(age) + ' 時間更新されていない（配信が止まっているかも。どのスレッドでも「更新して」と書けば数分で直る）'; }
   });
+  // 開いたままの画面は古いまま（新しいカードが出ない）。画面に戻ったときと、開いている間は 1 分（ROOM_FRESH_MIN）ごとに、配信の時刻（隣の built.txt・数十バイト）を見て、新しい配信があれば読み直す。書きかけの欄があれば読み直さない
+  function roomFresh() {
+    if (document.visibilityState !== 'visible' || !built || !window.fetch) return;
+    if ([].some.call(document.querySelectorAll('textarea, input[type="text"]'), function (t) { return t.value !== t.defaultValue; })) return; // 人が書き足した欄があるとき（初めから入っている値は数えない）
+    fetch('built.txt?t=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+      t = String(t).trim(); if (/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(t) && t > built) location.reload();
+    }).catch(function () {});
+  }
+  setInterval(roomFresh, 1 * 60000);
+  document.addEventListener('visibilitychange', roomFresh);
+  window.addEventListener('pageshow', function (e) { if (e.persisted) roomFresh(); });
   Object.keys(pressed).forEach(function (id) {
     var p = pressed[id]; if (!p || !p.at || (built && built > p.at)) { delete pressed[id]; return; }
     [].forEach.call(document.querySelectorAll('[data-approval="' + id + '"]'), function (row) {
@@ -3992,7 +4019,7 @@ ${(w.options || []).length ? `<div class="ans opts">${w.options.map(pick).join('
   //   data-approval ではなく data-progress（arMissing・E2E R7 の「答えたカードが残っている」に数えない）
   const progress = (a) => { const ch = ((o.answered || {}).chat || {})[a.id]; return `<div class="row turn prog" data-progress="${esc(a.id)}"><div class="who"><span class="ord prog-tag">進行中</span>${esc(where(a))}${sigOf(a)}</div><div class="body"><div class="q">${prText(a.ask)}${ch && typeof ch === 'string' ? `　<span class="meta">答え: ${esc(ch)}</span>` : a.chose ? `　<span class="meta">答え: ${esc(a.chose)}${a.note ? `（条件: ${esc(a.note)}）` : ''}</span>` : ''}</div></div></div>`; };
   // 進行中: 答え（ボタン・チャット）はあるが、工程のどれかがまだのカード（決まった後もスレッドが受けるまで追う）。答えてから ANSWERED_DAYS 日まで
-  const inProgress = (a, now) => { const sg = signalOf(a); if (!sg.by) return false; const st = sg.steps || []; if ((st[st.length - 1] || [])[1] || st.every((x) => x[1])) return false; /* ⑤ 決まった で終わり（④ はそのとき済みとみなす） */ const at = [String((st[0] || [])[1] || ''), a.decided_at, a.since].map((x) => ms(String(x || ''))).find(Number.isFinite); return Number.isFinite(at) && Number.isFinite(ms(now)) && ms(now) - at <= ANSWERED_DAYS * 864e5; };
+  const inProgress = (a, now) => { const sg = signalOf(a); if (!sg.by) return false; const st = sg.steps || []; if ((st[st.length - 1] || [])[1] || st.every((x) => x[1])) return false; /* ⑤ 決まった で終わり（④ はそのとき済みとみなす） */ const at = [String((st[0] || [])[1] || ''), a.decided_at, a.since].map((x) => ms(String(x || ''))).find(Number.isFinite); const born = ms(String(a.since || '')); /* チャットで答えた日はステータスを書き直すたびに新しくなるので、カードを出した日からも PROGRESS_SINCE_DAYS 日で外す */ return Number.isFinite(at) && Number.isFinite(ms(now)) && ms(now) - at <= ANSWERED_DAYS * 864e5 && !(Number.isFinite(born) && ms(now) - born > PROGRESS_SINCE_DAYS * 864e5); };
   // 「詳しく」（押したときだけ開く）: brief があれば 現状・課題・対策と根拠 の 3 段（箇条書き）、diagram があれば基準図（変わる箱に色）、その下に detail。カードの大きさは変えない（2026-12-07 人の指示）
   const briefFig = (dg) => {
     if (!dg) return '';
@@ -4067,7 +4094,10 @@ ${isNew ? '<label>案件の名前（英数字と . _ -）<input type="text" name
     .replace('{{HEAD}}', esc(v.head || v.title))
     .replace('{{KICKER}}', esc(v.kicker || ''))
     .replace('{{LEAD}}', () => `${builtStamp(o.now || new Date().toISOString(), v.stampExtra || '')}${v.lead || ''}`)
-    .replace('{{TOC}}', () => (v.toc || []).map(([id, label, n]) => `<a href="#${id}">${esc(label)}${n ? `<span class="badge">${n}</span>` : ''}</a>`).join(''))
+    .replace('{{TOC}}', () => (v.toc || []).map(([id, label, n]) => `<a href="#${id}" title="${esc(label)}"><i class="tz-ic" data-ic="${esc(id)}"></i><span class="tz-t">${esc(label)}</span>${n ? `<span class="badge">${n}</span>` : ''}</a>`).join(''))
+    .replace('/*{{TZ_SHELL_CSS}}*/', () => tzShell('shell.css'))
+    .replace('{{TZ_FOLD}}', () => (TZ_UI ? '<button class="tz-fold-btn" type="button" aria-label="メニューを畳む・開く" title="メニューを畳む・開く"><i class="tz-ic" data-ic="pane"></i></button>' : ''))
+    .replace('{{TZ_SHELL_JS}}', () => (TZ_UI ? `<script>\n${tzShell('shell.js')}\n</script>` : ''))
     .replace('{{NAV}}', () => v.nav || '')
     .replace('{{STAMP}}', '')
     .replace('{{FOOT}}', '')
@@ -4362,6 +4392,7 @@ export function explainLine(log) {
 }
 // 最終更新の時刻（JST）。開いた端末の時計で STALE_BUILT_H 時間より古ければ赤くする（配信が止まっても人が気づける・2026-11-23 ユーザー指示）
 export const STALE_BUILT_H = 2; // ROOM_JS の中の「age > 2」と同じ値にしておく
+export const ROOM_FRESH_MIN = 1; // ROOM_JS の roomFresh の「1 * 60000」と同じ値にしておく（開いている画面が、新しい配信があるかを見る間隔の分）。見る先は room が書く built.txt
 // extra: 最終更新の右に並べる小さな印（ダッシュボードの入口では今の全体のトークン設定。2026-12-08 ユーザー指示）
 export function builtStamp(iso, extra = '') {
   const t = Date.parse(iso); if (!Number.isFinite(t)) return '';
@@ -4369,6 +4400,8 @@ export function builtStamp(iso, extra = '') {
   return extra ? `<div class="builtrow">${stamp}${extra}</div>` : stamp;
 }
 // Action Required の「ボタンの無い人の作業」の行: 開く先（スレッド・PR）へのリンクだけ。押すのは開いた先（2026-12-07 human_turn）
+// スレッドで待っている件の 1 行（2026-12-19 人「何が言いたいのか分からない・長い」）: 「何を押すか:」などの前置きを外し、40 字で切る（全文は title）
+const shortWait = (t) => { const x = String(t || '').replace(/^\s*(何を押すか|押すもの|待っているもの)\s*[:：]\s*/, '').trim(); return [...x].length > 40 ? `${[...x].slice(0, 39).join('')}…` : x; };
 function elsewhereRow(x, no, p) {
   const ord = no ? `<span class="ord">${String(no).padStart(2, '0')}</span>` : '';
   // カードの無い PR（2026-12-07 計画シート ar_explain_20261207）: 人は GitHub を読んでも分からないので、担当に説明つきのカードを出させる。出るまで「説明待ち」。GitHub は最後の手段として小さく
@@ -4376,7 +4409,7 @@ function elsewhereRow(x, no, p) {
     return `<div class="row turn track" data-elsewhere="pr-${esc(x.r.number)}"><div class="who"><span class="ord prog-tag" title="カードが出るまで追跡として出す。件数には入れない">説明待ち</span>${x.guess ? '<span class="guess" title="PR の説明に出したスレッドが無いので、変えたファイルから推定した">推定</span>' : ''}PR #${esc(x.r.number)}</div><div class="body"><div class="q">${esc(x.r.title)}</div><div class="meta">マージを待っている PR だが、何を決めればよいかのカードがまだ無い。${ex ? '担当に「何を・なぜ・押すとどうなる」を書いたカードを頼んだ。出たらこの行がカードに変わる' : '次の見回りで担当に説明つきのカードを頼む。出たらこの行がカードに変わる'}。急ぐなら下の「質問する」で聞ける。<a class="gh" href="${esc(safeHref(x.r.url))}">GitHub</a></div></div></div>`; }
   const w = x.w;
   if (x.confirming) return `<div class="row turn track" data-elsewhere="thread-confirming"><div class="who"><span class="ord prog-tag" title="回答済を押した。担当が受け取るまで追跡として出す。件数には入れない">確認中</span>${esc(w.code ? `${w.code} ` : '')}${esc(w.label || w.role)}</div><div class="body"><div class="q">${esc(w.waiting)}</div></div></div>`;
-  return `<div class="row turn" data-elsewhere="thread"><div class="who">${ord}${esc(w.code ? `${w.code} ` : '')}${esc(w.label || w.role)}</div><div class="body"><div class="q"><b>スレッドで待っている</b>: ${esc(w.waiting)}</div><div class="meta">判断カード・コマンドの実行・定期実行の変更などの許可（Allow / Deny）は、スレッドを開いて押す${w.updated ? `・${esc(String(w.updated).slice(0, 16).replace('T', ' '))} 時点` : ''}</div></div></div>`;
+  return `<div class="row turn" data-elsewhere="thread"><div class="who">${ord}${esc(w.code ? `${w.code} ` : '')}${esc(w.label || w.role)}</div><div class="body"><div class="q"><b>スレッドで許可待ち</b>　<span title="${esc(w.waiting)}">${esc(shortWait(w.waiting))}</span></div><div class="meta">担当スレッドを開いて押す${w.updated ? `・${esc(String(w.updated).slice(5, 16).replace('T', ' ').replace('-', '/'))} 時点` : ''}</div></div></div>`;
 }
 export function renderRoom(data, cfg, opt0) {
   // 案件を条件ファイルの project:・threads: で Projects に載せた一覧を使う（何度かけても同じ）
@@ -4439,15 +4472,18 @@ export function renderRoom(data, cfg, opt0) {
     const stat = st ? `<div class="tstat"><div><span class="meta">${esc(st.updated)}</span>　${esc(st.now)}</div>${st.waiting && !NO_WAIT.test(String(st.waiting).trim()) ? `<div class="warn">承認待ち: ${esc(st.waiting)}</div>` : ''}${st.next ? `<div class="meta">次: ${esc(st.next)}</div>` : ''}</div>` : '';
     // 状態の印（1 つだけ）: 承認待ち（この役のカードがある・一覧で人待ち）→ 対応中（一覧で動いている・今日ステータス更新）→ 待機中 → 完了。手がかりが無ければ出さない
     const mark = state ? `<span class="live ${state}">${{ wait: `承認待ち${you ? ` ${you}` : ''}`, on: '対応中', sched: `定期待ち${t.scheduled || st?.scheduled ? `（${t.scheduled || st.scheduled}）` : ''}`, idle: '待機中', end: '完了' }[state]}</span>` : '';
-    return `<div class="th"><span class="c-id code">${esc(t.code || '')}</span><div class="role c-ttl">${url ? p.link(t.role, url) : esc(t.role)}${labelTag(t)}${t.kind === 'case' ? '<span class="kind">案件</span>' : ''}</div><span class="c-st">${mark}</span><div class="tstat">${cs.map(caseLine).join('')}${same}${stat ? stat.replace(/^<div class="tstat">|<\/div>$/g, '') : ''}${t.rules ? `<details class="more rules-t"><summary>承認条件${t.rules.enabled ? '' : '（止めている）'}　自動承認許容フォルダ ${t.rules.merge_without_asking.length} か所</summary><ul class="rules"><li><b>自動承認</b>　${t.rules.merge_without_asking.map(esc).join(' ／ ') || 'なし'}</li><li class="meta">それ以外はすべて承認要</li>${(o.reverts || {})[t.code] ? `<li class="warn">任せた後に戻された ${o.reverts[t.code]} 件（30 日）</li>` : ''}</ul></details>` : ''}</div><div class="c-ln">${cs.map(caseLinks).join('')}${sheetList(t.role)}</div>${dec.length ? `<details class="more"><summary>決まったこと ${dec.length} 件</summary>${p.decided(dec)}</details>` : ''}</div>`;
+    return `<div class="th"><span class="c-id code">${esc(t.code || '')}</span><div class="role c-ttl">${url ? p.link(t.role, url) : esc(t.role)}${labelTag(t)}${t.kind === 'case' ? '<span class="kind">案件</span>' : ''}${(t.cases || []).filter((x) => byTheme.has(x)).slice(0, 1).map((x) => ` <a class="to-shelf" href="#out-${esc(x)}">成果 ▸</a>`).join('')}</div><span class="c-st">${mark}</span><div class="tstat">${cs.map(caseLine).join('')}${same}${stat ? stat.replace(/^<div class="tstat">|<\/div>$/g, '') : ''}${t.rules ? `<details class="more rules-t"><summary>承認条件${t.rules.enabled ? '' : '（止めている）'}　自動承認許容フォルダ ${t.rules.merge_without_asking.length} か所</summary><ul class="rules"><li><b>自動承認</b>　${t.rules.merge_without_asking.map(esc).join(' ／ ') || 'なし'}</li><li class="meta">それ以外はすべて承認要</li>${(o.reverts || {})[t.code] ? `<li class="warn">任せた後に戻された ${o.reverts[t.code]} 件（30 日）</li>` : ''}</ul></details>` : ''}</div><div class="c-ln">${cs.map(caseLinks).join('')}${sheetList(t.role)}</div>${dec.length ? `<details class="more"><summary>決まったこと ${dec.length} 件</summary>${p.decided(dec)}</details>` : ''}</div>`;
   };
+  const isArchived = (t) => { const { cls } = threadState(t, o); if (cls === 'end') return true; if (!cls || cls === 'wait' || cls === 'on' || cls === 'sched') return false; const st = statusOf(t, o); const age = st && o.today ? (Date.parse(o.today) - Date.parse(st.updated)) / 864e5 : null; return age !== null && age >= 7; };
   const arCount = Object.fromEntries(groupByPlace(turns, reg, true).map((g) => [g.code || '', g.count]));
   const projects = (o.registry?.projects || []).map((pr) => {
     const direct = (pr.cases || []).map((x) => byTheme.get(x)).filter((d) => d && !placed.has(d.theme));
     direct.forEach((d) => placed.add(d.theme));
-    const inner = [...pr.threads.map(threadRow), ...direct.map(caseRow)].join('\n'); const you = /class="live wait"/.test(inner); const on = (inner.match(/class="live on"/g) || []).length;
+    // 古いスレッド（完了・7 日動きの無いもの。人待ち・対応中・定期待ちは除く）は「アーカイブ」に畳む（2026-12-19 計画シート outputs_shelf）
+    const arch = pr.threads.filter(isArchived); const act = pr.threads.filter((t) => !isArchived(t));
+    const inner = [...act.map(threadRow), ...direct.map(caseRow), ...(arch.length ? [`<details class="more archive" data-fold="arc-${esc(pr.id)}"><summary>アーカイブ ${arch.length} 件</summary>${arch.map(threadRow).join('\n')}</details>`] : [])].join('\n'); const you = /class="live wait"/.test(inner); const on = (inner.match(/class="live on"/g) || []).length;
     const arN = arCount[pr.code || ''] || 0; const ruled = pr.threads.filter((t) => t.rules && t.rules.enabled && t.rules.merge_without_asking.length).length;
-    return `<details class="row proj prj" data-fold="p-${esc(pr.id)}"><summary><h3>${pr.code ? `<span class="code">${esc(pr.code)}</span>` : ''}${esc(pr.name)}${labelTag(pr)}</h3><span class="meta">${pr.threads.length ? `${pr.threads.length} スレッド` : direct.length ? `案件 ${direct.length}` : 'スレッドは未登録'}${pr.threads.length ? `<span class="live idle" title="自動承認許容フォルダのあるスレッド">自動承認 ${ruled}/${pr.threads.length}</span>` : ''}${arN ? `<a class="live wait" href="#ar-${esc(pr.code)}" title="Action Required のこのプロジェクトのカードへ">承認待ち ${arN}</a>` : you ? '<span class="live wait">承認待ちあり</span>' : ''}${on ? `<span class="live on">対応中 ${on}</span>` : ''}</span></summary><div class="pin">${inner}</div></details>`;
+    return `<details class="row proj prj" data-fold="p-${esc(pr.id)}"><summary><h3>${pr.code ? `<span class="code">${esc(pr.code)}</span>` : ''}${esc(pr.name)}${labelTag(pr)}</h3><span class="meta">${pr.threads.length ? `${act.length} スレッド${arch.length ? `（アーカイブ ${arch.length}）` : ""}` : direct.length ? `案件 ${direct.length}` : 'スレッドは未登録'}${pr.threads.length ? `<span class="live idle" title="自動承認許容フォルダのあるスレッド">自動承認 ${ruled}/${pr.threads.length}</span>` : ''}${arN ? `<a class="live wait" href="#ar-${esc(pr.code)}" title="Action Required のこのプロジェクトのカードへ">承認待ち ${arN}</a>` : you ? '<span class="live wait">承認待ちあり</span>' : ''}${on ? `<span class="live on">対応中 ${on}</span>` : ''}</span></summary><div class="pin">${inner}</div></details>`;
   });
   const loose = data.filter((d) => !placed.has(d.theme));
   const roleSet = new Set((o.registry?.projects || []).flatMap((pr) => pr.threads.map((t) => t.role)));
@@ -4484,25 +4520,56 @@ export function renderRoom(data, cfg, opt0) {
   const jst = (iso) => { const d = new Date(Date.parse(iso) + 9 * 3600e3); return Number.isNaN(d.getTime()) ? '' : `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
   const fresh = (x) => x.updated && (o.now ? Date.parse(o.now) : Date.now()) - Date.parse(x.updated) < 24 * 3600e3;
   const exps = ((o.explain || {}).packs || []).filter((x) => x.url || c.explain_base).slice().sort((a, b) => expAt(b).localeCompare(expAt(a))).map((x) => ({ label: `${fresh(x) ? '新 ' : ''}${x.title || x.id}`, href: x.url || `${c.explain_base}${x.id}/`, note: x.updated ? [`更新 ${x.builds || 1} 回`, jst(x.updated), x.note || ''].filter(Boolean).join(' · ') : `${x.date || ''}${x.steps ? ` · ${x.steps} 段` : ''}` }));
-  const sections = [...(c.sections || []), ...(exps.length ? [{ title: '説明者レポート', links: exps }] : [])].map((s) => { const all = s.links || []; const rest = [...all.slice(3), ...(s.more || [])]; return `<div class="row"><div class="sec-title">${esc(s.title)}</div>${all.slice(0, 3).map(lk).join('')}${rest.length ? `<details class="more"><summary>ほか ${rest.length} 件</summary>${rest.map(lk).join('')}</details>` : ''}</div>`; });
+  const secRow = (s) => { const all = s.links || []; const rest = [...all.slice(3), ...(s.more || [])]; return `<div class="row"><div class="sec-title">${esc(s.title)}</div>${all.slice(0, 3).map(lk).join('')}${rest.length ? `<details class="more"><summary>ほか ${rest.length} 件</summary>${rest.map(lk).join('')}</details>` : ''}</div>`; };
+  // 知識マップなど place: idea の欄は Idea の KNOWLEDGE MAP へ（2026-12-19 計画シート outputs_shelf）
+  const kmSecs = (c.sections || []).filter((s) => s.place === 'idea');
+  const sections = [...(c.sections || []).filter((s) => s.place !== 'idea'), ...(exps.length ? [{ title: '説明者レポート', links: exps }] : [])].map(secRow);
+  // 成果の棚: 案件ごとに 1 行・①〜④の印（ある＝黒・まだ無い＝グレー・要らない＝点線）。並び替え（日付・P・名前）と検索は画面の中で
+  const SLOT_JA = { report: '①常駐', code: '②コード', repo: '③リポ', docs: '④資料' }; const DOC_JA = { paper: '論文', tree: 'ツリー', storyboard: 'ストーリーボード', present: '発表' };
+  const packOf = (t) => ((o.explain || {}).packs || []).find((q) => q.id === t);
+  const shelfDate = (d) => { const x = packOf(d.theme); return String((x && (x.updated || x.date)) || d.updated || '').slice(0, 10); };
+  const chip = (k, x, lab) => (x.state === 'have' && x.href ? `<span class="chip have">${p.link(lab, x.href)}</span>` : `<span class="chip ${x.state}" title="${x.state === 'na' ? 'この案件には要らない' : 'まだ無い'}">${esc(lab)}</span>`);
+  const shelfRow = (d) => { const sh = shelfOf(d, (o.shelfFiles || {})[d.theme] || {}, c, p.report(d)); const P = String(d.brief?.project ?? ''); const ttl = (packOf(d.theme) || {}).title || d.theme; const dt = shelfDate(d);
+    return `<div class="row shelf" id="out-${esc(d.theme)}" data-name="${esc(`${d.theme} ${ttl}`.toLowerCase())}" data-p="${esc(P)}" data-date="${esc(dt)}"><div class="shelf-line"><div class="who">${P ? `<span class="code">${esc(P)}</span> ` : ''}<b>${d.graph ? p.link(d.theme, caseHref(d.theme)) : esc(d.theme)}</b>　${ttl !== d.theme ? esc(ttl) : ''}<span class="meta">　${esc(dt)}</span></div><div class="chips main">${SHELF_SLOTS.map((k) => (k === 'docs' && sh.docs.state === 'have' ? `<button type="button" class="chip have docs-tog" aria-expanded="false">${esc(SLOT_JA[k])} ▾</button>` : chip(k, sh[k], SLOT_JA[k]))).join('')}</div></div>${sh.docs.state === 'have' ? `<div class="chips docs" hidden><span class="meta">④</span>${SHELF_DOCS.map((k) => chip(k, sh.docs.parts[k], DOC_JA[k])).join('')}</div>` : ''}</div>`; };
+  const caseRows = data.filter((d) => d.theme).map(shelfRow);
+  // 案件の外の成果も 1 件 1 行（「全体」に畳まない）。印は同じ①〜④、名前の横に「単体」
+  const looseRow = (it) => { const sh = it.slots; return `<div class="row shelf" id="out-${esc(it.key)}" data-name="${esc(`${it.key} ${it.title}`.toLowerCase())}" data-p="${esc(it.p)}" data-date="${esc(it.date)}"><div class="shelf-line"><div class="who">${it.p ? `<span class="code">${esc(it.p)}</span> ` : ''}<b>${esc(it.key)}</b>　${it.title ? esc(it.title) : ''}<span class="meta">　${esc(it.date)}　単体</span></div><div class="chips main">${SHELF_SLOTS.map((k) => (k === 'docs' && sh.docs.state === 'have' ? `<button type="button" class="chip have docs-tog" aria-expanded="false">${esc(SLOT_JA[k])} ▾</button>` : chip(k, sh[k], SLOT_JA[k]))).join('')}</div></div>${sh.docs.state === 'have' ? `<div class="chips docs" hidden><span class="meta">④</span>${SHELF_DOCS.map((k) => chip(k, sh.docs.parts[k], DOC_JA[k])).join('')}</div>` : ''}</div>`; };
+  const looseRows = (o.shelfLoose || []).map(looseRow);
+  const shelfRows = [...caseRows, ...looseRows];
+  const shelfBar = shelfRows.length ? `<div class="row shelf-bar"><input type="search" id="shelf-q" placeholder="検索（名前・案件・P）"><select id="shelf-sort"><option value="date">日付（新しい順）</option><option value="p">プロジェクト</option><option value="name">名前</option></select><span class="meta">　<span class="chip have"><a>ある</a></span><span class="chip none">まだ無い</span><span class="chip na">要らない</span></span></div>` : '';
+  const shelfJs = shelfRows.length ? `<script>(function(){var K='tz-shelf-sort',q=document.getElementById('shelf-q'),s=document.getElementById('shelf-sort');if(!q||!s)return;var box=document.getElementById('shelf-list');try{s.value=localStorage.getItem(K)||'date';}catch(e){}
+var run=function(){var rs=[].slice.call(box.querySelectorAll('.shelf'));var v=s.value;rs.sort(function(a,b){var A=a.dataset,B=b.dataset;if(v==='p')return (A.p||'~').localeCompare(B.p||'~','en',{numeric:true})||(B.date||'').localeCompare(A.date||'');if(v==='name')return A.name.localeCompare(B.name);return (B.date||'').localeCompare(A.date||'');});rs.forEach(function(r){box.appendChild(r);});var w=q.value.trim().toLowerCase();rs.forEach(function(r){r.style.display=!w||(r.dataset.name+' '+r.dataset.p.toLowerCase()).indexOf(w)>=0?'':'none';});};
+q.addEventListener('input',run);s.addEventListener('change',function(){try{localStorage.setItem(K,s.value);}catch(e){}run();});run();
+document.addEventListener('click',function(ev){var t=ev.target&&ev.target.closest?ev.target.closest('button.docs-tog'):null;if(t){var d=t.closest('.shelf').querySelector('.chips.docs');if(d){d.hidden=!d.hidden;t.setAttribute('aria-expanded',String(!d.hidden));t.textContent=t.textContent.replace(/[▾▴]$/,d.hidden?'▾':'▴');}return;}});
+document.addEventListener('click',function(ev){var a=ev.target&&ev.target.closest?ev.target.closest('a.to-shelf'):null;if(!a)return;var r=document.getElementById(a.getAttribute('href').slice(1));if(!r)return;ev.preventDefault();q.value='';run();for(var d=r.parentElement;d;d=d.parentElement){if(d.tagName==='DETAILS')d.open=true;}r.scrollIntoView({block:'center'});r.classList.add('flash');setTimeout(function(){r.classList.remove('flash');},1600);});})();</script>` : '';
+  const allRow = sections.length ? `<details class="row proj prj" data-fold="out-all"><summary><h3>全体</h3><span class="meta">RA・道具・説明（案件の外）${sections.length} 欄</span></summary>${sections.join('\n')}</details>` : '';
+  const outputsHtml = allRow + shelfBar + (shelfRows.length ? `<div id="shelf-list">${shelfRows.join('\n')}</div>${shelfJs}` : '');
   // 3 役と承認条件の働きぶり: 記録から数えた物差しと、改善案のカードの数（待ち・決まった）
   const tot = (k, f) => data.reduce((a, d) => a + ((d.roles && d.roles[k] && d.roles[k][f]) || 0), 0);
-  const imp = (k) => { const w = ap.waiting.filter((a) => a.role === k).length; const d = ap.decided.filter((a) => a.role === k).length; return `<div class="meta">改善案 ${w} 件${w ? '（上の Action Required）' : ''} ・ 決まった改善 ${d} 件</div>`; };
+  // 改善案の数: 0 件なら出さない（2026-12-19 ROLES の整理）
+  const imp = (k) => { const w = ap.waiting.filter((a) => a.role === k).length; const d = ap.decided.filter((a) => a.role === k).length; return w + d ? `<div class="meta">改善案 ${w} 件${w ? '（上の Action Required）' : ''} ・ 決まった改善 ${d} 件</div>` : ''; };
   const skill = (file, label) => (c.file_base && c.skill_dir ? p.link(label, `${c.skill_dir}/${file}`) : esc(label));
-  // 役ごとに使うスキル: 開くと節ごとの要点 1 行。全文（file_base）と指摘（skills/<名前>.html）へのリンク
-  const sks = (k) => (o.skills || []).filter((x) => x.roles.includes(k)).map((x) => `<details class="more skill"><summary>${x.packaged ? '📦 ' : ''}${esc(x.name)}<span class="meta">　${esc(cut(x.description.replace(/「.*$/, ''), 40))}</span></summary><ul class="rules">${x.sections.map((r) => `<li><b>${esc(r.head)}</b>${r.line ? `　${esc(r.line)}` : ''}</li>`).join('')}</ul><div class="links">${c.file_base ? p.link('全文', x.path) : ''}${o.skillPages ? ` ${p.link('指摘', `skills/${x.name}.html`)}` : ''}</div></details>`).join('');
-  const roleRow = (k, label, file, text) => `<div class="row role"><h4>${skill(file, label)}</h4><div>${text}</div>${imp(k)}${sks(k)}</div>`;
+  // 役ごとに使うスキル: 名前だけを 1 行に並べ、押すと節ごとの要点 1 行。全文（file_base）と指摘（skills/<名前>.html）へのリンク
+  const skillOf = (x) => `<details class="more skill"><summary>${x.packaged ? '📦 ' : ''}${esc(x.name)}<span class="meta">　${esc(cut(x.description.replace(/「.*$/, ''), 40))}</span></summary><ul class="rules">${x.sections.map((r) => `<li><b>${esc(r.head)}</b>${r.line ? `　${esc(r.line)}` : ''}</li>`).join('')}</ul><div class="links">${c.file_base ? p.link('全文', x.path) : ''}${o.skillPages ? ` ${p.link('指摘', `skills/${x.name}.html`)}${(x.pages || []).map((pg) => ` ${p.link(pg.label, skillPageHref(x, pg))}`).join('')}` : ''}</div></details>`;
+  const sks = (k) => { const xs = (o.skills || []).filter((x) => x.roles.includes(k)); return xs.length ? `<details class="more skills"><summary>使うスキル ${xs.length} 個<span class="meta">　${esc(xs.map((x) => x.name).join('・'))}</span></summary>${xs.map(skillOf).join('')}</details>` : ''; };
+  // 1 行目 = 何をするか、2 行目 = 数字（meta）、その下に畳んだもの（スキル・常駐説明者）
+  const roleRow = (k, label, file, what, nums, extra = '') => `<div class="row role"><h4>${skill(file, label)}</h4><div>${what}</div>${nums ? `<div class="meta">${nums}</div>` : ''}${imp(k)}${sks(k)}${extra}</div>`;
+  const keep = data.filter((d) => d.keepGoing);
   const roles = [
-    roleRow('lead', 'lead（統括）', 'roles/coordinator.md', `人に聞いた ${tot('lead', 'asked')} 回　人待ち ${tot('lead', 'waitDays')} 日　自分で進めたマージ ${tot('lead', 'auto')} 件`),
-    ...((o.skills || []).some((x) => x.roles.includes('res')) ? [roleRow('res', 'researcher（研究）', 'roles/researcher.md', `使うスキル ${(o.skills || []).filter((x) => x.roles.includes('res')).length} 個`)] : []),
-    roleRow('eval', 'Evaluator', 'roles/evaluator.md', `合格の後に人が直しを求めた ${tot('eval', 'missed')} 件　直して通った ${tot('eval', 'fixed')} / ${tot('eval', 'retried')} 依頼`),
-    roleRow('exp', 'explainer（説明者）', 'roles/explainer.md', `${tot('exp', 'total') ? `レポートが分かった ${tot('exp', 'good')} / ${tot('exp', 'total')} 回` : 'レポートの評価はまだ無い（案件のページの「分かった／分かりにくい」で付ける）'}<br>${explainLine(o.explain)}${data.some((d) => d.keepGoing) ? `<div class="sec-title">resident explainer（常駐説明者・keep_going の案件）</div>${data.filter((d) => d.keepGoing).map((d) => p.explainer(d, o.now)).join('')}` : ''}`),
+    `<div class="meta">役ごとに「何をするか・数字・決まりの正本（名前を押す）・使うスキル」。役は 2 種類: 研究の案件ごとに立つ役と、いつも回る運用の役</div>`,
+    `<div class="sec-title">研究の案件の役（案件ごとに立つ）</div>`,
+    roleRow('lead', 'case lead（案件の統括）', 'roles/coordinator.md', '計画を直し、分岐で「進む・2 案並行・人を待つ」を決める。決まりの内はマージする', `人に聞いた ${tot('lead', 'asked')} 回・人待ちの合計 ${tot('lead', 'waitDays')} 日・自分で進めたマージ ${tot('lead', 'auto')} 件`),
+    ...((o.skills || []).some((x) => x.roles.includes('res')) ? [roleRow('res', 'researcher（研究）', 'roles/researcher.md', '問いを調べ、計算・試しで答えを出す', '')] : []),
+    roleRow('eval', 'Evaluator（採点）', 'roles/evaluator.md', '答えと条件ファイルを採点し、足りなければ直しを頼む', `合格の後に人が直しを求めた ${tot('eval', 'missed')} 件・直して通った ${tot('eval', 'fixed')} / ${tot('eval', 'retried')} 依頼`),
+    roleRow('exp', 'explainer（説明者）', 'roles/explainer.md', '案件ごとの説明ページ（レポート）を書いて育てる', `${tot('exp', 'total') ? `レポートが分かった ${tot('exp', 'good')} / ${tot('exp', 'total')} 回` : 'レポートの評価はまだ無い'}・${explainLine(o.explain)}`,
+      keep.length ? `<details class="more"><summary>常駐説明者の動き ${keep.length} 案件</summary>${keep.map((d) => p.explainer(d, o.now)).join('')}</details>` : ''),
     // 運用の役（研究の案件の外で回る役）: 決まりの正本へのリンク。ほかの PC でも同じファイルを読む（2026-11-28）
-    `<div class="sec-title">運用の役</div>`,
+    `<div class="sec-title">運用の役（いつも回る）</div>`,
     ...OPS_ROLES.map((r) => `<div class="row role"><h4>${r.files.map((f, i) => skill(f, i ? `（${f.split('/').pop()}）` : r.label)).join(' ')}</h4><div>${esc(r.what)}</div><div class="meta">読む場所: ${esc(r.where)}</div></div>`),
-    `<div class="row role"><h4>承認条件</h4><div>案件ごとの条件ファイル（中身は各案件のページの 00 Conditions）。Evaluator が問いが済むたびに採点した ${tot('brief', 'graded')} 回　直す案 ${tot('brief', 'props')} 件　統括の振り分けが合っていた ${tot('brief', 'leadOk')} / ${tot('brief', 'leadAll')} 件${tot('brief', 'todo') ? `　採点がまだ ${tot('brief', 'todo')} 件` : ''}<br>自動承認許容フォルダのあるスレッド ${(o.registry?.projects || []).flatMap((x) => x.threads).filter((t) => t.rules && t.rules.enabled && t.rules.merge_without_asking.length).length} / ${(o.registry?.projects || []).flatMap((x) => x.threads).length} スレッド　任せた後に戻された ${Object.values(o.reverts || {}).reduce((a, x) => a + x, 0)} 件（30 日）</div>${imp('brief')}</div>`,
     ...((o.skills || []).some((x) => x.packaged) ? [`<p class="note">📦 = 配る束（書き出し表に載り、ほかの PC へ移る）のスキル ${(o.skills || []).filter((x) => x.packaged).length} 個。印の無いスキルはこのリポジトリだけで使う</p>`] : []),
   ].join('\n');
+  // 承認条件の働きぶり: 役ではないので Delegated（Projects の中）に置く（2026-12-19 ROLES の整理）
+  const briefRow = `<div class="row role"><h4>承認条件</h4><div>案件ごとの条件ファイル（中身は各案件のページの 00 Conditions）。Evaluator が問いが済むたびに採点した ${tot('brief', 'graded')} 回　直す案 ${tot('brief', 'props')} 件　統括の振り分けが合っていた ${tot('brief', 'leadOk')} / ${tot('brief', 'leadAll')} 件${tot('brief', 'todo') ? `　採点がまだ ${tot('brief', 'todo')} 件` : ''}<br>自動承認許容フォルダのあるスレッド ${(o.registry?.projects || []).flatMap((x) => x.threads).filter((t) => t.rules && t.rules.enabled && t.rules.merge_without_asking.length).length} / ${(o.registry?.projects || []).flatMap((x) => x.threads).length} スレッド　任せた後に戻された ${Object.values(o.reverts || {}).reduce((a, x) => a + x, 0)} 件（30 日）</div>${imp('brief')}</div>`;
   const blank = { goal: '', out_of_scope: [], good_answer: ['出典がある', '計算は再現できる'], budget: { plans: 3, rounds: 2, days: 3 }, merge_without_asking: [], always_ask: ['tools/**', '.github/**'], report: { entry: '', forms: ['doc'] }, enabled: true };
   // 入口の節は畳んで出す（開いた形は端末が覚える）。見出しの横に件数
   const fold = (id, no, title, inner, cnt = '', hot = false, open = false) => `<section id="${id}"><details class="sec" data-fold="${id}"${open ? ' open' : ''}><summary><h2><span class="no">${no}</span>${esc(title)}</h2>${cnt ? `<span class="cnt${hot ? ' hot' : ''}">${esc(cnt)}</span>` : ''}</summary>${inner}</details></section>`;
@@ -4518,7 +4585,7 @@ export function renderRoom(data, cfg, opt0) {
   const mech = dl.items.filter((x) => x.paths.length && (dl.used || {})[x.id]).map((x) => `${esc(short(x.what, 18))} ${dl.used[x.id]}`);
   const undoJs = `<div class="said" id="undo-said"></div><script>(function(){document.addEventListener('click',function(ev){var b=ev.target.closest&&ev.target.closest('button.undo');if(!b)return;var x;try{x=JSON.parse(b.getAttribute('data-undo'));}catch(e){return;}var text='# 戻して: '+x.theme+' / '+x.date+'\\n\\n- したこと: '+x.what+'\\n- 決まり: '+(x.basis||'不明')+'\\n'+(x.pr?'- PR: #'+x.pr+'\\n':'');var say=function(m){var s=document.getElementById('undo-said');if(s)s.textContent=m;};if(b.disabled)return;b.disabled=true;b.textContent='送っている';if(window.lifeReply){window.lifeReply.send(text,{kind:'undo',filename:'undo_'+x.theme+'.md'}).then(function(){b.disabled=true;b.textContent='送った';say('送った。hub 当番が案件の統括へ渡し、担当が戻して記録する。');},function(){b.disabled=false;b.textContent='戻して';say('送れなかった。統括チャットに貼る。');});}else if(navigator.clipboard){navigator.clipboard.writeText(text).then(function(){b.textContent='コピーした';say('コピーした。統括チャットに貼る。');});}});})();</script>`;
   const autoLog = `<div class="sec-title">AI が自分でしたこと（30 日）${alog.length} 件</div><div class="meta">任された範囲（下の表）で、人に聞かずに決めた・マージしたこと。違うと思ったら「戻して」。人の承認は要らない（後から確かめる）</div>${alog.slice(0, 20).map(logRow).join('')}${alog.length > 20 ? `<details class="more"><summary>ほか ${alog.length - 20} 件</summary>${alog.slice(20).map(logRow).join('')}</details>` : ''}${alog.length ? '' : '<div class="row none">まだ無い。</div>'}${mech.length ? `<div class="row"><div class="meta">状態系のマージ（回数だけ・30 日）: ${mech.join('・')}</div></div>` : ''}${undoJs}`;
-  const delegated = dl.items.length ? `${autoLog}<div class="sec-title">任せたこと（正本は delegation.json）</div><div class="meta">人が AI に任せたこと。ここに無いことは任せていない（人に聞く）。足す・止めるは人。正本は delegation.json</div>${Object.keys(DELEGATION_KINDS).map((k) => { const xs = dl.items.filter((x) => x.kind === k); return xs.length ? `<div class="sec-title">${esc(DELEGATION_KINDS[k])} ${xs.length} 件</div>${xs.map(dlRow).join('')}` : ''; }).join('')}<div class="row"><div class="meta">任されていないこと（いつも人）: 条件ファイル・registry・CLAUDE.md・スキル・.github の変更／カードを「決まった」にする／世界への公開／外部への書き込み／予算を超えること／案件を始める・止める</div></div><div class="row"><b>聞きすぎ</b>　${over.length} 件<span class="meta">（範囲内なのに人に聞いた。条件の採点から数える。3 件で「任せる事柄を足すか」のカード）</span>${over.length ? `<ul class="rules">${over.map((x) => `<li>${esc(x.theme)}: ${esc(x.what)}</li>`).join('')}</ul>` : ''}</div>${dl.errors.length ? `<div class="row warn">${dl.errors.map(esc).join('<br>')}</div>` : ''}` : '';
+  const delegated = dl.items.length ? `${briefRow}${autoLog}<div class="sec-title">任せたこと（正本は delegation.json）</div><div class="meta">人が AI に任せたこと。ここに無いことは任せていない（人に聞く）。足す・止めるは人。正本は delegation.json</div>${Object.keys(DELEGATION_KINDS).map((k) => { const xs = dl.items.filter((x) => x.kind === k); return xs.length ? `<div class="sec-title">${esc(DELEGATION_KINDS[k])} ${xs.length} 件</div>${xs.map(dlRow).join('')}` : ''; }).join('')}<div class="row"><div class="meta">任されていないこと（いつも人）: 条件ファイル・registry・CLAUDE.md・スキル・.github の変更／カードを「決まった」にする／世界への公開／外部への書き込み／予算を超えること／案件を始める・止める</div></div><div class="row"><b>聞きすぎ</b>　${over.length} 件<span class="meta">（範囲内なのに人に聞いた。条件の採点から数える。3 件で「任せる事柄を足すか」のカード）</span>${over.length ? `<ul class="rules">${over.map((x) => `<li>${esc(x.theme)}: ${esc(x.what)}</li>`).join('')}</ul>` : ''}</div>${dl.errors.length ? `<div class="row warn">${dl.errors.map(esc).join('<br>')}</div>` : ''}` : '';
   // IDEA: 人が思いついたことを送る入口と、置き場（ideas/）の一覧。送った文は受け口（review-replies の ideas/）へ届き、統括が見回りで置く
   const ideas = o.ideas || [];
   const ideaLabel = { new: '新しい', taken: '担当が作業中', done: '形になった', dropped: '見送り' };
@@ -4526,7 +4593,7 @@ export function renderRoom(data, cfg, opt0) {
   const ideaRow = (x) => `<div class="row idea"><div class="who">${x.from ? `<span style="font-size:11px;border:1px solid currentColor;border-radius:4px;padding:0 5px;opacity:.7">${esc(ideaFrom[x.from] || x.from)}</span> ` : ''}<b>${esc(x.title)}</b>　<span class="meta">${esc(x.date)}・${esc(ideaLabel[x.status])}${x.taken_by ? `・${esc(x.taken_by)}` : x.to ? `・候補 ${esc(x.to)}` : ''}</span></div><div class="links">${x.png ? p.link('絵', `ideas/${x.name}/idea.png`) : x.svg ? p.link('絵', `ideas/${x.name}/idea.svg`) : ''}${x.clean ? ` ${p.link('清書', `ideas/${x.name}/clean.svg`)}` : ''}${x.json && c.diagram_tool ? ` ${p.link('図ツールで開く', String(c.diagram_tool).split('?')[0] + `?src=../../room/ideas/${encodeURIComponent(x.name)}/idea.json`)}` : ''}${x.json && c.diagram_tool ? ` ${p.link('続きを描く', String(c.diagram_tool).split('?')[0] + `?memo=1&src=../../room/ideas/${encodeURIComponent(x.name)}/idea.json#to=idea&re=${encodeURIComponent(x.name)}`)}` : ''}${x.link ? ` ${p.link('形になった先', x.link)}` : ''}${c.approve ? ` <button type="button" class="idea-del" data-idea-del="${esc(x.name)}" style="font-size:12px;padding:1px 8px;background:transparent;color:inherit;border:1px solid currentColor;border-radius:4px;opacity:.6;cursor:pointer">消す</button>` : ''}</div></div>`;
   const ideaOpen = ideas.filter((x) => x.status === 'new' || x.status === 'taken');
   const ideaDone = ideas.filter((x) => x.status === 'done' || x.status === 'dropped');
-  const ideaHtml = `<div class="row"><div class="meta">思いついたことを書いて送る。図で伝えたいときは「描いて送る」（左下の ✏ と同じ）で手描きして保存する。hub 当番（毎時）が拾い、統括が朝・夕に担当へ渡す。急ぐときは統括チャットに「IDEA を送った」と一言。済んだもの・見送ったものは 30 日で消える</div>
+  const ideaForm = `<div class="row"><div class="meta">思いついたことを書いて送る。図で伝えたいときは「描いて送る」（左下の ✏ と同じ）で手描きして保存する。hub 当番（毎時）が拾い、統括が朝・夕に担当へ渡す。急ぐときは統括チャットに「IDEA を送った」と一言。済んだもの・見送ったものはアーカイブに残る</div>
 <label>題<input type="text" id="idea-title" style="width:100%"></label><label>中身<textarea id="idea-text" rows="4" style="width:100%"></textarea></label>
 <div class="links"><button type="button" id="idea-send">送る</button>${c.diagram_tool ? ` <button type="button" id="idea-draw">描いて送る</button>` : ''}</div><div class="said" id="idea-said"></div></div>${memoTag(c, { to: 'idea' })}
 <script>(function(){var d=document.getElementById('idea-draw');if(d)d.addEventListener('click',function(){if(window.tzMemo)window.tzMemo.open();});})();</script>
@@ -4538,27 +4605,36 @@ if(b.getAttribute('data-sure')!=='1'){b.setAttribute('data-sure','1');b.textCont
 b.disabled=true;b.textContent='消しています…';var id='idea_'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15);
 window.lifeReply.send('# IDEA を消す\\n\\n消す: '+n+'\\n',{kind:'idea',sheet:'ideas',filename:id+'.md',done:'消しました（置き場からは 2 時間以内に消えます）',fail:'消せませんでした'}).then(function(){var g=load();g.push(n);save(g);b.closest('.row').style.display='none';},function(){b.disabled=false;b.removeAttribute('data-sure');b.textContent='消す';});});})();</script>
 <script>(function(){var b=document.getElementById('idea-send');if(!b)return;b.addEventListener('click',function(){var h=document.getElementById('idea-title').value.trim();var t=document.getElementById('idea-text').value.trim();if(!h&&!t)return;var d=new Date();var id='idea_'+d.toISOString().replace(/[-:]/g,'').slice(0,15);var text='# IDEA: '+(h||'（題なし）')+'\\n\\n'+t+'\\n';var say=function(m){document.getElementById('idea-said').textContent=m;};if(window.lifeReply){window.lifeReply.send(text,{kind:'idea',sheet:'ideas',filename:id+'.md'}).then(function(){say('送った。統括の見回りで拾われる。');},function(){say('送れなかった。統括チャットに貼る。');});}else if(navigator.clipboard){navigator.clipboard.writeText(text).then(function(){say('コピーした。統括チャットに貼る。');});}});})();</script>
-${ideaOpen.map(ideaRow).join('') || '<div class="row none">いま置いてある IDEA は無い。</div>'}${ideaDone.length ? `<details class="more"><summary>済んだ・見送った ${ideaDone.length} 件（30 日で消える）</summary>${ideaDone.map(ideaRow).join('')}</details>` : ''}`;
+`;
+  // Idea の中はメニュー（2026-12-19 計画シート outputs_shelf）: KNOWLEDGE MAP と IDEA。IDEA は 新規・溜めている・アーカイブ。押すまで中身は出さない
+  const tab = (grp, k, lab) => `<button type="button" class="tab" data-tab="${grp}" data-k="${k}">${esc(lab)}</button>`;
+  const pane = (grp, k, html) => `<div class="pane" data-pane="${grp}" data-k="${k}" hidden>${html}</div>`;
+  const ideaInner = `<div class="tabs sub">${tab('idea', 'new', '新規')}${tab('idea', 'open', `溜めている ${ideaOpen.length}`)}${tab('idea', 'arc', `アーカイブ ${ideaDone.length}`)}</div>`
+    + pane('idea', 'new', ideaForm) + pane('idea', 'open', ideaOpen.map(ideaRow).join('') || '<div class="row none">いま溜めている IDEA は無い。</div>') + pane('idea', 'arc', ideaDone.map(ideaRow).join('') || '<div class="row none">アーカイブは空。</div>');
+  const ideaHtml = `<div class="row tabs">${kmSecs.length ? tab('top', 'km', 'KNOWLEDGE MAP') : ''}${tab('top', 'idea', 'IDEA')}</div>${kmSecs.length ? pane('top', 'km', kmSecs.map(secRow).join('')) : ''}${pane('top', 'idea', ideaInner)}
+<script>(function(){document.addEventListener('click',function(ev){var b=ev.target&&ev.target.closest?ev.target.closest('button.tab'):null;if(!b)return;var g=b.getAttribute('data-tab'),k=b.getAttribute('data-k');var on=!b.classList.contains('on');
+[].slice.call(document.querySelectorAll('button.tab[data-tab="'+g+'"]')).forEach(function(x){x.classList.toggle('on',on&&x===b);});[].slice.call(document.querySelectorAll('.pane[data-pane="'+g+'"]')).forEach(function(p){p.hidden=!(on&&p.getAttribute('data-k')===k);});
+if(g==='top'&&k==='idea'&&on&&!document.querySelector('button.tab.on[data-tab="idea"]')){var f=document.querySelector('button.tab[data-tab="idea"][data-k="new"]');if(f)f.click();}});})();</script>`;
   // Answered・Delegated は Projects の中、Project間連絡の下に畳んで置く（2026-12-08 ユーザー指示。節の数を減らす）
   const inProjects = [
     ...(stale.length ? [`<div class="row" id="answered"><details class="more" data-fold="answered"><summary>Answered ${stale.filter(p.shown).length} 件</summary><div class="meta">答えた印（ボタン・ステータスの answered・計画シート）があるか、PR がマージ済みのカード。押さなくてよい。Action Required の数に入れない</div>${p.staleGroup(stale)}</details></div>`] : []),
     ...(delegated ? [`<div class="row" id="delegated"><details class="more" data-fold="delegated"><summary>Delegated ${dl.items.length} 件</summary>${delegated}</details></div>`] : []),
   ].join('');
-  const nos = ['turn', 'cases', ...(sections.length ? ['outputs'] : []), 'idea', 'roles', ...(lapses.length + lapsesDone.length ? ['stuck'] : []), 'about'];
+  const nos = ['turn', 'cases', ...(outputsHtml ? ['outputs'] : []), 'idea', 'roles', ...(lapses.length + lapsesDone.length ? ['stuck'] : []), 'about'];
   const num = (id) => String(nos.indexOf(id) + 1).padStart(2, '0');
   const body = [
     fold('turn', num('turn'), 'Action Required', (turns.length ? trackLegend() : '') + (turnHtml || '<div class="row none">いま、人の返事を待っているものは無い。</div>'), nTurns ? `${nTurns} 件` : '', nTurns > 0, nTurns > 0 || progs.length > 0),
     fold('cases', num('cases'), 'Projects', builtStamp(o.now || new Date().toISOString()) + (rows.join('\n') || '<div class="row none">案件はまだ無い。<code>auto.mjs init &lt;名前&gt;</code> で始める。</div>') + inProjects + `<details class="more"${o.usage?.token?.brake ? ' open' : ''}><summary>Token（今週の使用量とトークン設定）${o.usage?.token?.brake ? '・自動ブレーキ中' : ''}</summary>${tokenSectionHtml(o.usage?.token)}</details>`, nProj ? `${nProj} プロジェクト` : ''),
-    ...(sections.length ? [fold('outputs', num('outputs'), 'Outputs', sections.join('\n'))] : []),
+    ...(outputsHtml ? [fold('outputs', num('outputs'), 'Outputs', outputsHtml, shelfRows.length ? `${caseRows.length} 案件${looseRows.length ? `・単体 ${looseRows.length}` : ''}` : '')] : []),
     fold('idea', num('idea'), 'Idea', ideaHtml, ideaOpen.length ? `${ideaOpen.length} 件` : ''),
-    fold('roles', num('roles'), 'Roles', roles),
+    fold('roles', num('roles'), 'Roles', roles + (delegated ? '' : briefRow)),
     ...(lapses.length + lapsesDone.length || o.see ? [fold('stuck', num('stuck'), 'System Issues', `<div class="meta see-line"><b>${esc(seeText(o.see))}</b></div><div class="meta">AI 側の異常（書き忘れ・渡し忘れ・CI の止まり）。AI が自分で見つけて直す。人の番ではないので Action Required の数に入れない。数えるのは未解決だけで、解決済みは下に畳む</div>\n${lapses.length ? lapseHtml : `<div class="row none">未解決の止まりは無い。</div>${lapseHtml}`}`, lapses.length ? `${lapses.length} 件` : '', lapses.length > 0)] : []),
     fold('about', num('about'), 'How It Works', `${c.origin ? `<div class="links">${p.link('原点（解きたかった課題と、選んだ方法）', c.origin)}</div>` : ''}${md(lead)}${whereHtml(o, c, p)}${baseDiagramsHtml(o.diagrams, p)}<details class="more"><summary>Architecture（しくみと構成図）</summary>${o.figure ? `${o.figure}<div class="links">${c.diagram_tool ? p.link('図ツールで開く', String(c.diagram_tool).replaceAll('{theme}/', '').replaceAll('{name}', 'structure')) : p.link('図のデータ', 'structure.graph.json')}</div>` : ''}${o.sequence ? `<div class="sec-title">Sequence（いつ、何が更新されるか）</div><div class="procbox seq" tabindex="0" role="group" aria-label="更新の順。横に送れる"${o.seqHead ? ` data-head="${o.seqHead}"` : ''}>${o.sequence}</div><div class="links">${c.diagram_tool ? p.link('図ツールで開く', String(c.diagram_tool).replaceAll('{theme}/', '').replaceAll('{name}', 'sequence')) : p.link('図のデータ', 'sequence.graph.json')}</div>` : ''}${rest}</details>${o.operation || o.operationText || (o.duties || []).length ? `<details class="more"><summary>Operation（回し方: だれが・いつ・何を）</summary>${o.operation && !o.placed ? `${o.operation}<div class="links">${c.diagram_tool ? p.link('図ツールで開く', String(c.diagram_tool).replaceAll('{theme}/', '').replaceAll('{name}', 'operation')) : p.link('図のデータ', 'operation.graph.json')}</div>` : ''}${dutiesHtml(o.duties)}${md(o.operationText || '')}</details>` : ''}${o.series || o.seriesText ? `<details class="more"><summary>Series（道具の関係と、ほかの PC への持っていき方）</summary>${o.series ? `${o.series}<div class="links">${c.diagram_tool ? p.link('図ツールで開く', String(c.diagram_tool).replaceAll('{theme}/', '').replaceAll('{name}', 'series')) : p.link('図のデータ', 'series.graph.json')}</div>` : ''}${md(o.seriesText || '')}</details>` : ''}
 <div class="row">${p.form('', blank, true)}</div>`),
   ].join('\n');
   // 上の数字欄は ≡ で選ぶ（端末が覚える）。使用量は見るだけの数字で、カードにはしない（2026-12-01 計画シート usage_meter_20261201）
   const lead2 = tilesHtml({ ar: nTurns, projects: (o.registry?.projects || []).length || (data.length ? 1 : 0), threads: (o.registry?.projects || []).reduce((a, x) => a + x.threads.length, 0), research: data.filter((d) => d.enabled !== false && d.state !== 'error').length, claude: o.usage?.claude || null, github: o.usage?.github || null, token: o.usage?.token || null, stance: stanceButtonsHtml('all', o.usage?.token?.global || { mode: 'careful', from: 'default' }) }, o.now || new Date().toISOString());
-  const toc = [['turn', 'Action Required', nTurns], ['cases', 'Projects', 0], ...(sections.length ? [['outputs', 'Outputs', 0]] : []), ['idea', 'Idea', 0], ['roles', 'Roles', 0], ...(lapses.length + lapsesDone.length ? [['stuck', 'System Issues', lapses.length]] : []), ['about', 'How It Works', 0]];
+  const toc = [['turn', 'Action Required', nTurns], ['cases', 'Projects', 0], ...(outputsHtml ? [['outputs', 'Outputs', 0]] : []), ['idea', 'Idea', 0], ['roles', 'Roles', 0], ...(lapses.length + lapsesDone.length ? [['stuck', 'System Issues', lapses.length]] : []), ['about', 'How It Works', 0]];
   const speakText = roomSummary({ ...o, data }).text.replace(/^#+ /gm, '').replace(/^- /gm, '').replace(/</g, '＜');
   // 読み上げは丸い ▶ だけにして、数字欄の ≡ の左に置く（2026-12-01 ユーザー）
   const speak = `<button type="button" class="speakbtn" data-speak title="読み上げ" aria-label="読み上げ">▶</button><script type="text/plain" id="speak-text">${speakText}</script>`;
@@ -4673,6 +4749,21 @@ export function skillSections(text) {
   }
   return out;
 }
+// SKILL.md の frontmatter `pages: [{label: 名前, path: スキルのフォルダからの相対パス}]`。ダッシュボードのスキルの欄に「全文・指摘」と並べて開けるページ。
+// .md は指摘のページと同じ描き方（skills/<名前>--<ファイル名>.html）、.html は写し（skills/<名前>/<path>）。フォルダの外へ出る・無い・ほかの種類は載せない
+export function skillPagesOf(raw, dir) {
+  const out = [];
+  for (const x of [].concat(Array.isArray(raw) ? raw : [])) {
+    if (!x || typeof x !== 'object') continue;
+    const path = norm(String(x.path || '')); const label = String(x.label || '').trim();
+    if (!label || !path || path.startsWith('/') || path.split('/').includes('..') || !/\.(md|html)$/i.test(path) || !existsSync(join(dir, path))) continue;
+    const md = /\.md$/i.test(path); const stem = path.replace(/\.[^.]+$/, '').replace(/\//g, '-');
+    out.push({ label, path, kind: md ? 'md' : 'html', stem });
+  }
+  return out;
+}
+// ダッシュボード（room/index.html）から見たページの場所
+export const skillPageHref = (sk, pg) => (pg.kind === 'md' ? `skills/${sk.name}--${pg.stem}.html` : `skills/${sk.name}/${pg.path}`);
 export function loadSkills(root, map) {
   const skills = [];
   if (!root || !existsSync(root)) return skills;
@@ -4682,7 +4773,7 @@ export function loadSkills(root, map) {
     const text = readFileSync(f, 'utf8'); const fm = frontOf(text);
     const roles = [...new Set([...[].concat(fm.role || []), ...(extra[name] || [])].map((r) => ROLE_IDS[String(r)]).filter(Boolean))];
     if (!roles.length) continue;
-    skills.push({ name, roles, description: String(fm.description || ''), sections: skillSections(text), path: norm(join(root, name, 'SKILL.md')), text });
+    skills.push({ name, roles, description: String(fm.description || ''), sections: skillSections(text), path: norm(join(root, name, 'SKILL.md')), text, dir: join(root, name), pages: skillPagesOf(fm.pages, join(root, name)) });
   }
   return skills;
 }
@@ -4694,6 +4785,15 @@ export function markPackaged(skills, manifestFile, skillsRoot) {
   const rootRel = norm(String(skillsRoot || '')).replace(/\/$/, '');
   for (const sk of skills) sk.packaged = froms.has(`${rootRel}/${sk.name}`) || froms.has(`${rootRel}/${sk.name}/SKILL.md`);
   return skills;
+}
+// frontmatter の pages を書く: .md は指摘のページと同じ描き方、.html は写し（同じ名前の .json があれば一緒に）
+export function writeSkillPages(sk, sd, cfg) {
+  for (const pg of sk.pages || []) {
+    const from = join(sk.dir, pg.path);
+    if (pg.kind === 'md') { writeFileSync(join(sd, `${sk.name}--${pg.stem}.html`), renderSkillRedpen({ name: `${sk.name}--${pg.stem}`, description: `${sk.name} の「${pg.label}」`, text: readFileSync(from, 'utf8'), fileName: `${sk.name}/${pg.path}` }, cfg)); continue; }
+    const to = join(sd, sk.name, pg.path); mkdirSync(dirname(to), { recursive: true }); cpSync(from, to);
+    const js = from.replace(/\.html$/i, '.json'); if (existsSync(js)) cpSync(js, to.replace(/\.html$/i, '.json'));
+  }
 }
 // 指摘のページ: 原文をブロックごとに出し、押したブロックにひとことを付けて送る（受け口が無ければコピー）
 export function renderSkillRedpen(sk, cfg) {
@@ -4707,6 +4807,7 @@ export function renderSkillRedpen(sk, cfg) {
     if (/^\|?\s*:?-{3,}/.test(l.trim())) continue;
     blocks.push({ k: /^\s*([-*]|\d+\.)\s/.test(l) ? 'li' : /^\s*\|/.test(l) ? 'tr' : 'p', t: l.trim() });
   }
+  const fileName = sk.fileName || 'SKILL.md';
   const label = `skill-${sk.name}`;
   const art = blocks.map((b, i) => `<div class="blk ${b.k}" data-n="${i + 1}"><span class="n">#${i + 1}</span>${b.k === 'pre' ? `<pre>${esc(b.t)}</pre>` : `<span class="t">${esc(b.t).replace(/^[-*]\s+/, '・').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>')}</span>`}</div>`).join('\n');
   const script = c.reply_script && /^[\w./-]+$/.test(String(c.reply_script)) ? `<script src="${esc(c.reply_script)}"></script>` : '';
@@ -4725,8 +4826,8 @@ main{max-width:820px;margin:0 auto;padding:12px 16px 120px}.lead{color:var(--sub
 .bar textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;height:44px}.bar button{margin-top:6px;background:var(--red);color:#fff;border:0;padding:8px 16px;font-size:15px;border-radius:4px}
 .bar .cnt{color:var(--sub);font-size:13px;margin-left:10px}
 </style></head><body><header><a href="../index.html">← ${esc(c.title || 'ダッシュボード')}</a><h1>指摘: ${esc(sk.name)}</h1></header><main>
-<p class="lead">${esc(sk.description)}<br>直したい所を押して、ひとこと書く。いちばん下の「送信する」で AI に届き、AI が SKILL.md を直す PR を出す。</p>
-<article id="doc" data-label="${esc(label)}">
+<p class="lead">${esc(sk.description)}<br>直したい所を押して、ひとこと書く。いちばん下の「送信する」で AI に届き、AI が ${esc(fileName)} を直す PR を出す。</p>
+<article id="doc" data-label="${esc(label)}" data-file="${esc(fileName)}">
 ${art}
 </article></main>
 <div class="bar"><textarea id="all" placeholder="全体への指摘（任意）"></textarea><button type="button" id="send">送信する（コピーも）</button><span class="cnt" id="cnt">指摘 0 件</span></div>
@@ -4735,7 +4836,7 @@ ${art}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(notes))}catch(e){}document.getElementById('cnt').textContent='指摘 '+Object.keys(notes).filter(function(k){return notes[k]}).length+' 件'}
 function open(b){if(b.querySelector('.note'))return;var t=document.createElement('textarea');t.className='note';t.placeholder='#'+b.dataset.n+' へのひとこと';t.value=notes[b.dataset.n]||'';t.addEventListener('click',function(e){e.stopPropagation()});t.addEventListener('input',function(){notes[b.dataset.n]=t.value;b.classList.toggle('on',!!t.value.trim());save()});b.appendChild(t);t.focus()}
 doc.querySelectorAll('.blk').forEach(function(b){if(notes[b.dataset.n]){b.classList.add('on');open(b)}b.addEventListener('click',function(){open(b)})});save();
-function text(){var L=['【直し】'+doc.dataset.label];var a=document.getElementById('all').value.trim();L.push('全体への指摘: '+(a||'(なし)'));L.push('## 指摘');Object.keys(notes).sort(function(x,y){return x-y}).forEach(function(n){var v=(notes[n]||'').trim();if(!v)return;var b=doc.querySelector('[data-n="'+n+'"]');var ex=(b.querySelector('.t,pre').textContent||'').replace(/\\s+/g,' ').slice(0,40);L.push('#'+n+' 「'+ex+'」 '+v.replace(/\\s*\\n\\s*/g,' '))});L.push('---');L.push('上の指摘を反映して SKILL.md を直す PR を出してください。');return L.join('\\n')}
+function text(){var L=['【直し】'+doc.dataset.label];var a=document.getElementById('all').value.trim();L.push('全体への指摘: '+(a||'(なし)'));L.push('## 指摘');Object.keys(notes).sort(function(x,y){return x-y}).forEach(function(n){var v=(notes[n]||'').trim();if(!v)return;var b=doc.querySelector('[data-n="'+n+'"]');var ex=(b.querySelector('.t,pre').textContent||'').replace(/\\s+/g,' ').slice(0,40);L.push('#'+n+' 「'+ex+'」 '+v.replace(/\\s*\\n\\s*/g,' '))});L.push('---');L.push('上の指摘を反映して '+doc.dataset.file+' を直す PR を出してください。');return L.join('\\n')}
 document.getElementById('send').addEventListener('click',function(){var t=text();try{navigator.clipboard&&navigator.clipboard.writeText(t)}catch(e){}if(window.lifeReply){window.lifeReply.send(t,{kind:'redpen',sheet:doc.dataset.label,done:'AI へ送りました。スレッドで「送った」と伝えてください'}).catch(function(){})}else{alert('コピーしました。AI に貼ってください')}});
 })();
 </script>${script}</body></html>`;
@@ -4862,6 +4963,96 @@ export function infraOf(dir, now = new Date().toISOString(), fetch = false) {
 }
 // 成果物の欄の最終版（room.json の sections[].scan と links[].src・2026-12-09 人「古いレポートはちゃんと整理する」）:
 // scan（リポジトリ直下からの「フォルダ/*」）の下にあるのに、どのリンクの src にもならないフォルダ＝古い版の残り。src が無いのは載せた先が消えた
+// 成果の棚（2026-12-19 計画シート outputs_shelf_20261219）: 案件ごとに 4 つの成果（①常駐レポート ②コード解析 ③リポジトリ解析 ④資料）を置き場所から拾う。
+//   cfg.shelf = { explain_dir（説明ページ・資料の公開スライス。中の <案件>/** の paper・storyboard・present・deck.json を拾う）, diagrams_dir・diagrams_href（図の置き場と、図ツールで開く URL の頭。<案件> を名前に含む *code_map*.json を ② に、*repo*・*graph*.json を ③ に） }
+//   reports_dir・reports_href（技術レポート <案件>_<日付>/ を ④ の論文に）、cases（案件ごとに足す成果。AI が直せる）。
+//   拾えない成果と「この案件には要らない」は room.json の shelf.cases か brief.yaml の outputs: { report|code|repo|paper|tree|storyboard|present: <URL か none> } で足す
+export const SHELF_SLOTS = ['report', 'code', 'repo', 'docs'];
+export const SHELF_DOCS = ['paper', 'tree', 'storyboard', 'present'];
+export function shelfFilesOf(themes, shelf = {}) {
+  const out = {}; const natural = (a, b) => a.localeCompare(b, 'en', { numeric: true });
+  const ls = (d) => { try { return readdirSync(d, { withFileTypes: true }); } catch { return []; } };
+  for (const t of themes) {
+    const r = { docs: {} };
+    if (shelf.explain_dir) {
+      const base = join(String(shelf.explain_dir), t); const dirs = new Map();
+      const walk = (d, rel, depth) => { for (const e of ls(d)) { const q = rel ? `${rel}/${e.name}` : e.name; if (e.isDirectory()) { if (depth < 2) walk(join(d, e.name), q, depth + 1); continue; }
+        const k = e.name === 'paper.html' ? 'paper' : e.name === 'storyboard.html' ? 'storyboard' : e.name === 'present.html' ? 'present' : e.name === 'deck.json' ? 'tree' : ''; if (!k) continue;
+        const folder = rel; if (!dirs.has(folder)) dirs.set(folder, {}); dirs.get(folder)[k] = q; } };
+      walk(base, '', 0);
+      // 部品ごとに、番号のいちばん新しいフォルダのものを最終版とみなす（論文は q13・発表は q13d のように分かれていてよい）
+      for (const [, parts] of [...dirs.entries()].sort((a, b) => natural(a[0], b[0]))) Object.assign(r.docs, parts);
+    }
+    // 技術レポート（reports_dir の <案件>_<日付>/interactive/index.html）は ④ の論文に。いちばん新しい日付のもの
+    if (shelf.reports_dir && !r.docs.paper) { const rs = ls(String(shelf.reports_dir)).filter((e) => e.isDirectory() && e.name.startsWith(`${t}_`) && existsSync(join(String(shelf.reports_dir), e.name, 'interactive', 'index.html'))).map((e) => e.name).sort(natural); if (rs.length) r.reportsPaper = rs[rs.length - 1]; }
+    if (shelf.diagrams_dir) for (const e of ls(String(shelf.diagrams_dir))) {
+      if (!e.isFile() || !/\.json$/.test(e.name) || !e.name.includes(t) || /proposals/.test(e.name)) continue;
+      if (/code_map/.test(e.name)) r.code = r.code || e.name; else if (/repo|graph/.test(e.name)) r.repo = r.repo || e.name;
+    }
+    out[t] = r;
+  }
+  return out;
+}
+// 1 案件の 4 つの成果: state は have（ある）・none（まだ無い・グレー）・na（要らない・点線）。files は shelfFilesOf の 1 件、brief は条件ファイル
+export function shelfOf(d, files = {}, c = {}, reportHref = '') {
+  // 足す成果: room.json の shelf.cases.<案件>（AI が直せる）に、条件ファイルの outputs（人が書く）を重ねる
+  const fromCfg = (c.shelf && c.shelf.cases && c.shelf.cases[d.theme]) || {};
+  const set = { ...fromCfg, ...((d.brief && typeof d.brief.outputs === 'object' && !Array.isArray(d.brief.outputs)) ? d.brief.outputs : {}) };
+  const ov = (k) => (set[k] === undefined ? undefined : String(set[k]).trim());
+  const exBase = c.explain_base ? `${String(c.explain_base).replace(/\/?$/, '/')}${d.theme}/` : '';
+  const dg = (name) => (c.shelf && c.shelf.diagrams_href ? `${c.shelf.diagrams_href}${name}` : '');
+  const one = (k, auto) => { const v = ov(k); if (v === 'none') return { state: 'na' }; if (v) return { state: 'have', href: v }; return auto ? { state: 'have', href: auto } : { state: 'none' }; };
+  const docs = Object.fromEntries(SHELF_DOCS.map((k) => { const q = (files.docs || {})[k]; const rp = k === 'paper' && !q && files.reportsPaper && c.shelf && c.shelf.reports_href ? `${c.shelf.reports_href}${files.reportsPaper}/` : ''; if (rp) return [k, one(k, rp)]; const auto = q ? (k === 'tree' && c.diagram_tool ? String(c.diagram_tool).split('?')[0] + `?src=../../${String(c.shelf?.explain_src || 'pub/explain/')}${d.theme}/${q}` : exBase ? exBase + q : '') : ''; return [k, one(k, auto)]; }));
+  const dState = Object.values(docs).some((x) => x.state === 'have') ? 'have' : ov('docs') === 'none' || Object.values(docs).every((x) => x.state === 'na') ? 'na' : 'none';
+  const firstDoc = SHELF_DOCS.map((k) => docs[k]).find((x) => x.state === 'have');
+  return { report: one('report', reportHref), code: one('code', files.code ? dg(files.code) : ''), repo: one('repo', files.repo ? dg(files.repo) : ''), docs: { state: dState, href: firstDoc ? firstDoc.href : '', parts: docs } };
+}
+// 案件に属さない成果（リポジトリ・コードの図・説明ページ・講演・技術レポート）も 1 件 1 行で棚に並べる（2026-12-20 人「少なくとも全部載せて」）。
+//   拾う元: diagrams（diagrams.json の id が repo-／code- の図）・explain_dir の案件でないフォルダ・talks_dir（talks_href）の <id>/・reports_dir の案件でない <名>_<日付>/、
+//   それに shelf.items（{ <名>: { title, p, date, report|code|repo|paper|tree|storyboard|present: <URL> } }。拾えない物と P・題の上書き。AI が直せる）
+export function shelfLooseOf(themes = [], shelf = {}, c = {}, diagrams = []) {
+  const cases = new Set(themes); const items = new Map(); const natural = (a, b) => a.localeCompare(b, 'en', { numeric: true });
+  const ls = (d) => { try { return readdirSync(d, { withFileTypes: true }); } catch { return []; } };
+  const day = (path) => { try { return execFileSync('git', ['log', '-1', '--format=%cs', '--', path], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
+  const get = (k) => { if (!items.has(k)) items.set(k, { key: k, title: '', p: '', date: '', links: {} }); return items.get(k); };
+  const later = (it, dt) => { if (dt && dt > it.date) it.date = dt; };
+  const tool = c.diagram_tool ? String(c.diagram_tool).split('?')[0] : '';
+  for (const g of diagrams) {
+    const m = /^(repo|code)-/.exec(String(g.id || '')); if (!m || !g.url) continue;
+    const name = String(g.src || '').split('/').pop().replace(/\.json$/, '').replace(/_(code_map|repo_map|graph)$/, '') || g.id;
+    const it = get(name); it.links[m[1]] = g.url; it.title = it.title || g.title || ''; if (!it.p && /^P\d+$/.test(String(g.scope || ''))) it.p = g.scope; if (g.src) later(it, day(g.src));
+  }
+  const titleOf = (f) => { try { const t = /<title>([^<]*)<\/title>/i.exec(readFileSync(f, 'utf8')); return t ? t[1].trim() : ''; } catch { return ''; } };
+  if (shelf.explain_dir) for (const e of ls(String(shelf.explain_dir))) {
+    if (!e.isDirectory() || cases.has(e.name)) continue; const base = join(String(shelf.explain_dir), e.name); const it = get(e.name);
+    const href = (q) => (c.explain_base ? `${String(c.explain_base).replace(/\/?$/, '/')}${e.name}/${q}` : '');
+    if (existsSync(join(base, 'index.html'))) { it.links.report = href(''); it.title = it.title || titleOf(join(base, 'index.html')); }
+    const parts = {}; const walk = (d, rel, depth) => { for (const x of ls(d)) { const q = rel ? `${rel}/${x.name}` : x.name; if (x.isDirectory()) { if (depth < 2) walk(join(d, x.name), q, depth + 1); continue; }
+      const k = x.name === 'paper.html' ? 'paper' : x.name === 'storyboard.html' ? 'storyboard' : x.name === 'present.html' ? 'present' : x.name === 'deck.json' ? 'tree' : ''; if (k && rel) (parts[rel] = parts[rel] || {})[k] = q; } };
+    walk(base, '', 0);
+    for (const [, ps] of Object.entries(parts).sort((a, b) => natural(a[0], b[0]))) for (const [k, q] of Object.entries(ps)) it.links[k] = k === 'tree' && tool ? `${tool}?src=../../${String(shelf.explain_src || 'pub/explain/')}${e.name}/${q}` : href(q);
+    later(it, day(base));
+  }
+  if (shelf.talks_dir) for (const e of ls(String(shelf.talks_dir))) {
+    if (!e.isDirectory() || e.name.startsWith('_')) continue; const base = join(String(shelf.talks_dir), e.name); const it = get(e.name); const h = shelf.talks_href ? `${String(shelf.talks_href).replace(/\/?$/, '/')}${e.name}/` : '';
+    if (existsSync(join(base, 'interactive', 'present.html')) && h) it.links.present = `${h}present.html`;
+    if (existsSync(join(base, 'deck.json'))) { if (tool && shelf.talks_src) it.links.tree = `${tool}?src=../../${String(shelf.talks_src).replace(/\/?$/, '/')}${e.name}/deck.json`; try { const dk = JSON.parse(readFileSync(join(base, 'deck.json'), 'utf8')); it.title = it.title || String((dk.project && dk.project.title) || dk.title || (dk.brief && dk.brief.title) || ''); } catch { /* 題は無くてよい */ } }
+    later(it, day(base));
+  }
+  if (shelf.reports_dir && shelf.reports_href) for (const e of ls(String(shelf.reports_dir))) {
+    const m = /^(.+)_(\d{8})$/.exec(e.name); if (!e.isDirectory() || !m || cases.has(m[1]) || !existsSync(join(String(shelf.reports_dir), e.name, 'interactive', 'index.html'))) continue;
+    const it = get(e.name); it.links.paper = `${shelf.reports_href}${e.name}/`; it.title = it.title || titleOf(join(String(shelf.reports_dir), e.name, 'interactive', 'index.html')); later(it, day(join(String(shelf.reports_dir), e.name)));
+  }
+  for (const [k, v] of Object.entries((shelf.items && typeof shelf.items === 'object') ? shelf.items : {})) {
+    if (cases.has(k) || !v || typeof v !== 'object') continue; const it = get(k);
+    for (const [f, x] of Object.entries(v)) { if (f === 'title' || f === 'p' || f === 'date') { if (x) it[f] = String(x); } else if (SHELF_SLOTS.includes(f) || SHELF_DOCS.includes(f)) it.links[f] = String(x); }
+  }
+  return [...items.values()].filter((it) => Object.keys(it.links).length).map((it) => {
+    const one = (k) => (it.links[k] === 'none' ? { state: 'na' } : it.links[k] ? { state: 'have', href: it.links[k] } : { state: 'none' });
+    const parts = Object.fromEntries(SHELF_DOCS.map((k) => [k, one(k)])); const first = SHELF_DOCS.map((k) => parts[k]).find((x) => x.state === 'have');
+    return { key: it.key, title: it.title, p: it.p, date: it.date, slots: { report: one('report'), code: one('code'), repo: one('repo'), docs: { state: first ? 'have' : 'none', href: first ? first.href : '', parts } } };
+  });
+}
 export function staleOutputsOf(dir) {
   let secs = []; try { secs = JSON.parse(readFileSync(join(dir, 'room.json'), 'utf8')).sections || []; } catch { return []; }
   if (!secs.some((s) => s.scan || (s.links || []).some((l) => l.src))) return [];
@@ -4961,7 +5152,7 @@ function buildRoom(dir, out, configPath, today, mergedFile, now) {
   const skillsRoot = cfg.skills_root === false ? null : String(cfg.skills_root || '.claude/skills');
   const skills = loadSkills(skillsRoot ? resolve(skillsRoot) : null, cfg.role_skills);
   markPackaged(skills, cfg.package_manifest ? resolve(String(cfg.package_manifest)) : null, skillsRoot);
-  const base = { see: loadPatrol(dir).see, diagrams: loadDiagrams(dir), diagramGraph: (it) => (it.src && existsSync(it.src) && statSync(it.src).size < 400000 ? JSON.parse(readFileSync(it.src, 'utf8')) : null), usage: roomUsage(dir, cfg, now), duties, mail: mailBoard(dir, now), ideas: loadIdeas(dir), explain, delegation, reverts, sheetStates: shs, skills, skillPages: skills.length > 0, today, svg, line, approvals, registry, merged, answered, data, threads: ths, live, openPrs, questions: loadQuestions(dir, ths), lapses, template: read('room.html')?.toString('utf8'), concept: read('concept.md')?.toString('utf8') || '', series: ser ? svg(JSON.parse(ser.toString('utf8'))) : '', seriesText: read('series.md')?.toString('utf8') || '', operation: ops ? svg(placeGraph(JSON.parse(ops.toString('utf8')), placed || [])) : '', placed, operationText: read('operation.md')?.toString('utf8') || '', figure: fig ? svg(JSON.parse(fig.toString('utf8'))) : '', sequence: seq ? graphSvg(JSON.parse(seq.toString('utf8')), engine, ['--font', '22']) : '', seqHead: seq ? headBand(JSON.parse(seq.toString('utf8'))) : 0 };
+  const base = { see: loadPatrol(dir).see, diagrams: loadDiagrams(dir), diagramGraph: (it) => (it.src && existsSync(it.src) && statSync(it.src).size < 400000 ? JSON.parse(readFileSync(it.src, 'utf8')) : null), usage: roomUsage(dir, cfg, now), duties, mail: mailBoard(dir, now), ideas: loadIdeas(dir), shelfFiles: cfg.shelf ? shelfFilesOf((data || []).map((d) => d.theme).filter(Boolean), cfg.shelf) : {}, shelfLoose: cfg.shelf ? shelfLooseOf((data || []).map((d) => d.theme).filter(Boolean), cfg.shelf, cfg, loadDiagrams(dir).items.filter((x) => !x.builtin)) : [], explain, delegation, reverts, sheetStates: shs, skills, skillPages: skills.length > 0, today, svg, line, approvals, registry, merged, answered, data, threads: ths, live, openPrs, questions: loadQuestions(dir, ths), lapses, template: read('room.html')?.toString('utf8'), concept: read('concept.md')?.toString('utf8') || '', series: ser ? svg(JSON.parse(ser.toString('utf8'))) : '', seriesText: read('series.md')?.toString('utf8') || '', operation: ops ? svg(placeGraph(JSON.parse(ops.toString('utf8')), placed || [])) : '', placed, operationText: read('operation.md')?.toString('utf8') || '', figure: fig ? svg(JSON.parse(fig.toString('utf8'))) : '', sequence: seq ? graphSvg(JSON.parse(seq.toString('utf8')), engine, ['--font', '22']) : '', seqHead: seq ? headBand(JSON.parse(seq.toString('utf8'))) : 0 };
   cfg.pr_owners = prOwnersOf(dir);
   const html = renderRoom(data, cfg, { ...base, rel: (p) => norm(relative(dirname(out), p)) });
   // 検査（2026-12-06）: 待っているカードが Action Required に出ていない・閉じた所に入っているなら、書かずに落とす（カードが埋もれるのを道具で防ぐ）
@@ -4969,13 +5160,14 @@ function buildRoom(dir, out, configPath, today, mergedFile, now) {
   if (miss.length) throw new Error(`待っているカードが Action Required の開いた所に出ていない: ${miss.join(', ')}`);
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, html);
+  writeFileSync(join(dirname(out), 'built.txt'), `${(/var ROOM_BUILT = "([^"]+)"/.exec(html) || [])[1] || ''}\n`); // 開いている画面が 1 分ごとに見る配信の時刻（roomFresh）
   const sum = roomSummary(base); writeFileSync(join(dirname(out), 'summary.md'), sum.text); writeFileSync(join(dirname(out), 'summary.json'), `${JSON.stringify(sum.snapshot, null, 1)}\n`);
   if (fig) writeFileSync(join(dirname(out), 'structure.graph.json'), fig);
   if (ser) writeFileSync(join(dirname(out), 'series.graph.json'), ser);
   if (seq) writeFileSync(join(dirname(out), 'sequence.graph.json'), seq);
   for (const n of ['screen', 'explain_parts']) { const g = read(`${n}.json`); if (g) writeFileSync(join(dirname(out), `${n}.graph.json`), g); } // 基準図（画面の構成・説明ページの部品）。Base Diagrams から図ツールで開く
   if (ops) writeFileSync(join(dirname(out), 'operation.graph.json'), `${JSON.stringify(placeGraph(JSON.parse(ops.toString('utf8')), placed || []), null, 1)}\n`);
-  if (skills.length) { const sd = join(dirname(out), 'skills'); mkdirSync(sd, { recursive: true }); for (const sk of skills) writeFileSync(join(sd, `${sk.name}.html`), renderSkillRedpen(sk, cfg)); }
+  if (skills.length) { const sd = join(dirname(out), 'skills'); mkdirSync(sd, { recursive: true }); for (const sk of skills) { writeFileSync(join(sd, `${sk.name}.html`), renderSkillRedpen(sk, cfg)); writeSkillPages(sk, sd, cfg); } }
   // IDEA の絵と図（idea.png・idea.json）を写す。ダッシュボードの Idea から開く
   if (existsSync(join(dir, 'ideas'))) for (const x of base.ideas) for (const f of ['idea.png', 'idea.svg', 'idea.json', 'clean.svg', 'clean.json']) { const src = join(dir, 'ideas', x.name, f); if (existsSync(src)) { mkdirSync(join(dirname(out), 'ideas', x.name), { recursive: true }); cpSync(src, join(dirname(out), 'ideas', x.name, f)); } }
   for (const d of data) {
@@ -5707,6 +5899,7 @@ export function main(argv) {
           try {
             if (k) { sh('git', ['fetch', '-q', 'origin', 'main'], top); sh('git', ['checkout', '-q', '--detach', 'origin/main'], top); mine = markMailRead(dir, P, new Date().toISOString(), markOpt); if (!mine.length) { sh('git', ['checkout', '-q', '--', rel], top); claim = { ok: false, pr: claim ? claim.pr : 0 }; break; } }
             if (!sh('git', ['status', '--porcelain', '--', rel], top).trim()) { claim = { ok: true, pr: 0 }; break; }
+            if (seenOnlyQuiet(dir, P, sh('git', ['status', '--porcelain', '--', rel], top), (f) => sh('git', ['show', `HEAD:${rel}/${P}/${f}`], top), new Date().toISOString())) { sh('git', ['checkout', '-q', '--', rel], top); claim = { ok: true, pr: 0 }; break; }
             const br = `claude/inbox-${P.toLowerCase()}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
             sh('git', ['checkout', '-q', '-b', br], top); sh('git', ['add', '-A', '--', rel], top); sh('git', ['commit', '-q', '-m', `${P} 受け取り箱: 読んだ印と起きた記録`], top); sh('git', ['push', '-q', 'origin', `HEAD:refs/heads/${br}`], top);
             const n = JSON.parse(sh('gh', ['api', '-X', 'POST', `repos/${slug}/pulls`, '-f', `title=${P} 受け取り箱: 読んだ印と起きた記録`, '-f', `head=${br}`, '-f', 'base=main', '-f', 'body=受け取り箱の道具（inbox --mark --claim）が付けた、mail の読んだ印・E2E の返事・起きた記録だけ。'])).number;

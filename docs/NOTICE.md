@@ -43,3 +43,10 @@ SOFTWARE.
 - 数値と図は、pvlib python（BSD-3-Clause・© pvlib python Developers）のソースに同梱の公開データから `analysis/analysis.py` が計算したもの。生データはこのリポジトリに入れない（図・集計値・係数だけ）。
 - `sample_paper`: 定格 333 kW の系統連系インバータの試験データ（pvlib `tests/data/inverter_fit_snl_meas.csv`）と、NREL の TMY3（`pvlib/data/723170TYA.CSV`）。
 - `sample_tech_paper`: Baseline Surface Radiation Network（BSRN）パイエルヌ局（MeteoSwiss）の 2016 年 6 月の 1 分値（pvlib `tests/data/bsrn-lr0100-pay0616.dat`）。出典: A. Driemel et al., Earth System Science Data 10 (2018) 1491–1501。
+
+## 発表資料の手本（examples/sample_inverter・examples/sample_hymech）
+
+人が頁ごとに見比べて直した、発表資料の手本 2 本（2026-12）。
+
+- `sample_inverter`（発電量予測のためのインバータ効率モデル・13 枚）: 数値とグラフは `sample_paper` と同じ公開データ（pvlib python 同梱・BSD-3-Clause）から計算したもの。グラフの書式は SciencePlots（MIT・© John D. Garrett）。2 枚目のインバータの等角図は Colorfigures（MIT・April Zhu）の作法で描いたもの。
+- `sample_hymech`（物理モデルのずれを、読める式で直す・12 枚）: 公開論文 L. Rossi, F. Bezzo, M. Barolo, "HyMech: AI-driven framework for physics-informed discovery of interpretable hybrid models", Computers and Chemical Engineering 210 (2026) 109634, https://doi.org/10.1016/j.compchemeng.2026.109634 の要約と再計算。論文は CC BY 4.0（http://creativecommons.org/licenses/by/4.0/）。2 枚目の図 `figures/paper_fig1_workflow.png` は論文の図 1 を取り出したもの（中身は変えていない）。ほかのグラフは論文の事例 1 を見本の側で再計算して描いたもので、論文の図ではない。文章は日本語で要約し、言い回しを変えている。

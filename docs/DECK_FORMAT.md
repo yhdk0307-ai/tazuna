@@ -35,9 +35,18 @@
 | `chapter` | 2 骨子 | 章名 | `section` = 軸①（章立ての型の値。例: 背景（課題））・`focus`（合いの手: 全体の構成図の何番目を強調するか。0 から。下の「合いの手」） |
 | `slide` | 2 | アクションタイトル | `layout`（8 種）・`minutes`・`notes`（話す原稿）・`lead`（結論 1 行。型 research。題の下・本文の大きさの太字で描く。「なぜ:」「結論:」などのラベルで始めると W_LEAD_LABEL）・`says`（主張の種類: 量・比較・手順・構造・形・結論。合う図はグラフ・表・流れ図・構成図か絵・絵・文だけ。外れると W_FORM_KIND）・`columns`（列見出し。比較 2 つ・3 列 3 つ）・`column_style`（比較・3 列の列の書き方 `numbers` / `steps`）・`no_title`（`true` で題を置かない頁。概要など。題の行と罫線を描かず、中身を上から始める・W_TITLE_MISSING を出さない）・`figure_grid`（図のみ・図＋説明で複数の図を n 列の格子に並べ、横を → でつなぐ。例: スクリーンショットやイラストの並び） |
 | `text` | 3 本文 | 1 文 | `role` = 軸②（結論・内容・考察・注釈・理由・補足・別案）・`mark`（図の ❶❷❸ を指す番号）・`column`（列の番号 0〜2・左から）・`math`（式。行形式の文字か TeX の一部。例 `R = 1/2 ρ S V^2`・`τ_D = \\frac{L}{R}`。添え字 `_`・上付き `^`・分数 `/`・`\\frac`・`\\sqrt`・ギリシャ文字の命令を組んで描く: Word は数式＋式番号、PowerPoint は文の下の行に数式、HTML は文の下に組んだ式。`math_linear.py`・`DOCX.md`） |
-| `figure` | 3 | キャプション | `figure_type` = 軸③（グラフ・ダイアグラム・写真・イラスト・表）・`role`（任意）・`image`（画像 PNG / JPG）・`diagram`（図エンジンの図への参照）。どちらも deck のフォルダからの相対パス（`PPTX.md`）。段2の簡単なイラストは `icon`（図ツールのアイコン名・Tabler。例 `search` `filter` `wall` `puzzle`）で、ストーリーボードに大きなアイコン＋キャプションで描く。比較・3 列では `column` を付けると列の頭に置く。`source`（段3の最後に決める素材: `screenshot` 実物のスクショ・`photo` 写真・`generated` 画像生成・`drawn` AI が作図・`none` 図なし）・`request`（人に頼むもの・画像生成のプロンプト）・`interim: true`（いまの画像は仮置き＝差し替え待ち。素材リストに「仮の画像」と出る）。`sketch: true` はストーリーボードだけの下書き（スライド・PPTX には出さない）。アイコンはスライドには描かず、画像（`image`）が無い図は「写真を貼る」などの枠になる。`part`（部品帳 `parts/catalog.json` の部品の id。例 `axis_table` `harvey_ball_table` `gantt`）と `data`（部品の中身）で部品として描く。まだ描けない部品（`status: registered`）は枠に「部品: 名前」と出る。部品帳に無い id は警告 W_PART_UNKNOWN、`data` の形の誤りは W_PART_DATA（枠だけ出す）。表の部品は `data.rules: "three"` で論文の三線表（文字のまま描くので人が直せる）、`data.widths` で列の幅の比。描ける部品と `data` の形は `part_draw.py` の先頭（いまは `axis_table` 軸のある表・`harvey_ball_table` 評価表・`chevron_steps` 矢羽・`roadmap` ロードマップ・`gantt` ガント・`waterfall` ブリッジ・`stacked_bar` 積み上げ棒・`big_stat_pair` 大型数値の対比・`kpi_dashboard` KPI 一覧・`cycle` 循環・`scenario_lines_cagr` 折れ線・`comparison_table` 選択肢の比較表・`issue_cause_solution` 課題→原因→解決・`matrix_2x2` 2×2 マトリクス）。`map: true` は全体の構成図（合いの手の元。1 枚だけ） |
+| `figure` | 3 | キャプション | `figure_type` = 軸③（グラフ・ダイアグラム・写真・イラスト・表）・`role`（任意）・`image`（画像 PNG / JPG）・`diagram`（図エンジンの図への参照）。どちらも deck のフォルダからの相対パス（`PPTX.md`）。段2の簡単なイラストは `icon`（図ツールのアイコン名・Tabler。例 `search` `filter` `wall` `puzzle`）で、ストーリーボードに大きなアイコン＋キャプションで描く。比較・3 列では `column` を付けると列の頭に置く。`source`（段3の最後に決める素材: `screenshot` 実物のスクショ・`photo` 写真・`generated` 画像生成・`drawn` AI が作図・`none` 図なし）・`request`（人に頼むもの・画像生成のプロンプト）・`interim: true`（いまの画像は仮置き＝差し替え待ち。素材リストに「仮の画像」と出る）。`sketch: true` はストーリーボードだけの下書き（スライド・PPTX には出さない）。アイコンはスライドには描かず、画像（`image`）が無い図は「写真を貼る」などの枠になる。`part`（部品帳 `parts/catalog.json` の部品の id。例 `axis_table` `harvey_ball_table` `gantt`）と `data`（部品の中身）で部品として描く。まだ描けない部品（`status: registered`）は枠に「部品: 名前」と出る。部品帳に無い id は警告 W_PART_UNKNOWN、`data` の形の誤りは W_PART_DATA（枠だけ出す）。表の部品は `data.rules: "three"` で論文の三線表（文字のまま描くので人が直せる）、`data.widths` で列の幅の比。描ける部品と `data` の形は `part_draw.py` の先頭（いまは `axis_table` 軸のある表・`harvey_ball_table` 評価表・`chevron_steps` 矢羽・`roadmap` ロードマップ・`gantt` ガント・`waterfall` ブリッジ・`stacked_bar` 積み上げ棒・`big_stat_pair` 大型数値の対比・`kpi_dashboard` KPI 一覧・`cycle` 循環・`scenario_lines_cagr` 折れ線・`comparison_table` 選択肢の比較表・`issue_cause_solution` 課題→原因→解決・`matrix_2x2` 2×2 マトリクス・`flow_steps` 縦の流れ・`list_compare` 2 列の対比）。`map: true` は全体の構成図（合いの手の元。1 枚だけ） |
 
 **合いの手**（研究の説明の作法 `RESEARCH.md` §2）: 全体の構成図を部品 `chevron_steps`・`roadmap`・`cycle` のどれかで描き、その figure に `map: true` を付ける。章に `focus`（構成図の段の番号）を書くと、ビルダーがその章の頭に「同じ構成図で、その段だけを強調したスライド」を足す（HTML・PPTX とも。正本には書かない・番号は詰め直す）。構成図が無い・部品が違う・番号が範囲外は `W_AITE`。
+
+### 見た目の既定（v1.66.0）
+
+- 余白は左右 0.5in・下 0.2in。図に枠も地の色も付けない（枠が残るのは、画像も部品も無い「図を入れる」の破線の枠だけ）
+- アクションタイトルは罫線なし・その行数（1 行か 2 行）ぶんの高さ・本体まで 0.1in。PPTX は文字の幅の見積もり（`deck_model.line_count`）で 1 行か 2 行かを決める
+- 図＋説明は、画像・グラフの図で図 0.7・説明 0.3（`layout.figure_text_ratio`）、文字の多い部品（表・流れ図・2 列の対比）の図で図 0.6・説明 0.4（`layout.figure_text_ratio_text`）。スライドの `figure_ratio` が上書き
+- 表紙の副題（表紙の文）は題の大きさ（20pt）の濃い色。発表者・日付の行だけ小さく補助の色
+- **文の中の強調 `**…**`**: どの文（箇条書き・まとめ・比較・3 列・題）にも書ける。HTML は `<b>`・PPTX は太字の run・Word は印を外した字。字数の上限・幅の見積もりでは印を数えない。対の無い `**` はそのまま文字で出る
+- **まとめ（`summary`）の文頭の強調**: 文が `**見出し**本文` で始まる項目は、見出しを題の大きさ（20pt）の太字で 1 行・本文を次の行に本文の大きさで描き、番号は付けない。項目は本体の高さを等分して均等に並べる（HTML は `.pts.has-lead`・PPTX は項目ごとの箱）。見出しの無い項目は従来どおり番号つきのまま（全体の何番目か）
 
 ### 図が 2 つ以上あるスライドの並べ方（HTML も PPTX も同じ）
 
@@ -53,7 +62,8 @@
 | 何を | どこに | 指定 | 見た目 |
 |---|---|---|---|
 | 次ページの案内 | slide | `next_hint: "実施例は次ページ"` | 右下にキャプションの大きさ・補助の色。主張のページと実例のページを対にするとき |
-| 文の箱の幅・図の大きさ | slide | `figure_ratio: 0.8`（0.2〜0.9） | 図＋説明の図の幅の割合。文の箱は残り（既定は設定の `figure_text_ratio`） |
+| 文の箱の幅・図の大きさ | slide | `figure_ratio: 0.8`（0.2〜0.9） | 図＋説明の図の幅の割合。文の箱は残り（既定は設定の `figure_text_ratio` 0.7、文字の多い部品なら `figure_text_ratio_text` 0.6） |
+| まとめの右の小さな列 | slide（summary）＋ text | slide に `side: ["限界", "次の一手"]`、文に `column: 0`／`1` | まとめの右に見出し＋箇条書きの列（左 3・右 2・細い縦線）。column の無い文は左のまとめ |
 | 文を小さく | slide | `body_size: "caption"` | 図＋説明・図のみ・まとめの本体の文をキャプションの大きさに（小さな図を大きく見せるとき `figure_ratio` と一緒に） |
 | 部品を消す | text / figure | `hidden: true` | 正本には残し、どこにも描かない（`plan()` が外す） |
 | 注釈の差し替え・削除 | figure | `caption: "出典: …"`（`""` で出さない） | 図の下の注釈。無ければ図の名前（何を描く図か）を出す。直接編集の `part: caption` で直せる |
@@ -83,8 +93,8 @@
 { "id": "t12g", "name": "決めた範囲の外は、これまでどおり手で作る", "props": { "kind": "text", "role": "結論" } }  // まとめ
 ```
 
-列の中でも役割の置き場所は同じ（中の役割＝注釈・理由はノート、低い役割は予備スライド）。見た目（HTML・PPTX 共通）: カードや地の色は使わず、列の間は空きだけ。列のかたまりは**本体の上下の真ん中**（タイトルの罫線から 0.4in 以上下）。列の頭の画像は列の幅いっぱい・縦横比のまま（上限 3 列 18cqw・2 列 26cqw）。文だけのまとめも上下の真ん中。
-見出しは 16pt 太字・文は 16pt（行間 1.4・記号なし）。列の頭の書き方はスライドの `column_style` で選ぶ（比較も同じ）:
+列の中でも役割の置き場所は同じ（中の役割＝注釈・理由はノート、低い役割は予備スライド）。見た目（HTML・PPTX 共通）: カードや地の色は使わず、列の間は空きだけ。列のかたまりは**本体の上下の真ん中**（タイトルの下から 0.4in 以上下）。列の頭の画像は列の幅いっぱい・縦横比のまま（上限 3 列 18cqw・2 列 26cqw）。文だけのまとめも上下の真ん中。
+見出しは 15pt 太字・文は 15pt（行間 1.4・記号なし）。列の頭の書き方はスライドの `column_style` で選ぶ（比較も同じ）:
 
 | `column_style` | 列の頭 | まとめ（列のすぐ下） | 使う所 |
 |---|---|---|---|
@@ -163,7 +173,7 @@
 `script.html` 原稿（全ページのノートを 1 つの読み物にし、ページごとの字数と 1 分 300 字＝型の `notes_chars_per_minute` で見た時間を添える。スマホで読める）。
 どちらも声に出す部分だけを使う（`［クリック］` のような印だけの行・`メモ:` で始まる行は読まない・行頭の印も外す。`deck_model.speakable`）。
 **読み上げの声の初期値は端末の中の声（`localService`）だけ。** 原稿を外のサービスへ送るオンラインの声は一覧に「⚠ オンライン」と出し、人が選んだ時だけ使う（社内の原稿を外へ出さない）。
-スライドの見た目は PPTX と同じ決まり（文字の大きさ 4 段・❶❷❸ は黒・フッターなし・図＋説明は図 7 割。`PPTX.md`）。
+スライドの見た目は PPTX と同じ決まり（文字の大きさ 4 段・❶❷❸ は黒・フッターなし・図＋説明は図 6.4 割。`PPTX.md`）。
 描いた要素はすべて `data-id` = ノードの id を持つ。スライドのタイトル・ノートはスライドの id ＋ `data-part="title|notes"`、
 予備スライドは元のスライドの id ＋ `data-appendix="A1"`。列見出しはスライドの id ＋ `data-part="column-N"`、3 列の列全体は `data-part="col-N"`（指摘だけ）。
 図は画像があれば同じ画像（`figures/`）、無ければ種類とキャプションの枠を描く。**❶❷❸ は画像の無い枠にだけ描き、画像には重ねない**（印は画像の中にある。PPTX も同じ）。
@@ -265,7 +275,7 @@ deck のフォルダから上へ探し、リポジトリの根（`.git` のあ�
                 // 文字の大きさ 4 段（pt）。メッセージの 1 文 > 章の名前・アクションタイトル > 本文 > キャプション。HTML と PPTX の両方
                 // cover は表紙の題だけ・numeral は比較・3 列の列の数字 01 02 03 だけの例外（4 段の外）
   },
-  "layout": { "figure_text_ratio": 0.7 },   // 図＋説明の図の幅（残りが右の文）。HTML と PPTX の両方
+  "layout": { "figure_text_ratio": 0.7, "figure_text_ratio_text": 0.6 },   // 図＋説明の図の幅（画像・グラフ／文字の多い部品）。残りが右の文。HTML と PPTX の両方
   "respect_template_fonts": false,         // PPTX: true なら書体はテンプレートのまま
   "pptx_template": null,   // 会社のテンプレート .pptx/.potx のパス（設定ファイルからの相対）。本体はリポジトリに入れない
   "docx_template": null,   // Word の .dotx/.docx のパス（設定ファイルからの相対）。無ければ見本の書式（DOCX.md）

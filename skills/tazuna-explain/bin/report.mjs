@@ -12,6 +12,9 @@ import { inlineMath, MATH_CSS } from './math.mjs';
 const IMG_EXT = /\.(png|jpe?g|webp|svg|gif)$/i;
 
 // ページの中で動く部分（直す・付箋・並べ替え・直しの一覧と AI に送る）。組み立て時にページへ埋め込む
+// 共通の殻（左ペインを畳む・目次のアイコン）。開発元と入れた先は <repo>/tools/tazuna/ui、公開パッケージの中は <pkg>/ui。無ければ殻なし
+const TZ_UI = [fileURLToPath(new URL('../../../../tools/tazuna/ui', import.meta.url)), fileURLToPath(new URL('../../../ui', import.meta.url))].find((d) => existsSync(join(d, 'shell.css')));
+const tzShell = (f) => (TZ_UI ? readFileSync(join(TZ_UI, f), 'utf8') : '');
 const CLIENT = readFileSync(fileURLToPath(new URL('./report_client.js', import.meta.url)), 'utf8').replace(/<\/script/gi, '<\\/script');
 
 export const SECTIONS = [
@@ -20,7 +23,7 @@ export const SECTIONS = [
   { id: 'findings', no: '③-1', label: '研究内容', en: 'FINDINGS', hint: 'Findings（抽象 → 具体）' },
   { id: 'results', no: '③-2', label: '成果物', en: 'RESULTS', hint: 'Results' },
 ];
-export const REPORT_LIMITS = { point: 60, points: 4, cards: 8, list: 6, anim: 8 };
+export const REPORT_LIMITS = { point: 60, points: 4, cards: 8, list: 6, anim: 8, rows: 12, code: 14 };
 const OV = [['background', '背景'], ['purpose', '目的'], ['done', '実施内容']];
 
 const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
@@ -32,7 +35,21 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 // ページでダブルクリックして直した文は「元の文 → 直した文」として AI に送られ、`explain.mjs apply-edits` が台本へ入れる。人の文（script.human）は鉛筆印
 export const textHash = (t) => createHash('sha1').update(String(t)).digest('hex').slice(0, 12);
 const ed = (script, tag, p, src, cls = '') => `<${tag} class="ee${cls ? ` ${cls}` : ''}" data-p="${esc(p)}" data-src="${esc(src)}"${script?.human && p in script.human ? ' data-human' : ''}>${inl(src)}</${tag}>`;
-const inl1 = (t) => inlineMath(esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')); // $…$ は式として組む（math.mjs）
+// 用語（script.terms = { 語: "意味・単位" }）: 本文に出た語に点線を引き、ホバー（スマホはタップ）で意味と単位を出す（2026-12-20 人「RAO とか、説明や単位をホバーで」）。<code> の中は触らない
+let TERM_RE = null; let TERMS = {};
+export function setTerms(t) {
+  TERMS = t && typeof t === 'object' ? t : {}; const ks = Object.keys(TERMS).filter((k) => k && typeof TERMS[k] === 'string').sort((a, b) => b.length - a.length);
+  TERM_RE = ks.length ? new RegExp(`(?<![A-Za-z0-9_])(${ks.map((k) => esc(k).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![A-Za-z0-9_])`, 'g') : null;
+}
+const termOf = (h) => { for (const [k, v] of Object.entries(TERMS)) if (esc(k) === h) return v; return ''; };
+function withTerms(html) {
+  if (!TERM_RE) return html; let inCode = 0;
+  return html.split(/(<[^>]+>)/).map((x) => {
+    if (x.startsWith('<')) { if (/^<code\b/.test(x)) inCode++; else if (x === '</code>') inCode = Math.max(0, inCode - 1); return x; }
+    return inCode ? x : x.replace(TERM_RE, (m) => `<span class="term" tabindex="0" data-tip="${esc(termOf(m))}">${m}</span>`);
+  }).join('');
+}
+const inl1 = (t) => withTerms(inlineMath(esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>'))); // $…$ は式として組む（math.mjs）
 // 文の中のリンク [文字](URL)（2026-12-12）。通すのは http(s) と相対の場所だけ。javascript: や data: などは、リンクにせず文字のまま出す
 export const LINK_RE = /\[([^\]\n]+)\]\(([^)\s]+)\)/g;
 export const safeHref = (u) => { const x = String(u); if (/^https?:\/\/\S+$/i.test(x)) return x; if (/^[a-z][a-z0-9+.-]*:/i.test(x) || /^[\\/][\\/]|^\\/.test(x) || /[\s\u0000-\u001f]/.test(x)) return null; return x; };
@@ -74,6 +91,10 @@ export function checkReport(script, { base = '.', root = '.' } = {}) {
     if (v === undefined) warnings.push(`人の文 ${pth} が台本に無い（消えた疑い）`);
     else if (textHash(v) !== h) warnings.push(`人の文 ${pth} が書き換わっている（人が直した文は上書きしない。直したいときは人の直しとして apply-edits で入れる）`);
   }
+  if (script?.terms !== undefined) {
+    if (!script.terms || typeof script.terms !== 'object' || Array.isArray(script.terms)) errors.push('terms は { 語: "意味・単位" } で書く');
+    else for (const [k, x] of Object.entries(script.terms)) { if (typeof x !== 'string' || !x.trim()) errors.push(`terms の「${k}」に意味が無い`); else if (x.length > 120) warnings.push(`terms の「${k}」が長い（${x.length} 字）。120 字まで`); if (!JSON.stringify({ ...script, terms: undefined }).includes(k)) warnings.push(`terms の「${k}」が本文に出てこない`); }
+  }
   const maps = {};
   for (const [k, m] of Object.entries(script?.maps || {})) {
     const f = m?.file ? resolve(base, String(m.file)) : null;
@@ -110,6 +131,34 @@ export function checkReport(script, { base = '.', root = '.' } = {}) {
     for (const p of arr(c?.path)) { const q = String(p).replace(/:\d+(-\d+)?$/, ''); if (!existsSync(resolve(root, q))) errors.push(`${at}: path「${p}」がリポジトリに無い`); }
     // 画像（実物の見た目: CAD・画面・グラフ）。file は台本のフォルダから見た場所
     for (const l of arr(c?.links)) if (!l?.href) errors.push(`${at}: links は { label, href } で書く（href が無い）`);
+    // 表（table: { head, rows, hl, caption }）。比べる・対応を見せる中身は文でなく表に（2026-12-20 人「計算ステップのどこ → どのファイル」の対応）
+    const tb = c?.table;
+    if (tb) {
+      const hd = arr(tb.head); const rs = arr(tb.rows);
+      if (!hd.length || !rs.length) errors.push(`${at}: table に head（列の名前）と rows（[[…], …]）が要る`);
+      rs.forEach((r, k) => { if (!Array.isArray(r) || r.length !== hd.length) errors.push(`${at}: table の ${k + 1} 行目の数（${arr(r).length}）が head の数（${hd.length}）と違う`); });
+      for (const h of arr(tb.hl)) if (!(Number.isInteger(h) && h >= 0 && h < rs.length)) errors.push(`${at}: table の hl は 0 から数えた行の番号で書く（「${h}」）`);
+      if (rs.length > REPORT_LIMITS.rows) warnings.push(`${at}: table が ${rs.length} 行ある。${REPORT_LIMITS.rows} 行までにする`);
+    }
+    // コードの横に解説（code: { path, from, to, blocks: [{ from, to, label, note }] }）。塊ごとに「何をする所か」を横に書く（2026-12-20 人「ブロックの地図がコードのどこか分からない」）
+    const cd = c?.code;
+    if (cd) {
+      const f = String(cd.path || ''); const ab = resolve(root, f);
+      if (!f || !existsSync(ab) || statSync(ab).isDirectory()) errors.push(`${at}: code の path「${f}」がリポジトリのファイルに無い`);
+      else {
+        const n = readFileSync(ab, 'utf8').split('\n').length; const a = Number(cd.from ?? 1); const b = Number(cd.to ?? n);
+        if (!(a >= 1 && b >= a && b <= n)) errors.push(`${at}: code の from・to（${a}〜${b}）がファイルの行（1〜${n}）の外`);
+        const bl = arr(cd.blocks);
+        if (!bl.length) errors.push(`${at}: code に blocks（[{ from, to, label, note }]）が無い。塊ごとに何をする所かを書く`);
+        let last = 0;
+        bl.forEach((x, k) => {
+          if (!x?.label) errors.push(`${at}: code の塊 ${k + 1} に label（何をする所か）が無い`);
+          if (!(x?.from >= a && x?.to >= x?.from && x?.to <= b)) errors.push(`${at}: code の塊 ${k + 1}（${x?.from}〜${x?.to}）が from・to の外`);
+          else if (x.from <= last) errors.push(`${at}: code の塊 ${k + 1} が前の塊と重なる（上から順に書く）`);
+          else last = x.to;
+        });
+      }
+    }
     for (const im of arr(c?.images)) {
       const f = String(im?.file || '');
       if (!f) errors.push(`${at}: images に file が無い`);
@@ -143,8 +192,8 @@ export function checkReport(script, { base = '.', root = '.' } = {}) {
   // ③ は抽象 → 具体: 図だけのカード（抽象）の後には、実物の path を持つカード（具体）が要る
   const fd = arr(script?.findings);
   if (!fd.some((c) => c?.figure)) errors.push('③-1 研究内容に抽象の図（figure）が 1 枚も無い');
-  fd.forEach((c, i) => { if (c?.figure && !c.path && !fd.slice(i + 1).some((x) => x?.path)) errors.push(`③-1 研究内容 ${i + 1} 枚目: 抽象の図の後に、実物の path を持つ具体のカードを置く`); });
-  if (!fd.some((c) => c?.path)) errors.push('③-1 研究内容に具体（実物の path）が 1 つも無い');
+  fd.forEach((c, i) => { if (c?.figure && !c.path && !fd.slice(i + 1).some((x) => x?.path || x?.code)) errors.push(`③-1 研究内容 ${i + 1} 枚目: 抽象の図の後に、実物の path を持つ具体のカードを置く`); });
+  if (!fd.some((c) => c?.path || c?.code)) errors.push('③-1 研究内容に具体（実物の path か code）が 1 つも無い');
   // 図のないカードはどの段にも置ける（2026-12-12 別 PC の指摘: 言葉の表・早見表を置けなかった）。形・画面・グラフで見せられる成果は、文より図か画像にする（下の警告）
   if (!SECTIONS.slice(1).some((sec) => arr(script?.[sec.id]).some((c) => arr(c?.images).length))) warnings.push('画像（images）のカードが 1 枚も無い。形・画面・グラフなど目で見て分かる成果は、文より画像で見せる（できた所と、止まった所を並べる）');
   // 文の作法（tazuna-docs/RESEARCH.md §10。資料と同じ W_* の規則。警告だけ）
@@ -307,6 +356,29 @@ const EDIT_CSS = `.tz-ui,.tz-ui *{box-sizing:border-box;-webkit-tap-highlight-co
 @media (max-width:899px){.tz-tools{top:auto;bottom:12px}.tz-panel{top:auto;bottom:60px;max-height:calc(100dvh - 130px)}}
 @media print{.tz-ui,.tz-pin,.zbar{display:none!important}}`;
 
+// 表（table）: 1 行目が列の名前。hl の行を強調する
+function tableHtml(t) {
+  const hl = new Set(arr(t.hl).map(Number));
+  return `<figure class="tb"><table class="tb"><thead><tr>${arr(t.head).map((h) => `<th>${inl(String(h))}</th>`).join('')}</tr></thead><tbody>${arr(t.rows).map((r, k) => `<tr${hl.has(k) ? ' class="hl"' : ''}>${arr(r).map((x) => `<td>${inl(String(x ?? ''))}</td>`).join('')}</tr>`).join('')}</tbody></table>${t.caption ? `<figcaption>${inl(t.caption)}</figcaption>` : ''}</figure>`;
+}
+// コードの横に解説（code）: 塊ごとに左にコード・右に「何をする所か」。長い塊は頭と尻だけ見せ、間を「⋮ n 行」に畳む
+function codeHtml(cd, ctx) {
+  const f = resolve(ctx.root, String(cd.path)); if (!existsSync(f)) return '';
+  const L = readFileSync(f, 'utf8').split('\n'); const a = Number(cd.from ?? 1); const b = Number(cd.to ?? L.length);
+  const keep = Number(cd.cut ?? REPORT_LIMITS.code);
+  const lines = (x, y) => { const out = []; const n = y - x + 1; const show = n <= keep ? [[x, y]] : [[x, x + Math.ceil(keep / 2) - 1], [y - Math.floor(keep / 2) + 1, y]];
+    show.forEach(([p, q], k) => { if (k) out.push(`<span class="ln cut">⋮ ${show[1][0] - show[0][1] - 1} 行</span>`); for (let j = p; j <= q; j++) out.push(`<span class="ln"><i>${j}</i>${esc(L[j - 1] ?? '')}</span>`); });
+    return out.join(''); };
+  const rows = []; let at = a;
+  for (const x of arr(cd.blocks)) {
+    if (x.from > at) rows.push(`<div class="cb gap"><pre>${lines(at, x.from - 1)}</pre><div></div></div>`);
+    rows.push(`<div class="cb"><pre>${lines(x.from, x.to)}</pre><div class="cn"><b>${inl(String(x.label))}</b><span class="cl">L${x.from}${x.to > x.from ? `–${x.to}` : ''}</span>${x.note ? `<p>${inl(String(x.note))}</p>` : ''}</div></div>`);
+    at = x.to + 1;
+  }
+  if (at <= b) rows.push(`<div class="cb gap"><pre>${lines(at, b)}</pre><div></div></div>`);
+  return `<figure class="code"><div class="cpath"><code>${esc(String(cd.path))}</code> L${a}–${b}</div>${rows.join('')}${cd.caption ? `<figcaption>${inl(cd.caption)}</figcaption>` : ''}</figure>`;
+}
+
 let figNo = 0;
 function cardHtml(c, sec, i, ctx) {
   const parts = [];
@@ -326,6 +398,8 @@ function cardHtml(c, sec, i, ctx) {
     }
   }
   if (c.chart) parts.push(`<figure class="chart">${chartSvg(c.chart)}${c.chart.caption ? `<figcaption>${inl(c.chart.caption)}</figcaption>` : ''}</figure>`);
+  if (c.table) parts.push(tableHtml(c.table));
+  if (c.code) parts.push(codeHtml(c.code, ctx));
   const ims = arr(c.images);
   const imMarks = (im) => arr(im.marks).map((mk) => `<span class="imk" style="left:${Number(mk.x)}%;top:${Number(mk.y)}%">${circled(mk.n)}</span>`).join('');
   if (ims.length) parts.push(`<div class="imgs${ims.length > 1 ? ' two' : ''}">${ims.map((im) => `<figure class="img"><a href="img/${esc(basename(String(im.file)))}" target="_blank" rel="noopener"><img src="img/${esc(basename(String(im.file)))}" alt="${esc(plain(im.caption || ''))}" loading="lazy">${imMarks(im)}</a>${im.caption ? `<figcaption>${inl(im.caption)}</figcaption>` : ''}</figure>`).join('')}</div>`);
@@ -352,11 +426,19 @@ function cardHtml(c, sec, i, ctx) {
 const CSS_ESC = (s) => String(s).replace(/["\\]/g, '\\$&');
 
 // 図を描くための道具一式（地図・図エンジン）。資料への橋渡し（deck.mjs）も使う
-export async function reportContext(script, { base = '.', root = '.', tool, engineDir, planDiagram, warnings = [] } = {}) {
+// 共通の用語集: --terms の表 → <root>/tazuna/hub/terms.json → 道具に付けた初期値（terms.default.json）の順で 1 つ。台本の terms が上書きする（2026-12-20 人「他の PC でも」）
+export function sharedTerms(root = '.', file) {
+  for (const f of [file && resolve(String(file)), resolve(root, 'tazuna/hub/terms.json'), fileURLToPath(new URL('../terms.default.json', import.meta.url))]) {
+    if (!f || !existsSync(f)) continue;
+    try { const d = readJson(f); return { file: f, terms: d.terms || d }; } catch { return { file: f, terms: {} }; }
+  }
+  return { file: null, terms: {} };
+}
+export async function reportContext(script, { base = '.', root = '.', tool, engineDir, planDiagram, warnings = [], termsFile } = {}) {
   const maps = {}; for (const [k, m] of Object.entries(script.maps || {})) maps[k] = readJson(resolve(base, String(m.file)));
   const render = await engine(root, engineDir);
   if (!render) warnings.push('図エンジン（render_svg.mjs）が見つからない。図なしで組む（--engine で場所を渡す）');
-  figNo = 0;
+  figNo = 0; setTerms({ ...sharedTerms(root, termsFile).terms, ...(script.terms || {}) });
   return { script, maps, render, root, tool: String(tool || script.tool || '../../../tools/diagram_drawer/index.html'), warnings, planDiagram };
 }
 
@@ -391,10 +473,10 @@ export function setTabs(setFile, out) {
   }).join('') + '</nav>';
 }
 
-export async function buildReport(script, { base = '.', root = '.', out, tool, engineDir, mdLite, planDiagram } = {}) {
+export async function buildReport(script, { base = '.', root = '.', out, tool, engineDir, mdLite, planDiagram, back, backLabel, termsFile } = {}) {
   const res = checkReport(script, { base, root });
   if (res.errors.length) return { ...res, built: false };
-  const ctx = await reportContext(script, { base, root, tool, engineDir, planDiagram, warnings: res.warnings });
+  const ctx = await reportContext(script, { base, root, tool, engineDir, planDiagram, warnings: res.warnings, termsFile });
   Object.assign(ctx, cardStamps(script, out));
   const ov = script.overview;
   const overview = `<article class="card wide ov" id="overview" data-sec="overview" data-i="0" data-key="overview:0"><div class="chip"><button class="grip" type="button" title="つかんで動かす">⋮⋮</button>概要</div><div class="cols">${OV.map(([k, name]) => `<div><h3>${name}</h3><ul>${arr(ov[k]).map((p, j) => ed(script, 'li', `overview.${k}.${j}`, p)).join('')}</ul></div>`).join('')}</div></article>`;
@@ -406,7 +488,7 @@ export async function buildReport(script, { base = '.', root = '.', out, tool, e
   const imgs = SECTIONS.slice(1).flatMap((sec) => arr(script[sec.id]).flatMap((c) => arr(c.images)));
   if (imgs.length) { mkdirSync(join(out, 'img'), { recursive: true }); for (const im of imgs) copyFileSync(resolve(base, String(im.file)), join(out, 'img', basename(String(im.file)))); }
   writeFileSync(join(out, 'cards.json'), JSON.stringify(ctx.stampFile, null, 1) + '\n');
-  writeFileSync(join(out, 'index.html'), reportPage({ tool: ctx.tool, settabs: setTabs(script.set ? resolve(base, String(script.set)) : (existsSync(resolve(base, 'set.json')) ? resolve(base, 'set.json') : (existsSync(resolve(base, '..', 'set.json')) ? resolve(base, '..', 'set.json') : '')), out), rev: pageRev(script), id: String(script.id), title: String(script.title), lead: String(script.lead || ''), deck: script.deck ? String(script.deck) : '', tree: script.tree ? String(script.tree) : '', paper: script.paper ? String(script.paper) : '', quiz: quizHtml(arr(script.quiz)) }, cards.join('\n'), report));
+  writeFileSync(join(out, 'index.html'), reportPage({ back: String(back || script.back || ''), backLabel: String(backLabel || script.back_label || 'ダッシュボード'), tool: ctx.tool, settabs: setTabs(script.set ? resolve(base, String(script.set)) : (existsSync(resolve(base, 'set.json')) ? resolve(base, 'set.json') : (existsSync(resolve(base, '..', 'set.json')) ? resolve(base, '..', 'set.json') : '')), out), rev: pageRev(script), id: String(script.id), title: String(script.title), lead: String(script.lead || ''), deck: script.deck ? String(script.deck) : '', tree: script.tree ? String(script.tree) : '', paper: script.paper ? String(script.paper) : '', quiz: quizHtml(arr(script.quiz)) }, cards.join('\n'), report));
   return { ...res, built: true, out };
 }
 
@@ -425,9 +507,11 @@ a{color:var(--acc);text-underline-offset:3px}
 .brand{display:flex;flex-direction:column;gap:6px;color:#fff;text-decoration:none;font-weight:300;font-size:18px;letter-spacing:.34em}
 .brand small{font-size:11px;letter-spacing:.3em;color:var(--dim)}
 .side .label{font-size:11px;letter-spacing:.26em;color:var(--dim);margin-bottom:8px}
+/* 1 つ上へ戻る（共通の殻 tools/tazuna/ui/shell.css の .tz-back と同じ形。狭い画面は ← だけ） */
+.side a.back{color:var(--mint);font-size:12px;line-height:1.5;letter-spacing:.04em;text-decoration:none;margin-bottom:-18px}.side a.back:hover{color:#fff}
 .toc{display:flex;flex-direction:column;gap:2px}
-.toc a{display:flex;flex-direction:column;padding:9px 0 9px 14px;border-left:2px solid transparent;color:#c9d4cd;text-decoration:none;font-size:12px;letter-spacing:.22em}
-.toc a small{font-size:12px;letter-spacing:.06em;color:var(--dim);margin-top:2px}
+.toc a{display:flex;align-items:center;padding:9px 0 9px 14px;border-left:2px solid transparent;color:#c9d4cd;text-decoration:none;font-size:12px;letter-spacing:.22em}
+.toc a .tz-t{display:flex;flex-direction:column}.toc a small{font-size:12px;letter-spacing:.06em;color:var(--dim);margin-top:2px}
 .toc a:hover,.toc a.on{color:#fff;border-left-color:var(--mint)}
 .side .stamp{margin-top:auto;font-size:12px;line-height:1.7;color:var(--dim)}
 .pane{padding:32px 32px 64px;max-width:1400px}
@@ -448,6 +532,9 @@ figure svg{display:block;max-width:100%;height:auto;margin:0 auto}
 .imgs{display:grid;gap:8px;margin:4px 0 6px}.imgs.two{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}figure.img{max-height:none;padding:4px}figure.img img{display:block;width:100%;height:auto;border-radius:6px}figure.img figcaption{font-size:13px;margin-top:4px}figure.img a{position:relative;display:block}.imk{position:absolute;transform:translate(-50%,-50%);color:var(--acc);font-size:22px;font-weight:700;text-shadow:0 0 3px #fff,0 0 3px #fff}figure.chart{max-height:none}
 figcaption{font-size:12px;color:var(--sub);display:flex;justify-content:space-between;gap:8px;margin-top:2px}figcaption .open{color:var(--acc);text-decoration:none;white-space:nowrap}
 .path{font-size:13px;margin:6px 0 2px}.cmeta{position:absolute;right:34px;top:12px;display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.12em;color:var(--sub)}.cmeta .upd.new{color:var(--acc);font-weight:600}.cmeta .lk{position:relative}.cmeta summary{list-style:none;cursor:pointer;font-size:13px;line-height:1}.cmeta summary::-webkit-details-marker{display:none}.cmeta .pop{position:absolute;right:0;top:20px;z-index:20;min-width:220px;max-width:min(420px,80vw);background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.12);padding:8px 10px;display:flex;flex-direction:column;gap:4px;letter-spacing:0;font-size:12px}.card code{background:var(--soft);padding:1px 6px;border-radius:4px;font-size:.9em}
+.term{position:relative;border-bottom:1px dotted var(--sub);cursor:help}.term:hover::after,.term:focus::after{content:attr(data-tip);position:absolute;left:0;top:calc(100% + 4px);z-index:20;width:max-content;max-width:min(280px,70vw);white-space:normal;font:400 12.5px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--bg,#fff);border:1px solid var(--line);border-radius:6px;padding:6px 8px;box-shadow:0 2px 8px #0002}.term:focus{outline:none}
+figure.tb,figure.code{max-height:none;padding:4px;overflow-x:auto}table.tb{border-collapse:collapse;width:100%;font-size:13.5px}table.tb th{text-align:left;font-weight:600;border-top:1.5px solid var(--ink);border-bottom:1px solid var(--ink);padding:4px 8px;white-space:nowrap}table.tb td{overflow-wrap:normal;border-bottom:1px solid var(--line);padding:4px 8px;vertical-align:top}table.tb tr:last-child td{border-bottom:1.5px solid var(--ink)}table.tb tr.hl td{background:var(--accbg)}
+.cpath{font-size:12px;color:var(--sub);margin:0 0 4px}.cb{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:10px;border-top:1px solid var(--line);padding:4px 0}.cb pre{margin:0;font:11.5px/1.45 ui-monospace,monospace;overflow-x:auto;white-space:pre}.cb .ln{display:block}.cb .ln i{display:inline-block;width:3.2em;color:var(--sub);font-style:normal;user-select:none}.cb .ln.cut{color:var(--sub)}.cb.gap pre{opacity:.45}.cb:not(.gap){border-left:3px solid var(--acc);padding-left:6px}.cn b{display:block;font-size:14px}.cn .cl{font-size:11px;color:var(--sub)}.cn p{margin:4px 0 0;font-size:13px}@media (max-width:640px){.cb{grid-template-columns:1fr}}
 table.ls{border-collapse:collapse;width:100%;font-size:12.5px}table.ls td{border-top:1px solid var(--line);padding:3px 6px;vertical-align:top}table.ls td:first-child{white-space:nowrap;width:1%}.mut{color:var(--sub)}
 .ee{cursor:text}.ee:hover{background:var(--soft);border-radius:4px}.ee.editing{outline:2px solid var(--mint);background:#fff;border-radius:4px}.ee.edited::after,.ee[data-human]::after{content:' ✎';color:var(--acc);font-size:11px}.ee.edited{background:var(--accbg);border-radius:4px}
 .grip{all:unset;cursor:grab;color:var(--sub);font-size:13px;letter-spacing:-2px;margin-right:8px;padding:0 2px;user-select:none}.grip:hover{color:var(--acc)}
@@ -460,13 +547,14 @@ figure.anim-on g[data-kind="node"],figure.anim-on g[data-kind="edge"]{opacity:.2
 .rate .quiz{margin:2px 0 10px}.rate fieldset{border:0;padding:0;margin:6px 0}.rate legend{font-size:14px;padding:0;margin-bottom:2px}.rate fieldset label{display:block;margin:1px 0}.rate #rcard{display:block;margin-top:6px;max-width:100%}.rate #rcard[hidden]{display:none}
 .rate button{margin-top:8px;font:inherit;padding:7px 18px;border-radius:999px;border:0;background:var(--hero);color:#fff;cursor:pointer}.rate .msg{color:var(--sub);font-size:13px;margin-top:6px}
 details.report .tbl{overflow-x:auto}details.report table{border-collapse:collapse;font-size:13px}details.report th,details.report td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}details.report summary{cursor:pointer;font-weight:700}
-@media (max-width:899px){.shell{display:block}.side{position:sticky;height:auto;padding:0 12px;flex-direction:row;align-items:center;gap:12px;z-index:5;overflow-x:auto;scrollbar-width:none}.side::-webkit-scrollbar{display:none}.side .label,.side .stamp,.brand small{display:none}.brand{font-size:12px;letter-spacing:.24em;flex:none}.toc{flex-direction:row;gap:0}.toc a{padding:12px 8px;border-left:0;border-bottom:2px solid transparent;font-size:11px;letter-spacing:.14em;white-space:nowrap}.toc a:hover,.toc a.on{border-bottom-color:var(--mint)}.toc a small{display:none}.side .add{flex:none;padding:4px 10px;font-size:11px;letter-spacing:.06em}.grid{grid-template-columns:minmax(0,1fr)}.pane{padding:16px}.ov .cols{grid-template-columns:1fr}.ov .cols>div{padding:0!important;border:0!important}}
+@media (max-width:899px){.shell{display:block}.side{position:sticky;height:auto;padding:0 12px;flex-direction:row;align-items:center;gap:12px;z-index:5;overflow-x:auto;scrollbar-width:none}.side::-webkit-scrollbar{display:none}.side .label,.side .stamp,.brand small{display:none}.side a.back{flex:none;font-size:0;margin:0}.side a.back::before{content:"←";font-size:16px}.brand{font-size:12px;letter-spacing:.24em;flex:none}.toc{flex-direction:row;gap:0}.toc a{padding:12px 8px;border-left:0;border-bottom:2px solid transparent;font-size:11px;letter-spacing:.14em;white-space:nowrap}.toc a:hover,.toc a.on{border-bottom-color:var(--mint)}.toc a small{display:none}.side .add{flex:none;padding:4px 10px;font-size:11px;letter-spacing:.06em}.grid{grid-template-columns:minmax(0,1fr)}.pane{padding:16px}.ov .cols{grid-template-columns:1fr}.ov .cols>div{padding:0!important;border:0!important}}
 ${MATH_CSS}
 ${EDIT_CSS}
 .settabs{display:flex;gap:16px;font-size:13px;margin:0 0 10px;flex-wrap:wrap}.settabs a{color:var(--muted);text-decoration:none}.settabs b{border-bottom:1px solid currentColor}.settabs a.off{opacity:.45;border-bottom:1px dashed currentColor}
+${tzShell('shell.css')}
 </style></head><body><div class="shell">
-<aside class="side"><a class="brand" href="#top">TAZUNA<small>REPORTS</small></a>
-<div><div class="label">CONTENTS</div><nav class="toc" aria-label="目次">${SECTIONS.map((s) => `<a href="#${s.id}" data-sec="${s.id}">${s.en}<small>${s.no} ${s.label}</small></a>`).join('')}<a href="#rate" data-sec="rate">RATING<small>分かりましたか</small></a></nav></div>
+<aside class="side">${TZ_UI ? '<button class="tz-fold-btn" type="button" aria-label="メニューを畳む・開く" title="メニューを畳む・開く"><i class="tz-ic" data-ic="pane"></i></button>' : ''}${d.back ? `<a class="back" href="${esc(d.back)}">← ${esc(d.backLabel)}</a>` : ''}<a class="brand" href="#top">TAZUNA<small>REPORTS</small></a>
+<div><div class="label">CONTENTS</div><nav class="toc" aria-label="目次">${SECTIONS.map((s) => `<a href="#${s.id}" data-sec="${s.id}" title="${s.label}"><i class="tz-ic" data-ic="${s.id}"></i><span class="tz-t">${s.en}<small>${s.no} ${s.label}</small></span></a>`).join('')}<a href="#rate" data-sec="rate" title="分かりましたか"><i class="tz-ic" data-ic="rate"></i><span class="tz-t">RATING<small>分かりましたか</small></span></a></nav></div>
 <button class="add" type="button" id="openall">すべて開く</button><button class="add" type="button" id="addcard">＋ カードを足す</button><button class="add" type="button" id="todeck">資料にする</button>${d.deck ? `<a class="add" href="${esc(d.deck)}">資料を見る</a>` : ''}${d.tree ? `<a class="add" href="${esc(d.tree)}" target="_blank" rel="noopener">構成ツリー</a>` : ''}${d.paper ? `<a class="add" href="${esc(d.paper)}" download>Word を取る</a>` : ''}<div class="stamp">${esc(d.id)}</div></aside>
 <div class="pane">${d.settabs || ''}<header class="top" id="top"><h1>${esc(d.title)}</h1>${d.lead ? `<p class="lead">${inl(d.lead)}</p>` : ''}</header>
 <main class="grid">
@@ -482,7 +570,7 @@ ${reportHtml ? `<details class="report card wide"><summary>詳しく（レポー
 <script id="report-meta" type="application/json">${JSON.stringify({ id: d.id, title: d.title, rev: d.rev }).replace(/</g, '\\u003c')}</script>
 <script>
 ${CLIENT}
-</script>${memoTag(d.tool)}
+</script>${TZ_UI ? `<script>\n${tzShell('shell.js')}\n</script>` : ''}${memoTag(d.tool)}
 </body></html>
 `;
 }

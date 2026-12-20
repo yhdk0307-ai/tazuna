@@ -633,6 +633,8 @@ export class StlScene {
     this.floor = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShadowMaterial({ opacity: 0.16 }));
     this.floor.receiveShadow = true;
     scene.add(this.floor);
+    this.buildGrid();
+    this.buildAxisGizmo();
     this.camera = new T.PerspectiveCamera(40, 1, 0.1, 1e7);
     this.camera.up.set(0, 0, 1);       // STL の Z が上
     this.clip = new T.Plane(new T.Vector3(0, 0, -1), 0);
@@ -652,6 +654,68 @@ export class StlScene {
     this.applyLook();
     const loop = () => { this.draw(); this.raf = requestAnimationFrame(loop); };
     loop();
+  }
+
+  // §166 床の格子（CAD の作業面）。細線 10 mm・太線 100 mm（以降 1 m・10 m と 10 倍ずつ）。
+  // 線の本数ではなく画面の 1 画素あたりの長さで濃さを決めるので、寄っても引いても線がつぶれず、遠くは薄く消える。
+  buildGrid() {
+    const T = this.T;
+    const mat = this.gridMat = new T.ShaderMaterial({
+      transparent: true, depthWrite: false, side: T.DoubleSide,
+      uniforms: { uColor: { value: new T.Color(0x2a3a44) }, uCenter: { value: new T.Vector2() }, uRadius: { value: 1 }, uStrength: { value: 1 } },
+      vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: [
+        'varying vec3 vW; uniform vec3 uColor; uniform vec2 uCenter; uniform float uRadius; uniform float uStrength;',
+        'float ln(vec2 p, float s, float w){ vec2 q = p / s; vec2 g = abs(fract(q - 0.5) - 0.5) / max(fwidth(q), vec2(1e-6)); return 1.0 - clamp(min(g.x, g.y) / w, 0.0, 1.0); }',
+        'void main(){',
+        '  vec2 p = vW.xy; float fw = max(max(fwidth(p.x), fwidth(p.y)), 1e-6);',
+        '  float a = ln(p, 10.0, 1.0) * 0.38 * smoothstep(3.0, 10.0, 10.0 / fw);',
+        '  a = max(a, ln(p, 100.0, 1.5) * 0.6 * smoothstep(3.0, 10.0, 100.0 / fw));',
+        '  a = max(a, ln(p, 1000.0, 1.5) * 0.6 * smoothstep(3.0, 10.0, 1000.0 / fw));',
+        '  a = max(a, ln(p, 10000.0, 1.5) * 0.6 * smoothstep(3.0, 10.0, 10000.0 / fw));',
+        '  float fade = 1.0 - smoothstep(uRadius * 0.3, uRadius, length(p - uCenter));',
+        '  gl_FragColor = vec4(uColor, a * fade * uStrength);',
+        '}'].join('\n'),
+    });
+    this.grid = new T.Mesh(new T.PlaneGeometry(1, 1), mat);
+    this.grid.renderOrder = -1; this.grid.frustumCulled = false; this.grid.visible = false;
+    this.scene.add(this.grid);
+  }
+
+  // §166 画面の隅の小さな XYZ 軸（X 赤・Y 緑・Z 青）。本体と同じ向きで回る。別の小さな場面を、隅の枠だけに描く
+  buildAxisGizmo() {
+    const T = this.T;
+    this.axScene = new T.Scene();
+    this.axCam = new T.OrthographicCamera(-1.75, 1.75, 1.75, -1.75, 0.1, 30);
+    const Y = new T.Vector3(0, 1, 0);
+    for (const [dir, color, name] of [[new T.Vector3(1, 0, 0), 0xe0463c, 'X'], [new T.Vector3(0, 1, 0), 0x3aa655, 'Y'], [new T.Vector3(0, 0, 1), 0x3b72e0, 'Z']]) {
+      const g = new T.Group(), mat = new T.MeshBasicMaterial({ color });
+      const shaft = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 0.9, 12), mat); shaft.position.y = 0.45;
+      const head = new T.Mesh(new T.ConeGeometry(0.13, 0.3, 16), mat); head.position.y = 1.05;
+      g.add(shaft, head); g.quaternion.setFromUnitVectors(Y, dir);
+      this.axScene.add(g);
+      const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+      const cx = cv.getContext('2d'); cx.fillStyle = '#' + color.toString(16).padStart(6, '0'); cx.font = '700 44px sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(name, 32, 34);
+      const sp = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(cv), depthTest: false, transparent: true }));
+      sp.position.copy(dir).multiplyScalar(1.5); sp.scale.set(0.6, 0.6, 1);
+      this.axScene.add(sp);
+    }
+    const o = new T.Mesh(new T.SphereGeometry(0.08, 12, 8), new T.MeshBasicMaterial({ color: 0x8a949b })); this.axScene.add(o);
+  }
+
+  drawAxisGizmo() {
+    const r = this.renderer, c = this.camera;
+    if (!this.axScene || !this.parts.length) return;
+    const W = this.stage.clientWidth || 1, H = this.stage.clientHeight || 1;
+    const size = Math.max(64, Math.min(104, Math.round(Math.min(W, H) * 0.2)));
+    const ins = this.labelInsets?.() || { left: 0, right: 0 };
+    const x = Math.round(Math.max(0, ins.left - 12) + 14), y = 14;
+    this.axCam.position.copy(c.position).sub(this.orbit.target).normalize().multiplyScalar(8);
+    this.axCam.up.set(0, 0, 1); this.axCam.lookAt(0, 0, 0);
+    r.autoClear = false; r.clearDepth();
+    r.setScissorTest(true); r.setViewport(x, y, size, size); r.setScissor(x, y, size, size);
+    r.render(this.axScene, this.axCam);
+    r.setScissorTest(false); r.setViewport(0, 0, W, H); r.autoClear = true;
   }
 
   // 部品を足す（位置は STL の座標のまま）。id が同じなら差し替える。色を省くとパレットを順に使う
@@ -928,6 +992,13 @@ export class StlScene {
     const d = this.diag, c = this.center, f = this.floor, L = this.shadowSun;
     if (!f || !L) return;
     f.visible = this.parts.length > 0;
+    if (this.grid) {   // §166 格子は模型の最下面（影の床のすぐ下）。遠くは薄く消えるので、模型の 3 倍の広さまで
+      const R = Math.max(d * 3, 40);
+      this.grid.visible = this.parts.length > 0;
+      this.grid.scale.set(R * 2.4, R * 2.4, 1);
+      this.grid.position.set(c.x, c.y, b.min[2] - d * 0.004);
+      this.gridMat.uniforms.uCenter.value.set(c.x, c.y); this.gridMat.uniforms.uRadius.value = R;
+    }
     f.scale.set(d * 4, d * 4, 1);
     f.position.set(c.x, c.y, b.min[2] - d * 0.002);
     L.position.set(c.x + d * 0.35, c.y - d * 0.25, b.max[2] + d * 1.5);
@@ -1021,7 +1092,13 @@ export class StlScene {
     { const T = this.T, dist = c.position.distanceTo(target);
       const up = new T.Vector3(0, 1, 0).applyQuaternion(c.quaternion), right = new T.Vector3(1, 0, 0).applyQuaternion(c.quaternion);
       this.sun.position.copy(c.position).addScaledVector(up, dist * 0.45).addScaledVector(right, -dist * 0.25); }
+    // §166 格子の色は地に合わせる（明るい地には濃い線・暗い地には明るい線）
+    if (this.gridMat) {
+      const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      this.gridMat.uniforms.uColor.value.set(dark ? 0xc9d3da : 0x2a3a44); this.gridMat.uniforms.uStrength.value = dark ? 0.5 : 0.55;
+    }
     this.renderer.render(this.scene, c);
+    this.drawAxisGizmo();
     this.drawLabels();
   }
 
