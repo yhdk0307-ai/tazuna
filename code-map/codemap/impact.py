@@ -17,10 +17,10 @@ _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
 def git_diff(root: Path, base: str) -> tuple[str, str]:
     """(diff の本文, ルートの git の中での位置)。base と作業中の木を比べる（未コミットの変更も入る）。"""
-    top = subprocess.run(["git", "-C", str(root), "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True).stdout.strip()
+    top = subprocess.run(["git", "-C", str(root), "rev-parse", "--show-toplevel"], capture_output=True, text=True, encoding="utf-8", errors="replace", check=True).stdout.strip()
     rel = Path(root).resolve().relative_to(Path(top).resolve()).as_posix()
     out = subprocess.run(["git", "-C", top, "diff", "-U0", "--no-color", base, "--", rel if rel != "." else "."],
-                         capture_output=True, text=True, check=True).stdout
+                         capture_output=True, text=True, encoding="utf-8", errors="replace", check=True).stdout
     return out, "" if rel == "." else rel
 
 

@@ -1453,5 +1453,16 @@ class Aite(unittest.TestCase):
         self.assertFalse([s for s in plan["slides"] if s.get("aite")])
 
 
+class TestSubprocessEncoding(unittest.TestCase):
+    """子の出力を文字で読むときは UTF-8 を明示する（Windows の既定 CP932 で日本語が読めず落ちた・2026-12-22 別 PC の報告）"""
+    def test_text_has_encoding(self):
+        bad = []
+        for f in DOCS.parent.rglob("*.py"):
+            for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+                if "text=True" in line and "encoding=" not in line:
+                    bad.append(f"{f.relative_to(DOCS.parent)}:{i}")
+        self.assertEqual(bad, [], 'subprocess の text=True には encoding="utf-8", errors="replace" を付ける')
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

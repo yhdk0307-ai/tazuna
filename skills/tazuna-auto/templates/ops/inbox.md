@@ -22,7 +22,7 @@
    - 片づけは**道具で**: `node .claude/skills/tazuna-auto/bin/auto.mjs mail-reply mail/<P>/<ファイル>.md --body "<返事>" --dir tazuna/hub`（見送りは `--declined`）。元を done にして返事を送り主の箱（秘書は `mail/S/`）へ置く。手で sed しない（2026-12-06 E2E: `status: read` を探す sed が open のまま返事だけ出した）。PR は `mail-close` が 0 なら**人に聞かずにマージする**（聞くと止まる）。
    - 片づけたら、返事を送り主の箱 `mail/<送り主>/<日付>_<P>_<題>.md`（`kind: reply`・`reply_to`）に新しく置き、元の依頼を `status: done`（見送りは `declined`）にして末尾に 1 行（例「済み。返事は mail/P3/…」）。3. と同じく `ring open` で送り主を起こす。この PR も `mail-close` が 0 ならマージしてよい。
    - `status: read` のまま 3 日たつと System Issues に「返事が遅れている」が出る。担当へ催促する。
-   - `from: hub` の催促（`_hub_nudge.md`・ステータスの書き忘れ）は、担当スレッドにステータスを書き直させ、済んだら done にする。
+   - `from: hub` の催促（`_hub_nudge.md`・ステータスの書き忘れ）は、担当スレッドにステータスを書き直させ、済んだら done にする。頭に `for:` がある催促（品質担当あて・止まりの全部の一覧）は、その担当スレッドへそのまま渡す。
 5. 人の答えを片づけたら、担当スレッドのステータス `tazuna/hub/threads/<id>.json` の `answered` にカードの id（シートならシート名）を足す（ステータスだけの PR は AI がマージしてよい）。
 6. 秘書へは `mail/S/` に `kind: reply` か `notice` で置く（台帳の「連絡: 秘書への返事」に載る）。宿題が 0 件なら 3. だけして終える。
 

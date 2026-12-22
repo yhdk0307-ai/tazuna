@@ -555,6 +555,8 @@ export function strataData(rows, c, now, ref = null) {
   return out;
 }
 // インフラの見張り: 見込みが目安を超えた・設定と実際のモデルが違う・続くセッションの文脈が太った。担当のプロジェクトつき
+// 定期実行の役の名前（[Scheduled] <P> <役>・旧名【定期実行】・受け取り箱）。2026-12-21 q10
+export const ROLE_LABEL = /\[Scheduled\]|【定期実行】|受け取り箱|\binbox\b|hub-duty|hub 当番/i;
 export function infraIssues(rows, c, now, ref = null) {
   const t = Date.parse(now); const out = []; const sd = strataData(rows, c, now, ref);
   const latest = {}; for (const r of rows || []) if (isInfraRow(r, c) && Date.parse(r.at) <= t && t - Date.parse(r.at) <= 2 * DAY) { const k = r.trigger || r.session; if (!latest[k] || Date.parse(latest[k].at) < Date.parse(r.at)) latest[k] = r; }
@@ -567,7 +569,9 @@ export function infraIssues(rows, c, now, ref = null) {
   }
   for (const r of roles) {
     const used = famOf(Object.entries(r.by_model || {}).sort((a, b) => b[1] - a[1])[0]?.[0]); const want = famOf(r.want_model);
-    if (want && used && want !== used) out.push({ kind: 'model', project: r.project || 'P0', who: r.label, what: `${r.label} は設定が ${want} なのに、実際は ${used} で動いている。毎回新しいセッションで動く回はプロジェクトのモデルで動くので、専用のスレッドをそのモデルに切り替えて定期実行を結び付ける（立ち上げ手順 3）` });
+    if (want && used && want !== used) out.push({ kind: 'model', project: r.project || 'P0', who: r.label, what: r.per_run
+      ? `${r.label} は設定が ${want} なのに、実際は ${used} で動いている。毎回新しいセッションの定期実行は設定に関係なくプロジェクトのモデルで動くので、継続セッションへ結び直す（専用のスレッドを ${want} に切り替え、そこから同じ指示文で定期実行を作り直して古い方を消す・立ち上げ手順 3）`
+      : `${r.label} は設定が ${want} なのに、実際は ${used} で動いている。続くセッションのモデルを ${want} に切り替える（立ち上げ手順 3）` });
     // 文脈が太っていても 1 日の量が小さければ出さない（2026-12-13: 続くセッションは文脈が減らないので、呼ぶ回数を減らして直しても毎日同じ依頼が出てしまう）
     // 2026-12-15: 文脈の大きさ（fat_tokens）では出さない。続くセッションの文脈は自動でまとまるまで増え、人の作業なしに戻す道が無い（直せない知らせになる）。額（1 日の目安）だけで出す
     const d = !r.per_run ? perDay(r) : 0;
@@ -579,7 +583,16 @@ export function infraIssues(rows, c, now, ref = null) {
   // 新しいスレッドへ引き継ぐと説明者は 1 回 $2〜2.7 → 全体で $0.8（Sonnet・文脈 14 万）。決まりは roles/project-lead.md 9（20 万で引き継ぐ）。ここは守られていないものを出す
   const lastTh = {}; for (const r of rows || []) if (r.kind === 'thread' && Date.parse(r.at) <= t && t - Date.parse(r.at) <= DAY) { if (!lastTh[r.session] || Date.parse(lastTh[r.session].at) < Date.parse(r.at)) lastTh[r.session] = r; }
   const lim = c.handoff_tokens ?? 250000;
-  for (const r of Object.values(lastTh)) if (Number(r.context) > lim) out.push({ kind: 'handoff', project: projectOf(r) || 'P0', who: r.label, what: `${r.label} の文脈が ${Math.round(Number(r.context) / 1000)}k（目安 ${Math.round(lim / 1000)}k）。1 時間以上あいて起きるたびに全部を書き直す（1 回 $2〜3）。区切りで いま・次・決めたこと をステータスに書き、統括に新しいスレッドを頼む（roles/project-lead.md 9）` });
+  // 2026-12-21 トークン効率 q10: 定期実行の役（受け取り箱・hub 当番・写し）の続くセッションは引き継がない（継続が最安。40 万で自動でまとまる）。
+  // 役のスレッドは文脈の大きさでなく額（1 日の量）で見て、目安を超えたら「呼ぶ回数・道具を減らす」を出す
+  const infraSess = new Set(roles.map((r) => r.session));
+  const isRole = (r) => infraSess.has(r.session) || ROLE_LABEL.test(String(r.label || '')) || (c.infra_threads || []).includes(r.thread) || (c.scheduled_threads || []).includes(String(r.thread || '').toLowerCase());
+  for (const r of Object.values(lastTh)) if (isRole(r)) {
+    if (infraSess.has(r.session)) continue; // 定期実行の行で額を見ている
+    const d = perDay(r); const rl = Object.entries(c.infra_roles || {}).find(([k]) => String(r.label || '').includes(k))?.[1] ?? (c.infra_role_day_usd ?? 1);
+    if (d > rl) out.push({ kind: 'context', project: projectOf(r) || 'P0', who: r.label, what: `${r.label} は定期の役の続くセッションで、1 日 約 $${d.toFixed(1)}（目安 $${rl}・文脈 ${Math.round(Number(r.context) / 1000)}k）。新しいスレッドへは引き継がず、1 回に呼ぶ道具を減らすか、起きる回数を減らす` });
+  }
+  for (const r of Object.values(lastTh)) if (!isRole(r) && Number(r.context) > lim) out.push({ kind: 'handoff', project: projectOf(r) || 'P0', who: r.label, what: `${r.label} の文脈が ${Math.round(Number(r.context) / 1000)}k（目安 ${Math.round(lim / 1000)}k）。1 時間以上あいて起きるたびに全部を書き直す（1 回 $2〜3）。区切りで いま・次・決めたこと をステータスに書き、統括に新しいスレッドを頼む（roles/project-lead.md 9）` });
   return { strata: sd, issues: out };
 }
 // 地層図（SVG）。今より右は見込み（薄く）。3 つの分け方はラジオで切り替える（JS なし）

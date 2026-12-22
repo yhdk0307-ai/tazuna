@@ -29,7 +29,7 @@
 5c. 起き損ねの鳴らし直し: `node .claude/skills/tazuna-auto/bin/auto.mjs ring open --dir <hub> --min 5` を回す（5 分より前から open の mail がある宛先の受け取り箱を起動用 URL で起こす。鍵 `TAZUNA_FIRE_<P>` の無い宛先は定期の回が拾う）。
 5d. E2E の決着: 毎回 `node .claude/skills/tazuna-auto/bin/auto.mjs e2e result open --write --dir <hub>` を回す（待っている試験が無ければ 1 行で終わる）。書き換わった `<hub>/e2e/runs/*.json` だけの PR を作り、`… e2e lint --dir <hub>` が 0 ならマージする。（人に聞かずにマージするのは delegation.json に merge-e2e があるときだけ）✗ はここでは知らせない（System Issues に出る）。
 5e. 見える不具合の点検: 毎回 `node .claude/skills/tazuna-auto/bin/auto.mjs e2e see --mail --from <運用の P> --dir <hub>` を回す。人の目から見える不具合（答えたのに残るカード・担当の無い IDEA・担当へ渡っていない答え・3 日直されない止まり）が前回と違えば、品質担当（registry の role: qa）の箱へ知らせを 1 通置く。置いたらその mail だけの PR を作り、`mail-close` が 0 ならマージして 5c の `ring open` で起こす。✗ はここでは直さない・人に知らせない（直すのは品質担当。`roles/qa.md`）。
-6. `node .claude/skills/tazuna-auto/bin/auto.mjs nudge --dir <hub>` を回す。`mail/<P>/<日付>_hub_nudge.md`（書き忘れの催促・1 日 1 回）ができたら、それだけの PR を作ってマージする。
+6. `node .claude/skills/tazuna-auto/bin/auto.mjs nudge --dir <hub>` を回す。`mail/<P>/<日付>_hub_nudge.md`（書き忘れの催促・1 日 1 回）ができたら、それだけの PR を作ってマージする。 **品質担当あての分**（頭に `for:` がある催促。止まり（AI 側）がインフラ以外に 1 件でもある日に、全部の一覧を品質担当のプロジェクトの箱へ 1 件で置く）ができたら、マージの後に道具が出す「次: auto.mjs ring <P>」を回してその場で起こす（2026-12-21: 品質担当は連絡が来たときしか起きず、22 件溜まった）。
 7. 失敗が 3 回続いたときだけ、このスレッドに 1 行書く。それ以外は何も書かずに終える。
 
 担当のスレッドが答えを記録したとき・人が「全体を更新」と言ったときは、このセッションの定期実行を `fire_trigger`（文なし）で起こす。起こされても同じ手順を 1 回行う。

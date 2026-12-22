@@ -28,7 +28,7 @@ def build(sample: str, **rules) -> dict:
         r.update(rules)
         rp = Path(tmp) / "rules.json"
         rp.write_text(json.dumps(r))
-        res = subprocess.run([sys.executable, str(TOOL), "build", "--rules", str(rp)], capture_output=True, text=True)
+        res = subprocess.run([sys.executable, str(TOOL), "build", "--rules", str(rp)], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if res.returncode != 0:
             raise AssertionError(res.stderr)
         return json.loads(Path(f"{tmp}/g.json").read_text())
@@ -333,7 +333,7 @@ class Rules(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             rp = Path(tmp) / "r.json"
             rp.write_text(json.dumps({"root": str(HERE / "samples" / "py"), "out": f"{tmp}/g.json"}))
-            res = subprocess.run([sys.executable, str(TOOL), "build", "--rules", str(rp)], capture_output=True, text=True)
+            res = subprocess.run([sys.executable, str(TOOL), "build", "--rules", str(rp)], capture_output=True, text=True, encoding="utf-8", errors="replace")
             self.assertEqual(res.returncode, 2)
             self.assertFalse(Path(f"{tmp}/g.json").exists())
 
@@ -370,7 +370,7 @@ class Rules(unittest.TestCase):
             rp = Path(tmp) / "r.json"
             rp.write_text(json.dumps({"visibility": "private", "root": str(mixed), "out": f"{tmp}/g.json", "exclude": []}))
             env = {**__import__("os").environ, "PYTHONPATH": tmp}
-            res = subprocess.run([sys.executable, str(TOOL), "build", "--rules", str(rp)], capture_output=True, text=True, env=env)
+            res = subprocess.run([sys.executable, str(TOOL), "build", "--rules", str(rp)], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
             self.assertEqual(res.returncode, 0, res.stderr)
             self.assertNotIn("を飛ばした", res.stderr)
             self.assertNotIn("pip install", res.stderr)
@@ -452,7 +452,7 @@ class Rules(unittest.TestCase):
             rp = Path(tmp) / "r.json"
             rp.write_text(json.dumps({"visibility": "private", "root": str(src), "out": f"{tmp}/g.json", "exclude": []}))
             res = subprocess.run([sys.executable, str(TOOL), "impact", "--rules", str(rp), "--base", "HEAD"],
-                                 capture_output=True, text=True)
+                                 capture_output=True, text=True, encoding="utf-8", errors="replace")
             self.assertEqual(res.returncode, 0, res.stderr)
             g = json.loads(Path(f"{tmp}/g.impact.json").read_text())
             self.assertIn("変えた関数 1", res.stdout)
@@ -642,13 +642,13 @@ class Rules(unittest.TestCase):
             rp = Path(tmp) / "rules.json"
             rp.write_text(json.dumps({"visibility": "private", "root": str(HERE / "samples" / "py"), "exclude": [],
                                       "out": f"{tmp}/g.json", "overlay": str(ov)}))
-            res = subprocess.run([sys.executable, str(TOOL), "build", "--rules", str(rp)], capture_output=True, text=True)
+            res = subprocess.run([sys.executable, str(TOOL), "build", "--rules", str(rp)], capture_output=True, text=True, encoding="utf-8", errors="replace")
             self.assertEqual(res.returncode, 0, res.stderr)
             self.assertIn("行き止まり 1 件", res.stderr, "段 C は関数を持たないので行き止まり")
             self.assertIn("C", res.stderr)
             g = json.loads(Path(f"{tmp}/g.json").read_text())
             rp.write_text(json.dumps({**json.loads(rp.read_text()), "strict": True}))
-            res = subprocess.run([sys.executable, str(TOOL), "build", "--rules", str(rp)], capture_output=True, text=True)
+            res = subprocess.run([sys.executable, str(TOOL), "build", "--rules", str(rp)], capture_output=True, text=True, encoding="utf-8", errors="replace")
             self.assertEqual(res.returncode, 3, "strict なら行き止まりで失敗")
         flow = {n["id"]: n for n in next(d for d in g["diagrams"] if d["meta"]["id"] == "flow")["nodes"]}
         self.assertEqual(flow["flow/a"]["link"], "stage~a")

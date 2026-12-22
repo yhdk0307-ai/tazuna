@@ -849,7 +849,7 @@ class WithoutPptx(unittest.TestCase):
     """python-pptx が無い環境: HTML は作れる・--pptx は分かる言葉で止まる（終了コード 3）。"""
 
     def run_blocked(self, *args):
-        return subprocess.run([sys.executable, "-c", BLOCK, str(DOCS), *args], capture_output=True, text=True)
+        return subprocess.run([sys.executable, "-c", BLOCK, str(DOCS), *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
 
     def test_html_still_builds(self):
         with tempfile.TemporaryDirectory() as t:

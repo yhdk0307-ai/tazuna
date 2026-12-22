@@ -39,6 +39,29 @@ function withFocus(svg, focus) {
   return svg.replace(/(<svg[^>]*>)/, `$1<style>${sel}{stroke:#c0392b!important;stroke-width:3px!important;fill:#fdf0ee!important}</style>`);
 }
 
+// カードの表 → 表の部品（axis_table・三線表）。先頭の列の見出しを label_head、残りを列に、各行の先頭をラベルに。
+// 先頭が空の行は前の行のラベルを引き継ぐ（2026-12-22 別 PC の報告: 表が資料に移らず、論文がほぼ文だけになった）
+export function tableData(t, unlink = (x) => x, warnings = [], where = '') {
+  if (!t || !arr(t.head).length || !arr(t.rows).length) return null;
+  const cell = (x) => plain(unlink(x == null ? '' : String(x)));
+  const head = arr(t.head).map(cell);
+  if (head.length < 2) { warnings.push(`表の列が 1 つだけなので資料に移さない（${where}）`); return null; }
+  let prev = '';
+  const rows = arr(t.rows).map((r) => { const cs = arr(r).map(cell); const label = cs[0] || prev; prev = label; const cells = cs.slice(1, head.length); while (cells.length < head.length - 1) cells.push(''); return { label, cells }; });
+  return { label_head: head[0], cols: head.slice(1), rows, rules: 'three' };
+}
+
+// 書く前の形の検査（deck_model.py と同じ決まりの要点）: id が重ならない・線の両端がある・traces は根拠／要素 → スライドだけ
+export function checkShape(nodes, edges) {
+  const kind = new Map(nodes.map((n) => [n.id, n.props.kind])); const errs = [];
+  if (kind.size !== nodes.length) errs.push('id が重なっている');
+  for (const e of edges) {
+    if (!kind.has(e.from) || !kind.has(e.to)) errs.push(`${e.id}: 線の端が無い`);
+    else if (e.rel === 'traces' && (!['evidence', 'point'].includes(kind.get(e.from)) || kind.get(e.to) !== 'slide')) errs.push(`${e.id}: traces は 根拠(evidence)・要素(point) → スライド(slide) だけ（${kind.get(e.from)} → ${kind.get(e.to)}）`);
+  }
+  if (errs.length) throw new Error(`資料の形の誤り: ${errs.join(' / ')}`);
+}
+
 export async function reportToDeck(script, { base = '.', root = '.', engineDir, planDiagram, date, chapter = 'report' } = {}) {
   if (!CHAPTERS[chapter]) throw new Error(`chapter は report か paper（${chapter}）`);
   const warnings = [];
@@ -85,8 +108,11 @@ export async function reportToDeck(script, { base = '.', root = '.', engineDir, 
       const unlink = (t) => String(t ?? '').replace(/\[([^\]\n]+)\]\([^)\s]+\)/g, '$1');
       const pts = [...arr(c.show), ...arr(c.points)].map(unlink);
       const figOk = c.figure && ctx.render;
-      const sp = { kind: 'slide', layout: figOk ? 'figure_text' : ch.sec === 'results' ? 'summary' : 'message', minutes: 1 };
+      const tab = tableData(c.table, unlink, warnings, c.title);
+      const sp = { kind: 'slide', layout: figOk || tab ? 'figure_text' : ch.sec === 'results' ? 'summary' : 'message', minutes: 1 };
       if (c.lead) sp.lead = plain(unlink(c.lead)); else if (pts[0]) sp.lead = plain(pts[0]);
+      // 要点の無いカード（表だけなど）は、題か表の題から根拠を 1 つ作る（柱 → スライドの線は形の誤り・2026-12-22 別 PC の報告）
+      if (!pts.length) pts.push(plain(unlink(c.lead || (c.table && c.table.caption) || c.title)));
       const notes = [...(chapter === 'paper' ? [] : arr(c.anim).map((a) => plain(a.say))), ...arr(c.path).map((p) => `実物: ${p}`), c.text ? plain(c.text) : ''].filter(Boolean);
       if (notes.length) sp.notes = notes.join('\n');
       contains(ch.id, node(sid, c.title, sp));
@@ -95,7 +121,7 @@ export async function reportToDeck(script, { base = '.', root = '.', engineDir, 
         edges.push({ id: `f_${eid}_${sid}`, rel: 'traces', from: eid, to: sid });
         if (j > 0) contains(sid, node(`${sid}_t${j + 1}`, p, { kind: 'text', role: '内容' }));
       });
-      if (!pts.length) edges.push({ id: `f_${pid}_${sid}`, rel: 'traces', from: pid, to: sid });
+      if (tab) contains(sid, node(`tab_${k}`, (c.table && c.table.caption) || c.title, { kind: 'figure', figure_type: '表', part: 'axis_table', data: tab }));
       if (figOk) {
         const { svg, focus } = figureSvg(c.figure, ctx);
         if (svg) {
@@ -106,6 +132,7 @@ export async function reportToDeck(script, { base = '.', root = '.', engineDir, 
       }
     });
   }
+  checkShape(nodes, edges);
   const minutes = nodes.filter((x) => x.props.kind === 'slide').reduce((a, x) => a + (x.props.minutes || 0), 0);
   nodes[0].props.minutes = minutes;
   const deck = {
