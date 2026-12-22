@@ -6,7 +6,7 @@ SCAN = Path(__file__).resolve().parent.parent / "scan.py"
 
 
 def run(*args):
-    return subprocess.run([sys.executable, "-I", str(SCAN), *args], capture_output=True, text=True, cwd=tempfile.gettempdir())
+    return subprocess.run([sys.executable, "-I", str(SCAN), *args], capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=tempfile.gettempdir())
 
 
 def main():

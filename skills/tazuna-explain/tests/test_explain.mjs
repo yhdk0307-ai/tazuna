@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { check, build, planDiagram, parseReply, parseEdit, stats, logPack, mdLite } from '../bin/explain.mjs';
 import { checkReport, buildReport, treeDiagram, chartSvg, circled, cardStamps, pageRev } from '../bin/report.mjs';
-import { reportToDeck, deckDiff, genOf } from '../bin/deck.mjs';
+import { reportToDeck, deckDiff, genOf, tableData, checkShape } from '../bin/deck.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'explain-'));
 mkdirSync(join(dir, 'box', 'inner'), { recursive: true });
@@ -179,6 +179,24 @@ assert.deepEqual(rerr(rpt()), [], '良いレポートは合格');
   assert.equal(deck.project.tazuna.chapter_type, 'paper');
   assert.ok(!deck.graph.nodes.some((n) => /ここが流れ/.test(n.props.notes || '')), '論文に読み上げを入れない');
   await assert.rejects(reportToDeck(rpt(), { base: dir, root: dir, engineDir: '/nonexistent', planDiagram, chapter: 'x' }));
+}
+{ // 表のあるカード・表だけのカード → 表の部品（三線表）と根拠。形の検査を通る（2026-12-22 別 PC の報告）
+  const s = rpt();
+  s.results[0].points = ['要点'];
+  s.results[0].table = { head: ['項目', '前', '後'], rows: [['速さ', '10 秒', '2 秒'], ['', '20 秒', '3 秒'], ['[量](https://x/)', '1']], caption: '前後の比べ' };
+  s.results.push({ title: '表だけ', table: { head: ['軸', '値'], rows: [['a', '1']] } });
+  const { deck } = await reportToDeck(s, { base: dir, root: dir, engineDir: '/nonexistent', planDiagram, chapter: 'paper' });
+  const tabs = deck.graph.nodes.filter((n) => n.props.part === 'axis_table');
+  assert.equal(tabs.length, 2, '表は 2 つとも資料に移る');
+  const d = tabs[0].props.data;
+  assert.equal(d.label_head, '項目'); assert.deepEqual(d.cols, ['前', '後']); assert.equal(d.rules, 'three');
+  assert.deepEqual(d.rows.map((r) => r.label), ['速さ', '速さ', '量'], '空の先頭は前の行を引き継ぐ・リンクは外す');
+  assert.deepEqual(d.rows[2].cells, ['1', ''], '足りない升は空で埋める');
+  assert.equal(tabs[0].props.figure_type, '表'); assert.equal(tabs[0].name, '前後の比べ');
+  const ns = new Map(deck.graph.nodes.map((n) => [n.id, n.props.kind]));
+  assert.ok(deck.graph.edges.filter((e) => e.rel === 'traces').every((e) => ns.get(e.from) === 'evidence' && ns.get(e.to) === 'slide'), '柱 → スライドの線は引かない');
+  assert.equal(tableData({ head: ['一つ'], rows: [['a']] }), null, '1 列の表は移さない');
+  assert.throws(() => checkShape([{ id: 'p', props: { kind: 'pillar' } }, { id: 's', props: { kind: 'slide' } }], [{ id: 'f', rel: 'traces', from: 'p', to: 's' }]), /形の誤り/);
 }
 // カードの右上（2026-11-30 人）: 更新日時と 🔗（path・links を畳む）。変わったカードだけ日時が進み、最新に印
 {

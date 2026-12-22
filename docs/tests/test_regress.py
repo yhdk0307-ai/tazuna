@@ -89,7 +89,7 @@ class Layout(unittest.TestCase):
         present = DOCS / "examples" / "sample_talk" / "interactive" / "present.html"
         if not shutil.which("node"):
             self.skipTest("node が無いので飛ばします")
-        r = subprocess.run(["node", str(DOCS / "check_layout.mjs"), str(present), "--json"], capture_output=True, text=True)
+        r = subprocess.run(["node", str(DOCS / "check_layout.mjs"), str(present), "--json"], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode == 2:
             self.skipTest("Playwright が無いので飛ばします")
         w = json.loads(r.stdout)

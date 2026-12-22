@@ -273,7 +273,7 @@ class TestEditBrowser(Base):
         self.assertEqual(code, 0)
         out = self.deck.parent / "interactive"
         r = subprocess.run(["node", str(SMOKE), str(out / "review.html"), str(out / "present.html")],
-                           capture_output=True, text=True, timeout=180)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
         if r.returncode == 3:
             self.skipTest("Playwright が無い: " + r.stderr.strip())
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

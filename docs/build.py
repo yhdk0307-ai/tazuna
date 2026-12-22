@@ -165,11 +165,11 @@ def shoot_parts(plan, out, log):
     import tempfile
     dest = Path(tempfile.mkdtemp(prefix="tazuna_docx_"))   # 中間物は interactive/（配る場所）に置かない
     r = subprocess.run([node, str(Path(__file__).resolve().parent / "figure_shots.mjs"), str(Path(out) / "review.html"), str(dest), *ids],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
         log(f"警告: 部品の図を撮れませんでした（{(r.stderr or '').strip()[:200]}）。Word には枠と図番号だけ置きます")
         return {}
-    return {i: dest / f"{i}.png" for i in r.stdout.split() if (dest / f"{i}.png").is_file()}
+    return {i: dest / f"{i}.png" for i in (r.stdout or "").split() if (dest / f"{i}.png").is_file()}
 
 
 def write_docx(plan, deck_path, out, cfg_path, log):
@@ -534,11 +534,11 @@ def look_check(written, log):
     if not node or not present:
         return
     try:
-        r = subprocess.run([node, str(Path(__file__).with_name("check_layout.mjs")), str(present)], capture_output=True, text=True, timeout=180)
+        r = subprocess.run([node, str(Path(__file__).with_name("check_layout.mjs")), str(present)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
     except (OSError, subprocess.TimeoutExpired):
         return
     if r.returncode == 0:
-        for line in r.stdout.splitlines():
+        for line in (r.stdout or "").splitlines():
             log(line)
 
 

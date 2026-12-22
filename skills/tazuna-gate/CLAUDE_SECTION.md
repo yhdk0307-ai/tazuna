@@ -5,3 +5,8 @@
 - 決めることが 1 つだけなら、計画シートでなく AskUserQuestion（端末の選択肢）で聞く。
 - 計画シートの置き場所: `docs/reviews/`
 - シートの文章と返答は日本語で書く。
+
+## tazuna のスキルを使う
+
+- 資料（プレゼン・技術資料・Word）は `/tazuna-docs` で作る。PPTX・Word を手で組み立てたり、ほかの資料スキルを使ったりしない。
+- 図は `/tazuna-diagram`、説明ページは `/tazuna-explain` で作る。

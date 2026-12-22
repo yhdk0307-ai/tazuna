@@ -33,7 +33,7 @@ SAMPLE = HERE / "examples" / "sample_talk" / "deck.json"
 
 
 def sh(cmd, **kw):
-    return subprocess.run(cmd, check=True, capture_output=True, text=True, **kw)
+    return subprocess.run(cmd, check=True, capture_output=True, text=True, encoding="utf-8", errors="replace", **kw)
 
 
 def git_root():
@@ -54,7 +54,7 @@ def build(builder, deck, out):
     """builder（build.py）で deck を out へ作る。PPTX・Word が作れなければ HTML だけ。Word は --docx を知るビルダーだけ。"""
     out.mkdir(parents=True, exist_ok=True)
     extra = ["--docx"] if "--docx" in builder.read_text(encoding="utf-8") else []
-    r = subprocess.run([sys.executable, str(builder), str(deck), "-o", str(out), "--pptx", *extra], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, str(builder), str(deck), "-o", str(out), "--pptx", *extra], capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode not in (0, 3):
         raise SystemExit(f"regress: ビルドに失敗しました（{builder}）\n{r.stderr or r.stdout}")
 
@@ -66,7 +66,7 @@ def slide_count(present):
 def shoot(present, out):
     out.mkdir(parents=True, exist_ok=True)
     n = slide_count(present)
-    r = subprocess.run(["node", str(HERE / "regress_shot.mjs"), str(present), str(out), str(n)], capture_output=True, text=True)
+    r = subprocess.run(["node", str(HERE / "regress_shot.mjs"), str(present), str(out), str(n)], capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode:
         raise SystemExit(f"regress: 撮影に失敗しました\n{r.stderr or r.stdout}")
     return sorted(out.glob("*.png"))

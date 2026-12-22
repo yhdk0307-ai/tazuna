@@ -379,7 +379,7 @@ def _company_value(template, key):
 
 def _ja_font(ImageFont, size):
     try:
-        path = subprocess.run(["fc-match", "-f", "%{file}", ":lang=ja"], capture_output=True, text=True, timeout=10).stdout.strip()
+        path = subprocess.run(["fc-match", "-f", "%{file}", ":lang=ja"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10).stdout.strip()
         return ImageFont.truetype(path, size)
     except Exception:   # 書体が無ければ既定（日本語は出ないことがある）
         return ImageFont.load_default()
