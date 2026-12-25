@@ -104,8 +104,17 @@ const W = (r, f, v) => { mkdirSync(dirname(join(r, f)), { recursive: true }); wr
 {
   const r = repo('env'); const F = (...a) => auto(r, 'features', '--dir', H, ...a); const js = (...a) => JSON.parse(F('--json', ...a).stdout); const st = (x, id) => x.rows.find((y) => y.id === id)?.state;
   const s0 = spawnSync('node', ['.claude/skills/tazuna-auto/bin/auto.mjs', 'setup', '--dir', H, '--defaults', '--write'], { cwd: r, encoding: 'utf8' });
-  ok('環境: 立ち上げの最後に試した結果が出る（人がすることの全文は --todo）', /使える \d+・設定が要る \d+/.test(s0.stdout) && !/## 人がすること/.test(s0.stdout) && /## 人がすること/.test(auto(r, 'setup', '--dir', H, '--todo').stdout), s0.stdout.slice(-300));
+  ok('環境: 立ち上げの最後に試した結果が出る（人がすることの全文は --todo）', /使える \d+・使うときに入れる \d+・設定が要る \d+/.test(s0.stdout) && !/## 人がすること/.test(s0.stdout) && /## 人がすること/.test(auto(r, 'setup', '--dir', H, '--todo').stdout), s0.stdout.slice(-300));
   let x = js(); ok('環境: 入れていないスキルの機能は並べない・サーバー未起動は「設定が要る」', !x.rows.some((y) => y.id === 'docs') && st(x, 'dash') === 'ok' && st(x, 'server') === 'setup', JSON.stringify(x.rows.map((y) => [y.id, y.state])));
+  {
+    const { featureRows, featuresText, needFix, envHtml } = await import('../bin/features.mjs');
+    W(r, '.claude/skills/tazuna-x/SKILL.md', '# x\n'); const fs = [{ id: 'big', name: '大きな部品の機能', what: 'w', since: '1.0.0', covers: ['skill:tazuna-x'], needs: ['py:nai_buhin'], on_demand: true, note: '頼むと入れる' }, { id: 'small', name: '小さな部品の機能', what: 'w', since: '1.0.0', covers: ['skill:tazuna-x'], needs: ['py:nai_buhin'], fix: 'x' }];
+    const rows = featureRows(join(r, H), { root: r, features: fs, run: () => 'nai_buhin\n' }); const t = featuresText(rows, {});
+    ok('環境: 使うときに入れる機能は、部品が無くても直す物に数えない（ふつうの機能は数える）', rows[0].state === 'later' && rows[1].state === 'setup' && needFix(rows).length === 1 && /使うときに入れる 1・設定が要る 1/.test(t) && !/! 大きな部品/.test(t), t);
+    const h = envHtml({ rows, version: '1', rec: {}, drift: [], conf: { moved: [], hub: [], ask: false }, served: false, setup: {}, flow: null, hub: H }, String);
+    ok('環境: 画面でも「残り」に入らず、今することは無いと出る', /残り 1・そろった機能 0 \/ 1/.test(h) && /使うときに入れる 1<\/summary>[\s\S]*今することは無い/.test(h));
+    rmSync(join(r, '.claude/skills/tazuna-x'), { recursive: true });
+  }
   ok('環境: GitHub が無いのに claude.ai と答えていれば「ずれ」に出る', x.drift.some((d) => d.key === 'leads' && d.actual === 'local'), JSON.stringify(x.drift));
   auto(r, 'setup', '--dir', H, '--answer', 'leads=local'); ok('環境: 答えを実際に合わせると「ずれ」が消える', !js().drift.some((d) => d.key === 'leads'));
   W(r, `${H}/.local/serve.json`, { pid: process.pid }); F('--try'); ok('環境: サーバーが動いていれば使える', st(js(), 'server') === 'ok');

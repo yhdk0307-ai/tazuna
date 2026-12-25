@@ -2,7 +2,7 @@
 //   見る（普段）: 要る物があるかだけ。すぐ終わる
 //   試す（--try。上げた時・立ち上げた時）: 道具を一時フォルダで小さく動かす。AI は使わない
 //   試した記録は <hub>/.local/features.json（git に入れない・この PC の外へ出ない）。「使わない」は setup.json の features_off（まだ無ければ記録の off）
-//   状態: ok 使える ／ setup 設定が要る ／ broken 前は動いていたのに動かない ／ off 使わない（人が選んだ）
+//   状態: ok 使える ／ later 使うときに入れる（部品が無いのが正常。頼まれたら道具が自分で入れる） ／ setup 設定が要る ／ broken 前は動いていたのに動かない ／ off 使わない（人が選んだ）
 
 import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ import { LOCAL, loadSetup } from './setup.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const FEATURES_FILE = join(HERE, '../templates/features.json');
-export const STATES = { broken: ['✗', '壊れている'], setup: ['!', '設定が要る'], ok: ['✓', '使える'], off: ['・', '使わない'] };
+export const STATES = { broken: ['✗', '壊れている'], setup: ['!', '設定が要る'], ok: ['✓', '使える'], later: ['○', '使うときに入れる'], off: ['・', '使わない'] };
 const PY = process.platform === 'win32' ? 'python' : 'python3';
 const readJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 const posix = (p) => String(p).split('\\').join('/');
@@ -64,11 +64,12 @@ export function featureRows(dir, { root = '.', checks = {}, features = loadFeatu
   const act = list.filter((f) => !off.has(f.id));
   const miss = act.some(usesPy) ? pyMissing([...new Set(act.flatMap((f) => (f.needs || []).filter((n) => n.startsWith('py:')).map((n) => n.slice(3))))].concat('sys'), run) : new Set();
   return list.map((f) => {
-    const row = { id: f.id, group: f.group, name: f.name, what: f.what, say: f.say || '', since: f.since, optional: !!f.optional, fix: fill(f.fix || '', vars), fixNote: f.note || '', isNew: !!rec.from && newer(f.since, rec.from), why: '', tried: rec.tried[f.id]?.at || '' };
+    const row = { id: f.id, group: f.group, name: f.name, what: f.what, say: f.say || '', since: f.since, fix: fill(f.fix || '', vars), fixNote: f.note || '', isNew: !!rec.from && newer(f.since, rec.from), why: '', tried: rec.tried[f.id]?.at || '' };
     if (off.has(f.id)) return { ...row, state: 'off' };
-    const bad = [];
+    const bad = []; let part = false;
     if (usesPy(f) && miss === null) { bad.push(`${PY} が動かない`); row.fix = ''; row.fixNote = 'Python 3.9 以上を入れる'; }
-    else for (const n of f.needs || []) { const v = n.slice(n.indexOf(':') + 1); if (n.startsWith('py:') ? miss.has(v) : !existsSync(join(root, v))) bad.push(`${v} が無い`); }
+    else for (const n of f.needs || []) { const v = n.slice(n.indexOf(':') + 1); if (n.startsWith('py:') ? miss.has(v) : !existsSync(join(root, v))) { bad.push(`${v} が無い`); part = n.startsWith('py:'); } }
+    if (f.on_demand && part) return { ...row, state: 'later' };
     if (!bad.length && f.check && checks[f.check]) { const r = checks[f.check](); if (!r.ok) bad.push(r.why); else if (r.note) row.last = r.note; }
     const t = rec.tried[f.id];
     if (!bad.length && t && !t.ok) bad.push(`試したら止まった: ${t.why}`);
@@ -133,19 +134,20 @@ export function resolveConflict(dir, root, how) {
 }
 
 export const countRows = (rows) => Object.fromEntries(Object.keys(STATES).map((k) => [k, rows.filter((r) => r.state === k).length]));
-// 直す物: 入れるか選ぶだけの機能（optional）は、新しく入った時の 1 回だけ数える
-export const needFix = (rows) => rows.filter((r) => r.state === 'broken' || (r.state === 'setup' && (!r.optional || r.isNew)));
+// 直す物（「使うときに入れる」は数えない）
+export const needFix = (rows) => rows.filter((r) => r.state === 'broken' || r.state === 'setup');
 
 export function featuresText(rows, { version = '', from = '', drift = [], conf = null, gaps = [], cmd = 'auto.mjs', hub = 'tazuna/hub', all = false } = {}) {
   const D = hub === 'tazuna/hub' ? '' : ` --dir ${hub}`;
-  const n = countRows(rows); const L = [`# この環境　tazuna ${version}${from && from !== version ? `（${from} から）` : ''}`, `使える ${n.ok}・設定が要る ${n.setup}・壊れている ${n.broken}・使わない ${n.off}`];
+  const n = countRows(rows); const L = [`# この環境　tazuna ${version}${from && from !== version ? `（${from} から）` : ''}`, `使える ${n.ok}・使うときに入れる ${n.later}・設定が要る ${n.setup}・壊れている ${n.broken}・使わない ${n.off}`];
   const nw = rows.filter((r) => r.isNew); if (nw.length) L.push(`★ 新しく入った: ${nw.map((r) => r.name).join('・')}`);
   const bad = rows.filter((r) => r.state === 'broken' || r.state === 'setup').sort((a, b) => (a.state === 'broken' ? 0 : 1) - (b.state === 'broken' ? 0 : 1));
-  if (bad.length) { L.push('', '## 直す（人に見せて「直す」か「今は使わない」を選んでもらう）'); for (const r of bad) L.push(`${STATES[r.state][0]} ${r.name}　${r.why}`, `   直す: ${[r.fix, r.fixNote].filter(Boolean).join('　… ')}`, `   ${r.optional ? '入れなくてもほかは動く。' : ''}今は使わない: ${cmd} features${D} --off ${r.id}`); }
+  if (bad.length) { L.push('', '## 直す（人に見せて「直す」か「今は使わない」を選んでもらう）'); for (const r of bad) L.push(`${STATES[r.state][0]} ${r.name}　${r.why}`, `   直す: ${[r.fix, r.fixNote].filter(Boolean).join('　… ')}`, `   今は使わない: ${cmd} features${D} --off ${r.id}`); }
   if (drift.length) { L.push('', '## 答えと実際のずれ（どちらに合わせるかを人に聞く）'); for (const d of drift) L.push(`! 答え「${d.answer}」だが、${d.real}`, `   答えを実際に合わせる: ${cmd} setup${D} --answer ${d.key}=${d.actual}`, `   実際を答えに合わせる: ${d.how}`); }
   if (conf?.hub.length && conf.ask) L.push('', `## 手で直した手順書 ${conf.hub.length} 件（新しい版に置き換え、元はよけてある。人に聞く。選んだ方は次からも効く）`, ...conf.hub.map((m) => `・${m.file}　元: ${m.backup}`), `   このまま新しい版を使う: ${cmd} features${D} --edited replace`, `   自分の版へ戻す: ${cmd} features${D} --edited keep`);
   if (gaps.length) L.push('', `✗ 機能の表に無い: ${gaps.join('・')}（templates/features.json に 1 行足す）`);
   if (all) { L.push('', '## 使える'); for (const r of rows.filter((x) => x.state === 'ok')) L.push(`✓ ${r.name}　${r.what}${r.say ? `（「${r.say}」）` : ''}${r.tried ? '' : '　まだ試していない'}`); }
+  if (all) for (const r of rows.filter((x) => x.state === 'later')) L.push(`○ ${r.name}　${r.what}${r.say ? `（「${r.say}」）` : ''}　${r.fixNote}`);
   if (!bad.length && !drift.length && !(conf?.hub.length && conf.ask) && !gaps.length) L.push('✓ 直す物は無い');
   return `${L.join('\n')}\n`;
 }
@@ -157,9 +159,9 @@ export function envHtml(e, esc) {
   const copy = (label, text) => `<button type="button" data-envcopy="${esc(text)}">${esc(label)}</button>`;
   const A = `node .claude/skills/tazuna-auto/bin/auto.mjs`; const D = `--dir ${e.hub}`;
   const at = rec.at ? new Date(Date.parse(rec.at) + 9 * 3600e3).toISOString().slice(5, 16).replace('T', ' ').replace('-', '/') : '';
-  const line = (r) => `<div class="env-row ${r.state}" data-feature="${esc(r.id)}"><span class="env-st">${esc(STATES[r.state][1])}</span><div><b>${esc(r.name)}</b>${r.isNew ? ' <span class="env-new">★ 新しい</span>' : ''}<div class="meta">${esc(r.what)}${r.say ? `　「${esc(r.say)}」と言う` : ''}</div>${r.why ? `<div>${esc(r.why)}</div><div class="env-fix">${r.fix ? `<code>${esc(r.fix)}</code>` : ''}${r.fixNote ? `<div class="meta">${esc(r.fixNote)}</div>` : ''}</div>` : ''}${r.last ? `<div class="meta">${esc(r.last)}</div>` : ''}<div class="links">${r.state === 'broken' || r.state === 'setup' ? `${(r.fix ? copy('直す 1 行をコピー', r.fix) : '')}${btn('試し直す', { do: 'try', id: r.id })}${served ? btn('今は使わない', { do: 'off', id: r.id }) : copy('「今は使わない」をコピー', `${A} features ${D} --off ${r.id}`)}` : r.state === 'off' ? (served ? btn('使う', { do: 'on', id: r.id }) : copy('「使う」をコピー', `${A} features ${D} --on ${r.id}`)) : ''}</div></div></div>`;
+  const line = (r) => `<div class="env-row ${r.state}" data-feature="${esc(r.id)}"><span class="env-st">${esc(r.state === 'later' ? '使うとき' : STATES[r.state][1])}</span><div><b>${esc(r.name)}</b>${r.isNew ? ' <span class="env-new">★ 新しい</span>' : ''}<div class="meta">${esc(r.what)}${r.say ? `　「${esc(r.say)}」と言う` : ''}</div>${r.why ? `<div>${esc(r.why)}</div><div class="env-fix">${r.fix ? `<code>${esc(r.fix)}</code>` : ''}${r.fixNote ? `<div class="meta">${esc(r.fixNote)}</div>` : ''}</div>` : ''}${r.state === 'later' ? `<div class="meta">${esc(r.fixNote)}。今することは無い</div>` : ''}${r.last ? `<div class="meta">${esc(r.last)}</div>` : ''}<div class="links">${r.state === 'broken' || r.state === 'setup' ? `${(r.fix ? copy('直す 1 行をコピー', r.fix) : '')}${btn('試し直す', { do: 'try', id: r.id })}${served ? btn('今は使わない', { do: 'off', id: r.id }) : copy('「今は使わない」をコピー', `${A} features ${D} --off ${r.id}`)}` : r.state === 'off' ? (served ? btn('使う', { do: 'on', id: r.id }) : copy('「使う」をコピー', `${A} features ${D} --on ${r.id}`)) : ''}</div></div></div>`;
   const pick = (xs) => xs.map(line).join('');
-  const bad = [...rows.filter((r) => r.state === 'broken'), ...rows.filter((r) => r.state === 'setup')]; const act = rows.filter((r) => r.state !== 'off');
+  const bad = [...rows.filter((r) => r.state === 'broken'), ...rows.filter((r) => r.state === 'setup')]; const act = rows.filter((r) => r.state !== 'off' && r.state !== 'later');
   const box = (t, inner, open = false) => (inner ? `<details class="more"${open ? ' open' : ''}><summary>${esc(t)}</summary>${inner}</details>` : '');
   const optOf = (d) => (flow?.states || []).find((s) => s.id === d.key)?.options.find((x) => x.id === d.actual)?.label.replace(/（.*$/, '') || d.actual;
   const driftHtml = drift.map((d) => `<div class="env-row setup"><span class="env-st">ずれ</span><div><b>${esc(d.answer)}</b>（立ち上げの答え）<div>${esc(d.real)}</div><div class="links">${served ? btn(`答えを「${optOf(d)}」に変える`, { do: 'answer', id: d.key, value: d.actual }) : copy('「答えを実際に合わせる」をコピー', `${A} setup ${D} --answer ${d.key}=${d.actual}`)}</div><div class="meta">答えのままにするなら: ${esc(d.how)}</div></div></div>`).join('');
@@ -168,10 +170,10 @@ export function envHtml(e, esc) {
   const up = e.upgrade; const nw = rows.filter((r) => r.isNew);
   return `<style>.env-row{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line,#ddd);align-items:flex-start}.env-row>div{flex:1;min-width:0}.env-st{flex:0 0 5.6em;font-size:12px;text-align:center;border:1px solid currentColor;border-radius:4px;padding:2px 0;opacity:.6}.env-row.broken .env-st{color:var(--red,#b3261e);opacity:1;font-weight:700}.env-row.setup .env-st{opacity:1;font-weight:700}.env-fix code{display:block;overflow-wrap:anywhere;white-space:pre-wrap;margin:4px 0}.env-new{font-size:12px;opacity:.8}.env-n{display:flex;flex-wrap:wrap;gap:6px 18px;margin:6px 0}.env-n b{font-size:22px}.env-ans{padding:6px 0}.env-ans select{font:inherit;font-size:14px;max-width:100%;width:560px}.env-row .links{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.env-row .links button,.env-top2 button{font-size:13px;padding:5px 10px;min-height:32px;margin:0;background:transparent;color:inherit;border:1px solid currentColor;border-radius:4px}</style>
 <div class="row env-top2"><div class="meta">tazuna ${esc(version)}${up?.from && up.from !== version ? `（${esc(up.from)} から上げた）` : ''}　${at ? `最後に試した ${esc(at)}` : 'まだ試していない'}　${served ? btn('全部試し直す（1〜2 分）', { do: 'try' }) : copy('「全部試し直す」をコピー', `${A} features ${D} --try`)}</div>
-<div class="env-n"><span>使える <b>${n.ok}</b></span><span>設定が要る <b>${n.setup}</b></span><span>壊れている <b>${n.broken}</b></span><span>使わない <b>${n.off}</b></span></div>
+<div class="env-n"><span>使える <b>${n.ok}</b></span><span>使うときに入れる <b>${n.later}</b></span><span>設定が要る <b>${n.setup}</b></span><span>壊れている <b>${n.broken}</b></span><span>使わない <b>${n.off}</b></span></div>
 ${nw.length ? `<div>★ 今回新しく入った ${nw.length} 件: ${nw.map((r) => esc(r.name)).join('・')}</div>` : ''}<div class="said" data-envsaid></div></div>
 <div class="row"><div class="sec-title">直す・選ぶ（残り ${bad.length + drift.length + (conf.hub.length && conf.ask ? 1 : 0)}・そろった機能 ${n.ok} / ${act.length}）</div>${driftHtml}${confHtml}${pick(bad) || (drift.length || confHtml ? '' : '<div class="row none">直す物は無い。</div>')}
-${box(`使える ${n.ok}`, pick(rows.filter((r) => r.state === 'ok')))}${box(`使わない ${n.off}`, pick(rows.filter((r) => r.state === 'off')))}${box('この環境の設定（選び直す）', ans ? `${ans}${served ? '' : `<div class="meta">選び直しは <code>${esc(`${A} setup ${D} --answer <名前>=<値>`)}</code></div>`}` : '')}
+${box(`使える ${n.ok}`, pick(rows.filter((r) => r.state === 'ok')))}${box(`使うときに入れる ${n.later}`, pick(rows.filter((r) => r.state === 'later')))}${box(`使わない ${n.off}`, pick(rows.filter((r) => r.state === 'off')))}${box('この環境の設定（選び直す）', ans ? `${ans}${served ? '' : `<div class="meta">選び直しは <code>${esc(`${A} setup ${D} --answer <名前>=<値>`)}</code></div>`}` : '')}
 <div class="meta">この画面の中身はこの環境の中だけで作る。外へは送らない</div></div>
 <script>(function(){var said=function(m){var s=document.querySelector('[data-envsaid]');if(s){s.textContent=m;}};var send=function(b){said('動かしています…（1〜2 分かかることがあります）');[].forEach.call(document.querySelectorAll('[data-env],[data-envans]'),function(x){x.disabled=true;});fetch('/api/env',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}).then(function(r){return r.json();}).then(function(r){if(r.ok){location.hash='env';location.reload();}else{said('止まった: '+(r.error||''));[].forEach.call(document.querySelectorAll('[data-env],[data-envans]'),function(x){x.disabled=false;});}},function(){said('サーバーに届かない。');});};
 document.addEventListener('click',function(ev){var t=ev.target.closest&&ev.target.closest('[data-env],[data-envcopy]');if(!t)return;if(t.hasAttribute('data-env'))return send(JSON.parse(t.getAttribute('data-env')));var x=t.getAttribute('data-envcopy');var done=function(){said('コピーした: '+x);};if(navigator.clipboard)navigator.clipboard.writeText(x).then(done,function(){said(x);});else said(x);});

@@ -19,7 +19,7 @@ python3 find_formula.py <設定.json> --reuse            # 基準だけ変えて
 python3 tests/test_find_formula.py                     # 検査（PySR 無しで動く）
 ```
 
-初回だけ PySR と Julia が入る（合計 約 2.3GB・約 5 分。ネットワークは PyPI と `julialang-s3.julialang.org`・`pkg.julialang.org` に届くこと）。
+初回だけ PySR と Julia が入る（合計 約 2.3GB・約 5 分。ネットワークは PyPI と `julialang-s3.julialang.org`・`pkg.julialang.org` に届くこと）。OS が管理する Python（`pip install` を断る Ubuntu など）では、`~/.cache/tazuna/formula` に専用の入れ場所を作って動かす。
 
 ## 設定（JSON 1 枚）
 
