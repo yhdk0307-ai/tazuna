@@ -313,7 +313,7 @@
     "W_SCRIPT_TIME": "要対応",
     "W_TREE_DRIFT": "確認",
     "W_CAPTION_DUP": "確認", "W_CAPTION_ROLE": "確認", "W_FORM_KIND": "確認", "W_MARK_FIGURE": "確認",
-    "W_HUMAN_CHANGED": "確認",
+    "W_HUMAN_CHANGED": "確認", "W_CARD_CHANGED": "要対応", "W_CARD_MISSING": "要対応", "W_CARD_OLD": "確認", "W_CARD_SOURCE": "確認", "W_CARD_UNSEEN": "参考", "W_CARD_MEMO": "参考",
     "W_EMPTY_BULLET": "確認",
     "W_WORDING": "確認",
     "W_TITLE_PAREN": "確認",

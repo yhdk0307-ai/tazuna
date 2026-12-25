@@ -133,6 +133,18 @@ ok('上げる: --parts で減らしても、前に入れた部品（skills）も
 ok('上げる: 手で変えたファイルで止まらず、よけてから置き換える', read(REPO5, 'tools/tazuna/engine/b.js') !== 'b-mine5\n' && read(REPO5, 'tools/tazuna/.upgrade-backup/1.1.0/tools/tazuna/engine/b.js') === 'b-mine5\n' && /よけてから置き換えました/.test(r.stdout), r.stdout);
 ok('上げる: tazuna-auto が無ければ立ち上げの書き直しは飛ばすと言う', /立ち上げの書き直しは飛ばしました/.test(r.stdout), r.stdout);
 
+// 9. パッケージの道具のフォルダは全部入る（modeling・ops-local の入れ忘れで、配った先のスキルが動かなかった・v1.89.0）／上げた記録
+write(PKG, 'modeling/find_formula.py', 'm\n'); write(PKG, 'security/scan.py', 's\n'); write(PKG, 'ui/shell.css', 'u\n'); write(PKG, 'VERSION', '1.2.0\n');
+r = run5('--upgrade');
+ok('上げる: modeling・security・ui も入る', ['modeling/find_formula.py', 'security/scan.py', 'ui/shell.css'].every((f) => existsSync(join(REPO5, 'tools/tazuna', f))), r.stdout);
+ok('上げる: 全ファイルの一覧は出さず、--list で出す', !/\+ tools\/tazuna\/modeling/.test(r.stdout) && /--list/.test(r.stdout), r.stdout);
+{
+  const { noteUpgrade } = await import(INSTALL);
+  write(REPO5, 'tools/tazuna/.upgrade-backup/1.3.0/a.md', 'x\n'); noteUpgrade(REPO5, 'tazuna/hub', '1.2.0', '1.3.0'); noteUpgrade(REPO5, 'tazuna/hub', '1.3.0', '1.3.0');
+  const up = JSON.parse(read(REPO5, 'tazuna/hub/.local/upgrade.json'));
+  ok('上げた記録: 入れ直しても「どの版から」を残し、よけたファイルを並べる・git に入れない', up.from === '1.2.0' && up.moved[0].file === 'a.md' && read(REPO5, 'tazuna/hub/.local/.gitignore') === '*\n', JSON.stringify(up));
+}
+
 // 融合の段: 立ち上げ・更新の最後に、会社のテンプレートがあれば fuse.py check を回す（2026-12-19）
 {
   const { fuseTemplate, fuseCheck } = await import('../package/install.mjs');

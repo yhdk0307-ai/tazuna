@@ -1,7 +1,7 @@
 {
   "_comment": "tazuna の公開パッケージに入れるものの明示リスト（export.mjs が読む）。ファイルは 1 件ずつ、フォルダは拾う名前（拡張子まで）と除外を明示する。** や拡張子なしの * は書けない。ここに無いものは公開リポジトリへ出ない。",
   "name": "tazuna",
-  "version": "1.81.0",
+  "version": "1.89.2",
   "license": { "from": "tools/tazuna/package/LICENSE", "to": "LICENSE" },
   "entries": [
     { "from": "tools/tazuna/package/README.md", "to": "README.md" },
@@ -117,6 +117,18 @@
     { "from": ".claude/skills/tazuna-docs/IMAGE_PROMPTS.md", "to": "skills/tazuna-docs/IMAGE_PROMPTS.md" },
     { "from": ".claude/skills/tazuna-docs/RESEARCH.md", "to": "skills/tazuna-docs/RESEARCH.md" },
     { "from": ".claude/skills/tazuna-docs/PROCESS.md", "to": "skills/tazuna-docs/PROCESS.md" },
+    { "from": ".claude/skills/tazuna-docs/RULES.md", "to": "skills/tazuna-docs/RULES.md" },
+    { "from": ".claude/skills/tazuna-docs/FUSION.md", "to": "skills/tazuna-docs/FUSION.md" },
+    {
+      "from": ".claude/skills/tazuna-docs/colorfigures", "to": "skills/tazuna-docs/colorfigures",
+      "include": ["GUIDE.md", "README.md", "NOTICE.md", "LICENSE", "assets/core.js", "assets/examples/*.html", "scripts/build.py"],
+      "exclude": []
+    },
+    {
+      "from": ".claude/skills/tazuna-consult-check", "to": "skills/tazuna-consult-check",
+      "include": ["SKILL.md", "SOURCES.md"],
+      "exclude": []
+    },
     {
       "from": ".claude/skills/tazuna-docs/patterns", "to": "skills/tazuna-docs/patterns",
       "include": ["patterns.json", "index.html", "template.html", "build.py"],
@@ -146,7 +158,7 @@
     },
     {
       "from": ".claude/skills/tazuna-auto", "to": "skills/tazuna-auto",
-      "include": ["SKILL.md", "bin/*.mjs", "bin/*.sh", "roles/*.md", "room/*.html", "room/*.md", "room/*.json", "templates/*.yaml", "templates/*.json", "templates/*.js", "templates/*.sh", "templates/receiver/*.md", "templates/receiver/*.json", "templates/receiver/functions/api/*.js", "templates/ops/*.md", "templates/mail/*.md", "templates/ideas/*.md", "templates/e2e/*.md", "templates/secretary/*.md", "tests/*.mjs"],
+      "include": ["SKILL.md", "bin/*.mjs", "bin/*.sh", "roles/*.md", "room/*.html", "room/*.md", "room/*.json", "templates/*.yaml", "templates/*.yml", "templates/*.json", "templates/*.js", "templates/*.sh", "templates/receiver/*.md", "templates/receiver/*.json", "templates/receiver/functions/api/*.js", "templates/ops/*.md", "templates/ops-local/*.md", "templates/ops-local/_skip.txt", "templates/mail/*.md", "templates/ideas/*.md", "templates/e2e/*.md", "templates/secretary/*.md", "tests/*.mjs"],
       "exclude": []
     },
 
@@ -155,6 +167,11 @@
     { "from": "tools/tazuna/tests/test_export.mjs", "to": "export/tests/test_export.mjs" },
     { "from": "tools/tazuna/tests/test_install.mjs", "to": "export/tests/test_install.mjs" }
   ],
+  "complete": {
+    "_comment": "ここに書いたフォルダの中のファイルは、entries に載せるか、except に理由つきで書く。どちらにも無ければ書き出しを止める（配り忘れを防ぐ）。roots の末尾の * は名前の頭が同じフォルダ全部",
+    "roots": [".claude/skills/tazuna-*", "tools/tazuna/modeling", "tools/tazuna/security", "tools/tazuna/repo-map", "tools/tazuna/ui"],
+    "except": []
+  },
   "rewrites": [
     {
       "why": "開発元では図エンジンを tools/diagram_engine/ に置いているが、配った先では tools/tazuna/engine/ になる。人が読む手順（cd・cp・URL）だけを直す。src/ と生成物の index.html は書き換えない（コメントの中の経緯で、手順ではないため）",

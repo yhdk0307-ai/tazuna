@@ -1,0 +1,36 @@
+{
+  "_comment": "機能の表（正本・1 機能 1 行）。auto.mjs features が読み、「使える・設定が要る・壊れている・使わない」を出す。機能を足す PR はここに 1 行足す（スキルや道具のフォルダを受け持つ行が無いと検査で止まる）。name は人が読む名前、what は何ができるか 1 行、since は入った版、covers は受け持つスキルと道具のフォルダ。needs は要る物（py:<モジュール> / file:<パス>）、fix は足りないときに貼れば動く 1 行、note はその説明。try は小さく動かす命令（順に全部・AI は使わない・一時フォルダにだけ書く）、want は出来ているはずのファイル、deny は出力にあったら失敗とみなす語。check は運用の点検の名前（bin/features.mjs へ auto.mjs が渡す）。when は立ち上げの答えの条件。optional は無くても困らない機能（入れるか選ぶ）。{node}{py}{auto}{engine}{hub}{tmp} は置き換わる",
+  "features": [
+    { "id": "docs", "group": "作る", "name": "資料（発表・確認・一覧の画面）", "what": "構成ツリーから発表資料を作る", "say": "資料を作りたい", "since": "0.2.0", "covers": ["skill:tazuna-docs", "tool:docs", "tool:ui"],
+      "try": [["{py}", "tools/tazuna/docs/build.py", "tools/tazuna/docs/examples/sample_talk/deck.json", "-o", "{tmp}/talk"]], "want": ["talk/present.html"], "note": "パッケージの install.mjs --upgrade で入れ直す" },
+    { "id": "pptx", "group": "作る", "name": "資料の PowerPoint 出力", "what": "会社のテンプレートへ流し込む", "say": "PPTX にして", "since": "0.2.0", "covers": ["skill:tazuna-docs"], "needs": ["py:pptx"],
+      "try": [["{py}", "tools/tazuna/docs/build.py", "tools/tazuna/docs/examples/sample_talk/deck.json", "-o", "{tmp}/pptx", "--pptx"]], "want": ["pptx/deck.pptx"], "fix": "{py} -m pip install python-pptx" },
+    { "id": "word", "group": "作る", "name": "論文の画面と Word 出力", "what": "論文調の 1 枚と .docx を作る", "say": "論文にして", "since": "1.0.0", "covers": ["skill:tazuna-docs"], "needs": ["py:docx"],
+      "try": [["{py}", "tools/tazuna/docs/build.py", "tools/tazuna/docs/examples/sample_paper/deck.json", "-o", "{tmp}/paper", "--docx"]], "want": ["paper/deck.docx"], "fix": "{py} -m pip install python-docx" },
+    { "id": "diagram", "group": "作る", "name": "図（構成図・フロー・シーケンス）", "what": "図を作り、画面で直し、絵に書き出す", "say": "図にして", "since": "1.0.0", "covers": ["skill:tazuna-diagram", "tool:engine"],
+      "try": [["{node}", "{engine}/bin/svg.mjs", "{engine}/examples/drilldown_project.json", "-o", "{tmp}/d.svg"]], "want": ["d.svg"], "note": "パッケージの install.mjs --upgrade で入れ直す" },
+    { "id": "explain", "group": "作る", "name": "説明ページ・常駐レポート", "what": "短い時間で分かる説明を 1 枚にする", "say": "説明して", "since": "1.0.0", "covers": ["skill:tazuna-explain"],
+      "try": [["{node}", ".claude/skills/tazuna-explain/bin/explain.mjs", "init", "{tmp}/ex"], ["{node}", ".claude/skills/tazuna-explain/bin/explain.mjs", "build", "{tmp}/ex/explain.json", "--root", ".", "--out", "{tmp}/exo"]], "want": ["exo/index.html"], "deny": "図エンジン.*見つからない", "note": "パッケージの install.mjs --upgrade で入れ直す（図エンジンも要る）" },
+    { "id": "gate", "group": "作る", "name": "計画シート（作る前の確認）", "what": "案を 1 枚で見せて、選んでもらってから作る", "say": "計画を見せて", "since": "0.3.1", "covers": ["skill:tazuna-gate"],
+      "try": [["{node}", ".claude/skills/tazuna-gate/bin/build.mjs", ".claude/skills/tazuna-gate/examples/sample.json", "-o", "{tmp}/s.html"]], "want": ["s.html"], "note": "パッケージの install.mjs --upgrade で入れ直す" },
+    { "id": "repo-map", "group": "調べる", "name": "リポジトリの構造図", "what": "フォルダとファイルのつながりを図にする", "say": "このリポジトリの構造図を作って", "since": "0.2.0", "covers": ["skill:tazuna-repo-map", "tool:repo-map"],
+      "try": [["{node}", "{engine}/bin/extract.mjs", "tools/tazuna/ui", "--out", "{tmp}/g.json"]], "want": ["g.json"], "note": "パッケージの install.mjs --upgrade で入れ直す" },
+    { "id": "code-map", "group": "調べる", "name": "コードの中身の図", "what": "呼び出しと計算の流れを図にする", "say": "このコードの中身を図にして", "since": "0.3.0", "covers": ["skill:tazuna-code-map", "tool:code-map"],
+      "try": [["{py}", "tools/tazuna/code-map/code_map.py", "langs"]], "note": "Python 3.9 以上を入れる" },
+    { "id": "security", "group": "調べる", "name": "安全の検査", "what": "有害なコードや隠れた指示を探す", "say": "このスキルは安全？", "since": "1.79.0", "covers": ["skill:tazuna-security", "tool:security"],
+      "try": [["{py}", "tools/tazuna/security/scan.py", "tools/tazuna/ui", "--format", "json", "--fail-on", "NONE"]], "note": "パッケージの install.mjs --upgrade で入れ直す" },
+    { "id": "wording", "group": "調べる", "name": "言葉の検査", "what": "言い換え表で日本語を確かめる", "say": "言葉を直して", "since": "1.11.0", "covers": ["skill:tazuna-wording"],
+      "try": [["{node}", ".claude/skills/tazuna-wording/bin/wording.mjs", "check", "tools/tazuna/README.md"]], "note": "パッケージの install.mjs --upgrade で入れ直す" },
+    { "id": "consult", "group": "調べる", "name": "資料の採点", "what": "提言の資料を 35 項目・100 点で採点する", "say": "この資料は出せるか", "since": "1.89.0", "covers": ["skill:tazuna-consult-check"], "note": "パッケージの install.mjs --upgrade で入れ直す" },
+    { "id": "modeling", "group": "調べる", "name": "物理モデル作り", "what": "試験データに合わせて式と係数を決める", "say": "モデルを組んで", "since": "1.0.0", "covers": ["skill:tazuna-modeling", "tool:modeling"], "needs": ["file:tools/tazuna/modeling/find_formula.py"], "note": "パッケージの install.mjs --upgrade で入れ直す" },
+    { "id": "formula", "group": "調べる", "name": "データから式を探す", "what": "表のデータに合う短い式を探す", "say": "このデータの式を探して", "since": "1.64.0", "covers": ["skill:tazuna-modeling"], "needs": ["py:pysr"], "optional": true, "fix": "{py} -m pip install pysr", "note": "約 2.3 GB・初回は 5 分ほど" },
+
+    { "id": "dash", "group": "回す", "name": "ダッシュボード", "what": "人の番・案件・この環境を 1 画面で見る", "since": "1.0.0", "covers": ["skill:tazuna-auto"], "when": { "use": ["auto"] },
+      "try": [["{node}", "{auto}", "room", "--dir", "{hub}", "--out", "{tmp}/room/index.html"]], "want": ["room/index.html"], "fix": "{node} {auto} room --dir {hub}", "note": "出た誤りの行を直す" },
+    { "id": "server", "group": "回す", "name": "手元のサーバーとボタン", "what": "画面のボタンを押すとその場で届く", "since": "1.1.0", "covers": ["skill:tazuna-auto"], "when": { "use": ["auto"], "dashboard": ["local", "workstation"] }, "check": "server", "fix": "{node} {auto} serve-autostart --dir {hub}", "note": "出てくる登録の 1 行を 1 回回す" },
+    { "id": "duty", "group": "回す", "name": "当番（答えを拾う見回り）", "what": "決まった時刻に答えと止まりを見る", "since": "1.0.0", "covers": ["skill:tazuna-auto"], "when": { "use": ["auto"] }, "check": "duty", "fix": "{node} {auto} setup --dir {hub} --todo", "note": "出てくる定期実行を入れる" },
+    { "id": "wake", "group": "回す", "name": "担当を起こす", "what": "答えや依頼が来たら担当をすぐ起こす", "since": "1.17.0", "covers": ["skill:tazuna-auto"], "when": { "use": ["auto"] }, "check": "wake", "fix": "{node} {auto} setup --dir {hub} --todo", "note": "「起こし方」の行のとおりに入れる" },
+    { "id": "secretary", "group": "回す", "name": "秘書の台帳", "what": "いまの状況を秘書が読める 1 枚にする", "since": "1.2.7", "covers": ["skill:tazuna-auto"], "when": { "use": ["auto"], "secretary": ["duet", "chat", "file"] }, "check": "secretary", "fix": "{node} {auto} setup --dir {hub} --todo", "note": "「秘書」の行のとおりに入れる" },
+    { "id": "rules", "group": "回す", "name": "手順書と決まり", "what": "手順書が今の道具と合っているか", "since": "1.31.0", "covers": ["skill:tazuna-auto"], "when": { "use": ["auto"] }, "check": "rules", "fix": "{node} {auto} upgrade-check --dir {hub}", "note": "出てくる ✗ の行を直す" }
+  ]
+}

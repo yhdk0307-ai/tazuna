@@ -16,7 +16,7 @@
       "role": "hub-duty",
       "cron": "56 * * * *",
       "prompt": "ops/hub-duty.md",
-      "what": "人の答えを拾って担当の印を付け、押したボタンのカードを決め、止まりを数え、main が変わっていれば配信する（決まった処理はスクリプト。AI は PR のマージだけ）",
+      "what": "人の答えを拾って担当の印を付け、押したボタンのカードを決め、止まりを数え、main が変わっていれば配信する（決まった処理はスクリプト。AI は PR のマージだけ）。1 日 1 回、朝の回で token-collect（料金と文脈の大きさ・自動ブレーキ）も行う",
       "seen": "patrol",
       "max_gap_h": 5
     },
@@ -29,7 +29,7 @@
       "role": "morning",
       "cron": "CRON_TZ=Asia/Tokyo 30 6 * * *",
       "prompt": "ops/morning.md",
-      "what": "朝 1 回: token-collect（料金と文脈の大きさ・自動ブレーキ）と ops-check（宣言と実際の差・定期実行の点検 auto.mjs triggers）を続けて行う",
+      "what": "朝 1 回: ops-check（宣言と実際の差・定期実行の点検 auto.mjs triggers）を行う",
       "seen": "thread:ops-check",
       "max_gap_h": 30
     },

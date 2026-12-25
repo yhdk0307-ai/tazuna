@@ -6,6 +6,7 @@
 - `node .claude/skills/tazuna-auto/bin/auto.mjs inbox-run <P> --dir tazuna/hub` … 取り込み・`inbox <P> --mark`（読んだ印の PR は道具がマージ）。渡す道具が無い回は `--no-hand` を足す
 - 出力の「→ 必ず渡す」「→ 頼んだスレッド」を `message_thread`／`message_coordinator` で渡す（無ければ ★ の 1 行を post_message）
 - `node .claude/skills/tazuna-auto/bin/auto.mjs inbox-run <P> --handed <渡した mail…> --dir tazuna/hub` … 渡した印の PR を作り mail-close が 0 ならマージ
+- **回の終わり方**（2026-12-25 P1 の提案）: 受け取り箱の回に人の作業は無い。★ の 1 行を書くときは `post_message` の `update_type` を `result` にする（`needs_you`・`ready` にしない。人が見て意味の分からない「対応待ち」がたまる）。最後に `set_thread_resolved`（`resolved: true`）で自分のスレッドを閉じ、`no_reply_needed` で終える。閉じても次の起動・伝言は届く（`inbox-run` の出力の最後にも出る）。
 - 返事を置いた・依頼を片づけたときだけ、下の 4〜6 を読む。中身を読むのはその mail だけ
 
 1. `node .claude/skills/tazuna-auto/bin/auto.mjs sync main review-replies; git checkout --detach origin/main`（**`git fetch origin main review-replies` と手で打たない**。新しいコンテナでは 2GB 超を取りに行き 10 分以上止まる・2026-12-08。`sync` は 90 秒で打ち切ってやり直し、まだ無いブランチは中身抜きで取る。✗ が出ても止めずに手元の版で 2. へ進む。道具が古くて `sync` が無いときだけ `timeout 120 git fetch -q --filter=blob:none origin main review-replies`）

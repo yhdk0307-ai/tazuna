@@ -16,6 +16,7 @@ import html
 import re
 from pathlib import Path
 
+import card_refs
 import deck_model
 import math_linear
 import fresh_eye
@@ -833,6 +834,18 @@ def _source_line(plan):
     return f'<p class="tz-source" style="margin:.2em 0 1em;font-size:12px;color:var(--muted)">元: 説明ページ {esc(src.get("id") or src["explain"])}{when}</p>'
 
 
+def _cards(plan, *nodes):
+    """元のカード（props.cards）の「元 ▸ カードの題」。同じカードは 1 回だけ。元のカードを持たない資料では空（HTML を変えない）。"""
+    by = plan.get("cards") or {}
+    items, seen = [], set()
+    for n in nodes:
+        for it in by.get(n["id"], []):
+            if it["ref"] not in seen:
+                seen.add(it["ref"])
+                items.append(it)
+    return card_refs.links_html(items, esc)
+
+
 def _warn_groups(plan):
     """警告を優先度（要対応 / 確認 / 参考）ごとの見出し付きの一覧にする。"""
     out = []
@@ -907,7 +920,7 @@ def build_review(plan, theme, deck_path=None):
         use = (" ".join(f'<a href="#s{n}">{n}</a>' for n in uses)) if uses else "未使用"
         prop = p_(e).get("proposal")
         line = (('<span class="tag">提案</span><span class="prop">' if prop else "<span>")
-                + f'{rich(e.get("name"))}</span><span class="use">→ {use}</span>')
+                + f'{rich(e.get("name"))}</span><span class="use">→ {use}</span>' + _cards(plan, e))
         kids = plan["tree"].get("points", {}).get(e["id"])
         if not kids:
             out.append(f'<li data-id="{esc(e["id"])}">{line}</li>')
@@ -924,7 +937,7 @@ def build_review(plan, theme, deck_path=None):
         for pl in t["pillars"]:
             pn = pl["node"]
             cls = "pillar prop" if p_(pn).get("proposal") else "pillar"
-            out.append(f'<li><span class="{cls}" data-id="{esc(pn["id"])}">{rich(pn.get("name"))}</span><ul>')
+            out.append(f'<li><span class="{cls}" data-id="{esc(pn["id"])}">{rich(pn.get("name"))}</span>{_cards(plan, pn)}<ul>')
             for e in pl["evidence"]:
                 tree_leaf(e)
             out.append("</ul></li>")
@@ -935,6 +948,7 @@ def build_review(plan, theme, deck_path=None):
     for w in plan["warnings"]:
         if w["slide"]:
             by_slide.setdefault(w["slide"], []).append(w)
+    ch_done = set()
     for s in plan["slides"]:
         n, p = s["node"], p_(s["node"])
         lay = s["layout"]
@@ -953,6 +967,9 @@ def build_review(plan, theme, deck_path=None):
             '<div class="notes"><span class="lbl">ノート（話す原稿）</span><p class="none">なし</p></div>'
         apx = [a for a in plan["appendix"] if a["source"] is s]
         apx_html = (f'<p class="rv-meta">低い役割 {len(apx[0]["items"])} 件 → 予備 {esc(apx[0]["no"])}</p>') if apx else ""
+        first = s["chapter"]["id"] not in ch_done   # 章の元のカードは、その章の最初のスライドにだけ出す
+        ch_done.add(s["chapter"]["id"])
+        fr += _cards(plan, *([s["chapter"]] if first else []), n, *s["body"], *s["figures"], *s["notes"], *s["appendix_items"])   # 元のカード（章・スライド・文・図のぶんをまとめて）
         out.append(f'<article class="rv" id="s{s["no"]}" data-id="{esc(n["id"])}"><div class="frame">{slide_html(s, plan, total)}</div>'
                    f'<div class="rv-side">{meta}{warn}{fr}{notes_html}{apx_html}</div></article>')
     if plan["appendix"]:
@@ -966,7 +983,7 @@ def build_review(plan, theme, deck_path=None):
     out.append(page_edit.data_script(plan, deck_path))
     if plan.get("tool_link"):   # 手描きメモ（スライドの枠つき・保存先はこのスライド）
         out.append(page_edit.memo_tag(plan["tool_link"], f"page:{deck_path or 'deck.json'}", "slide"))
-    return _page(f'{deck.get("name", "")}（確認）', theme, NAV_CSS + REVIEW_CSS + page_edit.EDIT_CSS + fresh_eye.FRESH_CSS, "\n".join(out),
+    return _page(f'{deck.get("name", "")}（確認）', theme, NAV_CSS + REVIEW_CSS + (card_refs.CARDS_CSS if plan.get("cards") else "") + page_edit.EDIT_CSS + fresh_eye.FRESH_CSS, "\n".join(out),
                  page_edit.EDIT_JS + fresh_eye.FRESH_JS)
 
 

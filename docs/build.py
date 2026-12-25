@@ -31,6 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import apply_feedback  # noqa: E402
+import card_refs  # noqa: E402
 import deck_model  # noqa: E402
 import deck_views  # noqa: E402
 import render_html  # noqa: E402
@@ -334,7 +335,7 @@ def log_warnings(plan, log):
 
 def build(deck_path, out_dir=None, config="auto", sync_views=False, check_only=False, log=print,
           pptx=False, template=None, final=False, tool_link=None, back_link=None, back_label=None, docx=False, handout=False, set_path=None,
-          fuse=None):
+          fuse=None, mark_cards=None):
     """ビルドの本体（テストからも呼ぶ）。戻り値 (終了コード, plan or None, 書いたファイルの一覧)。
     pptx=True で deck.pptx も書く。template はテンプレートのパス（環境変数・設定の pptx_template より優先）。
     fuse は融合の設定（dict。fuse.py の見本が渡す）。None ならテンプレートの隣の <名前>.fuse.json を探す。
@@ -359,6 +360,26 @@ def build(deck_path, out_dir=None, config="auto", sync_views=False, check_only=F
         log(f"図を作り直しました: {deck_path}（logic_tree / storyboard）")
         notes = [n for n in notes if "diagrams" not in n]
     plan = deck_model.plan(raw, typedef)
+    out = Path(out_dir) if out_dir else deck_path.parent / "interactive"
+    if card_refs.has_refs(raw):   # 元のカード（props.cards）: 常駐レポートの索引 cards.json を読み、「元 ▸」と「元が変わった」を出す
+        import case_set
+        sp0 = case_set.find(deck_path, set_path)
+        if mark_cards is not None and not check_only:   # いまのカードを資料に写し終えた印（cards_seen）を付ける
+            n_marked = card_refs.mark(raw, out, sp0, set(mark_cards) or None)
+            deck_path.write_text(json.dumps(raw, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            log(f"元のカードの印を付けました: {n_marked} 件（{deck_path}）")
+        plan["cards"], cw = card_refs.resolve(raw, out, sp0)
+        nodes = plan["model"].nodes
+
+        def slide_id(nid):
+            while nid is not None and deck_model.kind_of(nodes[nid]) != "slide":
+                nid = plan["model"].parent.get(nid)
+            return nid
+        for code, nid, msg in cw:
+            plan["warnings"].append({"code": code, "id": nid, "slide": slide_id(nid), "msg": msg, "level": deck_model.warning_level(typedef, code)})
+        plan["warnings"].sort(key=lambda w: deck_model.LEVELS.index(w["level"]) if w["level"] in deck_model.LEVELS else len(deck_model.LEVELS))
+    elif mark_cards is not None:
+        log("元のカード（props.cards）を持つ箱がありません。印は付けていません")
     for n in notes:
         log(f"注意: {n}")
     log_warnings(plan, log)
@@ -375,7 +396,6 @@ def build(deck_path, out_dir=None, config="auto", sync_views=False, check_only=F
     theme = load_theme(cfg_path, cfg_notes, typedef.get("theme"))
     for n in cfg_notes:
         log(f"注意: {n}")
-    out = Path(out_dir) if out_dir else deck_path.parent / "interactive"
     out.mkdir(parents=True, exist_ok=True)
     written = []
     plan["figure_images"] = copy_figure_images(plan, deck_path.parent, out)
@@ -461,6 +481,7 @@ def main(argv=None):
     ap.add_argument("--back-label", metavar="名前", help="戻り先の名前（既定: 戻る）")
     ap.add_argument("--tool-link", metavar="URL", help="各ビューに「図ツール」のリンクを付ける（配信先で deck.json を図ツールで開く URL。各ビューからの相対でよい）")
     ap.add_argument("--set", metavar="SET_JSON", help="案件のセット（set.json）。省くと deck.json と同じフォルダか 1 つ上の set.json を使う（SET.md）")
+    ap.add_argument("--mark-cards", nargs="*", metavar="箱の id", help="元のカード（props.cards）を資料に写し終えた印を付ける（いまのカードのハッシュを cards_seen に書く。id を省くと全部）。カードが後で変わると「元が変わった」が出る")
     ap.add_argument("--template", help=f"PPTX のテンプレート .pptx / .potx（既定: 環境変数 {TEMPLATE_ENV} → 設定の pptx_template → 見本）")
     ap.add_argument("--final", action="store_true", help="未確定の印（[要確認: …] / [TODO: …]）が残っていたら何も書かずに終了コード 5 で止める（「これで出す」ときに付ける）")
     ap.add_argument("--inspect-template", metavar="FILE", help="テンプレートのレイアウトとプレースホルダーを JSON で出して終わる")
@@ -520,7 +541,7 @@ def main(argv=None):
         return code
     code, _, written = build(a.deck, a.out, config=config, sync_views=a.sync_views, check_only=a.check,
                        log=lambda m: print(m, file=sys.stderr), pptx=a.pptx or a.handout, template=a.template, final=a.final, handout=a.handout,
-                       tool_link=a.tool_link, back_link=a.back_link, back_label=a.back_label, docx=a.docx, set_path=a.set)
+                       tool_link=a.tool_link, back_link=a.back_link, back_label=a.back_label, docx=a.docx, set_path=a.set, mark_cards=a.mark_cards)
     if not a.check and not a.no_look:
         look_check(written, lambda m: print(m, file=sys.stderr))
     return code

@@ -36,7 +36,8 @@
    "secretary-press",
    "merge-mail-secretary",
    "merge-token-mode",
-   "merge-add-project"
+   "merge-add-project",
+   "tidy-additive"
   ],
   "wide": [
    "merge-sheets",
@@ -63,7 +64,8 @@
    "merge-mail-secretary",
    "ci-local",
    "merge-token-mode",
-   "merge-add-project"
+   "merge-add-project",
+   "tidy-additive"
   ]
  },
  "only": {
@@ -349,6 +351,15 @@
     "<hub>/token_mode.json",
     "<hub>/token_modes.json"
    ]
+  },
+  {
+   "id": "tidy-additive",
+   "what": "再整理の提案のうち消さない変更（カードの名前・分野の語・印・関連・付録を足す）の PR をマージ",
+   "who": "統括・全スレッド",
+   "kind": "merge",
+   "check": "auto.mjs tidy --check が 0（台本と説明ページの置き場の中の追加と変更だけ・カードが減らない・名前のあるカードが消えない）",
+   "stop": "PR にラベル hold",
+   "rule": "再整理の消さない変更の PR は自動でマージする"
   }
  ],
  "rules": {
@@ -365,6 +376,7 @@
   "CI が動かないとき": "CI が動かないとき（無料枠切れなど）は、手元の検査（テスト・純度の検査）を CI 緑の代わりにしてよい。結果を PR に 1 回書く。",
   "受け取り箱の mail を済みにする PR は自動でマージする": "<hub>/mail/<P>/ の mail の印（open→read と read_at・done／declined と末尾の返事）・送り主の箱への新しい返事（kind: reply・reply_to・status: open）・_seen.json だけの PR は、`auto.mjs mail-close` が 0 なら AI が人に聞かずにマージしてよい。新しい依頼の追加・削除・本文の書き換えが混ざる PR は人の承認を待つ。",
   "トークン設定の PR は自動でマージする": "**`<hub>/token_mode.json`（週の見込みが上限に近いときの自動ブレーキ）と `<hub>/token_modes.json`（ダッシュボードのボタンで選んだ案件ごとのトークン設定）だけを変える PR は、AI が人に聞かずにマージしてよい。** 書くのは `auto.mjs token-brake`・`token-mode-apply`。ブレーキが入ったら人には 1 行知らせるだけ。止めるときは PR にラベル `hold`。",
-  "新しいプロジェクトの登録の PR は自動でマージする": "新しいプロジェクト（P<番号>）を足すだけの PR（`auto.mjs add-project` が書く <hub>/registry.json・room.json の持ち場・fire.json・secretary_primer.md・mail/<P>/.keep）は、`auto.mjs add-project --check` が 0 なら AI が人に聞かずにマージしてよい。足すのは rules の空の統括だけで、任せる範囲は広がらない。既にある行の変更が混ざる PR は人の承認を待つ。手順は <hub>/ops/new-project.md。"
+  "新しいプロジェクトの登録の PR は自動でマージする": "新しいプロジェクト（P<番号>）を足すだけの PR（`auto.mjs add-project` が書く <hub>/registry.json・room.json の持ち場・fire.json・secretary_primer.md・mail/<P>/.keep）は、`auto.mjs add-project --check` が 0 なら AI が人に聞かずにマージしてよい。足すのは rules の空の統括だけで、任せる範囲は広がらない。既にある行の変更が混ざる PR は人の承認を待つ。手順は <hub>/ops/new-project.md。",
+  "再整理の消さない変更の PR は自動でマージする": "案件が終わるたびの再整理の提案（`auto.mjs tidy`）のうち、消さない変更（カードに名前・分野の語・印・関連・付録を足す、資料の写し終えた印を付け直す）だけの PR は、`auto.mjs tidy --check` が 0 なら AI が人に聞かずにマージしてよい。まとめる・移す・消す提案は、一覧をカード 1 件で人に見せてから。他のファイルが混ざる PR は人の承認を待つ。止めるときは PR にラベル `hold`。"
  }
 }

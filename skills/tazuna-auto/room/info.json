@@ -1,0 +1,187 @@
+{
+ "layout": {
+  "node": {
+   "sub": "below"
+  }
+ },
+ "meta": {
+  "id": "DG-TAZUNA-INFO",
+  "title": "情報の流れ（カードが正本）",
+  "projection": "flat",
+  "theme": "mono-light",
+  "grid": 10,
+  "size": {
+   "w": 1000,
+   "h": 750
+  }
+ },
+ "layers": [
+  {
+   "id": "base",
+   "label": "System",
+   "z": 0
+  }
+ ],
+ "groups": [],
+ "nodes": [
+  {
+   "id": "found",
+   "type": "function",
+   "label": "調べた結果",
+   "sublabel": "研究・毎週の差分",
+   "x": 30,
+   "y": 30,
+   "w": 205,
+   "h": 120
+  },
+  {
+   "id": "appx",
+   "type": "function",
+   "label": "付録",
+   "sublabel": "細かい表・出典",
+   "x": 275,
+   "y": 30,
+   "w": 205,
+   "h": 120
+  },
+  {
+   "id": "card",
+   "type": "function",
+   "label": "カード",
+   "sublabel": "正本・1 枚 1 話",
+   "x": 30,
+   "y": 220,
+   "w": 205,
+   "h": 120,
+   "style": {
+    "accent": true
+   }
+  },
+  {
+   "id": "paper",
+   "type": "function",
+   "label": "論文",
+   "sublabel": "整理して書く",
+   "x": 275,
+   "y": 220,
+   "w": 205,
+   "h": 120
+  },
+  {
+   "id": "tree",
+   "type": "function",
+   "label": "構成ツリー",
+   "sublabel": "筋を整える",
+   "x": 520,
+   "y": 220,
+   "w": 205,
+   "h": 120
+  },
+  {
+   "id": "deck",
+   "type": "function",
+   "label": "発表資料",
+   "sublabel": "要点だけ選ぶ",
+   "x": 765,
+   "y": 220,
+   "w": 205,
+   "h": 120
+  },
+  {
+   "id": "index",
+   "type": "function",
+   "label": "カードの索引",
+   "sublabel": "全案件",
+   "x": 30,
+   "y": 410,
+   "w": 205,
+   "h": 120
+  },
+  {
+   "id": "find",
+   "type": "function",
+   "label": "検索・付録 N",
+   "sublabel": "Outputs から",
+   "x": 275,
+   "y": 410,
+   "w": 205,
+   "h": 120
+  },
+  {
+   "id": "map",
+   "type": "function",
+   "label": "知識の地図",
+   "sublabel": "分野の語",
+   "x": 520,
+   "y": 410,
+   "w": 205,
+   "h": 120
+  },
+  {
+   "id": "tidy",
+   "type": "function",
+   "label": "再整理の提案",
+   "sublabel": "案件の終わり",
+   "x": 30,
+   "y": 600,
+   "w": 205,
+   "h": 120
+  }
+ ],
+ "edges": [
+  {
+   "id": "e1",
+   "from": "found",
+   "to": "card",
+   "kind": "orthogonal"
+  },
+  {
+   "id": "e2",
+   "from": "found",
+   "to": "appx",
+   "kind": "orthogonal"
+  },
+  {
+   "id": "e3",
+   "from": "card",
+   "to": "paper",
+   "kind": "orthogonal"
+  },
+  {
+   "id": "e4",
+   "from": "paper",
+   "to": "tree",
+   "kind": "orthogonal"
+  },
+  {
+   "id": "e5",
+   "from": "tree",
+   "to": "deck",
+   "kind": "orthogonal"
+  },
+  {
+   "id": "e7",
+   "from": "card",
+   "to": "index",
+   "kind": "orthogonal"
+  },
+  {
+   "id": "e8",
+   "from": "index",
+   "to": "find",
+   "kind": "orthogonal"
+  },
+  {
+   "id": "e9",
+   "from": "find",
+   "to": "map",
+   "kind": "orthogonal"
+  },
+  {
+   "id": "e10",
+   "from": "index",
+   "to": "tidy",
+   "kind": "orthogonal"
+  }
+ ]
+}

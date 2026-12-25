@@ -37,7 +37,7 @@ user-invocable: true
 | `plan.json` | 統括 | 目的 → 問い → 次の作業 の木と、分岐点の記録 |
 | `status.json` | 統括 | 開始日・巡の数・使った案・マージの記録・人への確認待ち |
 | `inbox/<役割>-<番号>.md` | 書いた役割 | 役割どうしの受け渡し。1 件 1 ファイル（同じファイルを 2 人で触らない） |
-| 説明ページ（`tazuna-explain`）と、その「詳しく」の md（`brief.yaml` の `report.entry`） | 説明者 | 人が読む入口 1 枚と、その根拠 |
+| 説明ページ（`tazuna-explain`。台本のカードが情報の正本）と付録（台本の `appendix/`・`brief.yaml` の `report.entry` の md） | 説明者 | 人が読む入口 1 枚と、その根拠 |
 | `now.md` | `auto.mjs now` が書く（手で書かない） | 案件の入口。目的・進め方の枠・問いの状態・決めたこと・採らなかった案・人待ち。3,000 字以内 |
 | `<dir>/corrections.md`（全案件で 1 枚） | 統括 | 人の訂正（好み・決まり・知見）を日付つきで 1 行ずつ。3,000 字以内 |
 | `<dir>/patrol.json`（全案件で 1 枚） | `auto.mjs patrol`・`patrol-hand` が書く（手で書かない） | 見回りの記録。最後の見回りの時刻と、見つけた記録ごとの「読んだ・渡した」（§10） |
@@ -51,7 +51,7 @@ user-invocable: true
 - 合否（`results/*.json`）には、確かめていない範囲を `unchecked`（文の一覧）で書く（例: 出典を開けなかった）。
 
 ```bash
-node .claude/skills/tazuna-auto/bin/auto.mjs init <テーマ>            # 雛形を置く
+node .claude/skills/tazuna-auto/bin/auto.mjs init <テーマ>            # 雛形を置く（常駐説明者のいる案件は、常駐レポートの台本＝カードのひな形も置く）
 node .claude/skills/tazuna-auto/bin/auto.mjs check <テーマ>           # 形の検査・予算の残り・止まる理由
 node .claude/skills/tazuna-auto/bin/auto.mjs next <テーマ>            # 次にやること（再開の入口）
 node .claude/skills/tazuna-auto/bin/auto.mjs now <テーマ>             # 案件の入口 now.md を状態ファイルから書く
@@ -143,7 +143,7 @@ tazuna-auto: brief.yaml の merge_without_asking に書いた場所だけは、�
 
 ## 5. レポート — テーマごとに説明ページ 1 枚
 
-- 入口は `tazuna-explain` の説明ページ 1 枚（カード型レポート）。`report.entry` の md はその「詳しく」に入る根拠の置き場で、md だけを入口にしない。決まった場所に置き、**上書きで強化する**。2 つ目を作らない。手順は `roles/explainer.md`。
+- 入口は `tazuna-explain` の説明ページ 1 枚（カード型レポート）。**情報の正本はカード**で、台本は `auto.mjs init` が最初から置く（各節に名前つきのメモのカード 1 枚と付録の置き場 `appendix/`）。調べた結果はカードへ足し、細かい表・出典・一回限りのレポートは付録にする。`report.entry` の md は付録の 1 つで、md だけを入口にも正本にもしない。決まった場所に置き、**上書きで強化する**。2 つ目を作らない。手順は `roles/explainer.md`。
 - 入口の型: 結論 → 根拠 → まだ分からないこと → 次に確かめること。1 画面で結論が読める長さにし、詳しい所は畳む。
 - 中身の形はテーマに合わせて `report.forms` で選ぶ: `doc`（文書）・`model`（式を書いた表計算）・`diagram`（図）・`code-map`・`repo-map`・`cad`。
 - 書かないもの: 経緯・日付順の記録（履歴はバージョン管理に任せる）・その場かぎりの資料・使い回せない資料。
@@ -321,6 +321,8 @@ node .claude/skills/tazuna-auto/bin/auto.mjs reports --out <書き出す場所> 
 
 **スレッドのステータス** `<dir>/threads/<id>.json`: `{ "role": "役割の名前", "updated": "YYYY-MM-DD", "now": "いましていること", "next": "次にすること", "waiting": "人の何を待っているか" }`。書けるキーはこの 5 つと任意の `url`（そのスレッドを開く https の URL）・`scheduled`（定期実行が起こす続くスレッドだけ。いつ起きるかの 1 行）で、どれも 1 行（統括だけは任意で `live` も書ける。上の「スレッドが動いているか」）。**新しいスレッドは、立ったらすぐ自分のステータスを `p<N>-<名>.json`（例 `p3-50.json`）の名前で書く。それだけで PROJECTS の P<N> の下に出る**（registry への登録は要らない。registry に無いスレッドは承認条件を持たない＝すべて人に聞く。任せる場所を足すときだけ registry の PR を人が承認する）。**人がスレッドのカードや文字でダッシュボードのカードに答えたら、そのスレッドは同じ回に自分のステータスの `answered`（カードの id の一覧）へそのカードの id を**そのまま**（別名・略称にしない）足し、`updated` を今日にする**。**今の人待ちを `waiting` に書くときはカードの id を入れる**（例「継ぎ目をどう直すか（カード p4-c14-head02）」）。**そのカードが決まった・その PR がマージされたら、同じ回に `waiting` を空にする**（消し忘れても、`waiting` に書いたカードがすべて決まった・マージ済みならダッシュボードはその人待ちを出さない。`threadWaits`）。そうすれば同じスレッドの古いカードは「新しいカードに置き換わった」として畳まれる。同じスレッドで後から出したカードに答えた（`answered` にある）ときも、それより前のカードは畳まれる。`waiting` を 3 日書き直さないと Action Required から外れ、System Issues の「ステータスの書き忘れ」に出る。この決まりは立ち上げ（`setup`）が CLAUDE.md の印 `tazuna:auto` の間にも書く。ダッシュボードは配信のたびにそのカードを「済み・古いカード」に畳む（カードのファイルは書き換えない。CI が止まっていても効く）。**計画シートのカードは、受け口（review-replies）にそのシートの回答があれば畳まれる**（見回りの記録を待たない。`sheetRepliesFromGit`）。**書き忘れても畳まれる**: 配信のたびに git の履歴を見て、カードの `since` 以降に main に入ったコミットのうち、説明文にカードの id がある（カード・ステータス・見回りの記録だけを変えたコミットは除く）か、役 `brief` のカードでその案件の `brief.yaml` を変えたものがあれば、そのカードを答え済みにする（`answeredFromGit`）。だから**答えを受けて出す PR の題にはカードの id を書く**（例: `heat_bench: 条件を直す（カード heat_bench-brief-fix）`）。**反映は配信のとき**（12/1 までは毎時 16 分の見回り配信）なので、`answered` を入れたスレッドはマージの後に自分で `bash .github/scripts/deploy_private_viewer.sh`（origin/main で）を回してよい。ダッシュボードのボタンで押したカードは、押した端末では次の配信まで「押した・反映待ち」として薄く出る（端末に覚えておくだけ。カードのファイルは書き換えない）。各スレッドは**自分の 1 件だけ**を、仕事の区切り（依頼を受けた・人に聞いた・人が答えた・終わった）で書き直す。**人に答えを求めない返事は問いで終わらせない**（一覧が「入力待ち」になり、人が開いても何も無い。2026-12-08）。聞くときは判断カード。返事を出した後に人を何も待っていないなら、`waiting` を空にして `clear_at`（その時刻・ISO）を書く。一覧の最後の動きより後の `clear_at` があれば、ダッシュボードはその入力待ちを出さない。入口のスレッドの行に出る。統括は `node .claude/skills/tazuna-auto/bin/auto.mjs threads` で全スレッドの今を読み、自分の報告をそこから作る（スレッドに聞き直さない）。ステータスは知らせるだけで、何も決めない・承認にならない。
 
+**書き直すときは今のファイルを読んでから**（2026-12-24: 新しいセッションの担当がステータスを丸ごと書き直し、`answered`・`answers` の 2 件が消えて答え済みのカードがダッシュボードに戻った）: `now`・`next`・`waiting` だけを差し替え、`answered`・`answers` は残す。`auto.mjs threads` は `origin/main` の同じファイルと比べ、消えた id があれば ✗ にする（自動マージの前の検査で止まる）。消すのが正しいときだけ `--allow-drop`。
+
 **答えは統括が担当へ渡す**（2026-12-08 人の判断「統括経由のまま」）: 起こされた受け取り箱は伝言の道具を持たないので、「★」の 1 行で統括へ知らせる。`auto.mjs inbox` はカードから担当を引いて「◆ 渡す先」に出し、統括が `message_thread` で渡す。担当が `answered` を書くまで統括が見張り、渡して 20 分たっても無ければ System Issues に「答えを担当が受け取っていない」。受け取り箱から担当への直送（v1.28.0〜v1.28.3 の、1 回だけの定期実行を作る方法）は、合図で起きた回がその道具を持たず届かないと分かり、v1.29.1 でやめた。受け取り箱の指示文にその段が残っていると `e2e check` が ✗ にする。E2E の R9（`e2e start --thread <自分のステータスの id>`）は、統括が渡して担当が `answered` を書くところまでを確かめる。
 
 **使用量メーター（上の数字欄・2026-12-01 計画シート usage_meter_20261201）** 入口の上の数字は ≡ から選ぶ（Action Required・Projects・Threads・Autonomous Research・Claude Usage・GitHub Usage。選んだものは端末が覚える。既定は Action Required・Claude・GitHub）。使用量は見るだけの数字で、カードにも System Issues にもしない（見込みが 80% を超えたら赤くなるだけ）。中身は `bin/usage.mjs`。
@@ -401,6 +403,19 @@ bash .claude/skills/tazuna-auto/bin/hub_duty.sh --branch <作業ブランチ> [-
 - 役の `seen` は最終実行の取り方（`patrol`・`thread:<役割名>`・`git:<パス>`）、`max_gap_h` を超えたら止まり（System Issues の「宣言した役が動いていない」）。
 - hub 当番は 2 通りで回せる。A 案（既定）: Claude の定期実行が `hub_duty.sh` を呼び、出力の最後の JSON の `pr_branch` があるときだけ PR をマージする（Actions の分数は使わない）。B 案: GitHub Actions が同じスクリプトを回す（AI を使わない。3 時間おきで月 240〜480 分）。
 
+**カードの索引・付録・検索**（2026-12-25 計画シート info_ripen）: 常駐レポートのカード（tazuna-explain の SKILL.md §1.1）が情報の正本。`room` は説明ページの置き場（`room.json` の `shelf.explain_dir`）の `<名>/cards.json` を全部読み、① Outputs のその行に「付録 N ▾」（押すと付録の一覧。細かい表・出典・一回限りのレポートはここから見つかる）② 検索でカードの題・分野の語・付録の名前にも当て（2 文字から）、当たったカードを行の下に出す ③ 全案件の索引 `cards_index.json`（`{ cases: { <名>: { href, cards: [{ id, title, state, topics, appendix, href, hash, updated }] } } }`）をダッシュボードの隣に書く。知識の地図と再整理の提案はこの索引を読む。一回限りのレポートは、案件のカードの付録（`appendix` の `file` か `href`）に入れる。別の置き場を作らない。
+
+**再整理の提案**（2026-12-25 計画シート info_ripen）: 案件が終わるたびに、統括が `auto.mjs tidy --case <終わった案件> --write` を 1 回まわす。全案件のカードの索引・領域のレポートの節・知識の地図・資料の「元」を読み、提案を 2 種類に分けて出す（AI を使わない。読むのは出力の十数行だけ）。
+
+| 種類 | 中身 | 進め方 |
+|---|---|---|
+| 消さない変更（do） | 名前の無いカードに名前を付ける・分野の語を足す・地図に無い語をそろえる・別の案件の同じ語のカードへ関連（付録のリンク）を足す・30 日メモのままのカードを確かめる・元のカードとずれた資料を直す | AI が進めて後から報告。PR は `auto.mjs tidy --check` が 0 なら人に聞かずにマージしてよい（権限移譲の表 tidy-additive。カードが減らない・名前のあるカードが消えない・置き場の外を変えない） |
+| まとめる・移す・消す（ask） | 案件をまたいで題が近いカード（重なり 70% 以上）・30 日「古い」の印のままのカード・同じ語の節が 4 つ以上並ぶレポート・分野の語が半分以上同じ案件 | ダッシュボードのカード 1 件にまとめて人に聞く（一覧を見せてから。終わりのコード 2 が「聞く提案がある」）。答えが出るまで消さない |
+
+名前の無いカードは `explain.mjs name-cards <台本…>` で付ける（tazuna-explain の SKILL.md §1.1）。仕組みの全体は、ダッシュボードの How It Works の「Information（情報の流れ）」に図と表で出る（元は `room/info.json`・`room/info.md`）。
+
+読む場所は `room.json` に書く: `shelf.explain_dir`（説明ページの置き場）と `tidy`（`scripts_dir` = 台本のフォルダ・`areas_dir` = 節のあるレポートのフォルダ・`section` = 節の見出しの頭（既定 `## 案件:`）・`map` = 知識の地図の graph JSON・`map_types` = 地図の語にする箱の種類）。書いていない物は読まずに進む。最後の提案は `<dir>/tidy.json` に 1 件だけ残る（前の回は上書き）。地図に無い語を地図へ足すのは地図の持ち主で、別のプロジェクトなら mail で頼む。
+
 **IDEA の受け取り**（2026-11-22 計画シート hub_20261122）: ダッシュボードの Idea から送った文は、記録の置き場の `ideas/` に `<時刻>_idea.md` で届く（図ツールから送った図も同じ所）。統括は見回りで、1 件ごとに `<dir>/ideas/<YYYY-MM-DD>_<題>/` を作って `note.md`（先頭に `status: new`・`date`）と、図があれば `idea.json`・`idea.png` を置き、担当を registry の役割から選んで渡す（`taken_by` を書き `status: taken`）。形になったら `done` と `link`、見送りは `dropped`。new のまま 14 日たったらカードで「どうするか」を聞く。done・dropped は消さずにダッシュボードの Idea の「アーカイブ」に残す（2026-12-19 計画シート outputs_shelf。それまでは 30 日で消していた）。`<dir>/ideas/` だけの PR は AI がマージしてよい（権限移譲の表 merge-ideas）。
 
 **記録が通る段**（人がボタン・計画シート・レポートへの指摘で送ったもの 1 件ごと）:
@@ -462,11 +477,15 @@ node .claude/skills/tazuna-auto/bin/auto.mjs setup --defaults                   
 node .claude/skills/tazuna-auto/bin/auto.mjs setup --ask                          # 端末で 1 問ずつ番号を選ぶ（人が自分で回す）
 node .claude/skills/tazuna-auto/bin/auto.mjs setup --reset secretary              # 1 つ選び直す
 node .claude/skills/tazuna-auto/bin/auto.mjs setup --check                        # 配置の点検（✗ があれば 1）
+node .claude/skills/tazuna-auto/bin/auto.mjs setup --todo                         # 人がすることの全文
+node .claude/skills/tazuna-auto/bin/auto.mjs features [--try]                     # この環境で、入れた機能が使えるか（--try は小さく動かす）
 node .claude/skills/tazuna-auto/bin/auto.mjs setup --defaults --preview          # 書かずに、変わるファイルと項目だけを見る
 node .claude/skills/tazuna-auto/bin/auto.mjs serve [--host 0.0.0.0] [--port 8765] # この PC・ワークステーションでダッシュボードと受け口を立てる
 ```
 
-**AI が聞くとき**: `setup --json` の `next`（問い・選択肢・default）を、選択肢のカード（AskUserQuestion など。★推奨を先頭に）で 1 問ずつ聞き、答えを `--answer` で入れる。1 回に 1 問。状態表は `templates/setup_flow.json`（状態・問い・選択肢・`when`＝聞く条件）で、端末の `--ask` と同じものを読む。全部そろうと `setup.json`（答え・配置）を書き、サーバーのときは `room.json` の受け口と URL も書き、`operations.json` が無ければひな形を置き、人がすることを出す。それを人に渡す（貼る文は `bootstrap`）。
+**AI が聞くとき**: `setup --json` の `next`（問い・選択肢・default）を、選択肢のカード（AskUserQuestion など。★推奨を先頭に）で 1 問ずつ聞き、答えを `--answer` で入れる。1 回に 1 問。状態表は `templates/setup_flow.json`（状態・問い・選択肢・`when`＝聞く条件）で、端末の `--ask` と同じものを読む。全部そろうと `setup.json`（答え・配置）を書き、サーバーのときは `room.json` の受け口と URL も書き、`operations.json` が無ければひな形を置き、最後に機能を小さく動かして試す。人がすることの全文は `--todo`（貼る文は `bootstrap`）。
+
+**使えるかの点検（`features`・v1.89.0）**: 正本は機能の表 `templates/features.json`（1 機能 1 行: 要る物・試し方・直し方・入った版）。**機能・スキル・道具のフォルダを足す PR は、表に 1 行足す**（無いと試験が止まる）。結果の「直す」「ずれ」「手で直した手順書」に並んだ物だけを人にカードで聞き、答えは出てきたコマンドで残す（`--off` は「今は使わない」。次から聞かない）。並んでいない物は聞かない。普段は要る物があるかだけを見る（ダッシュボードの Environment）。前は動いていた機能が「壊れている」になったら、AI がまず直す行を回し、直らなければ人に 1 行で伝える。試した記録は `<hub>/.local/` に置き、その PC の外へ送らない。
 
 **0 いまを調べる・上げるとき**（v1.2.0）: まだ答えの無い状態だけを、既にある設定から埋める（`operations.json`・`registry.json` があれば use=auto、`room.json` の `page_base` からダッシュボード、`registry.json`・`delegation.json` があれば役・承認条件は「今のまま（keep）」）。見るだけでは何も書かない。v1.1.0 の `setup.json` からは、`since: 1.2.0` の新しい問い（7〜10）だけを聞く。人が書いた `registry.json`・`delegation.json`・`room.json`（cloud・file）・CLAUDE.md の印の外には触らない。
 
@@ -482,7 +501,7 @@ node .claude/skills/tazuna-auto/bin/auto.mjs serve [--host 0.0.0.0] [--port 8765
 
 **押した承認ボタン**: 手元のサーバー（local・workstation）では押すとその場でカードが決まる（`approve: true`）。非公開のホストでは `templates/receiver/`（`/api/reply`・`/api/verify` の関数と置き方）を置き、hub 当番が `hub_duty.sh --verify-url https://<ホスト>/api/verify` で決める。配信は `templates/deploy_pages.sh`（Cloudflare Pages・任意）。
 
-**通し試験**: `node tests/test_setup_e2e.mjs`（空のリポジトリ・v1.0.0 から・v1.1.0 から の 3 通り）。
+**通し試験**: `node tests/test_setup_e2e.mjs`（空のリポジトリ・v1.0.0 から・v1.1.0 から の 3 通りと、この環境の点検）。
 
 **どこで動かすか**（会社の PC を想定）:
 

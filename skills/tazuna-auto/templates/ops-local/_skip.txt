@@ -1,0 +1,3 @@
+# ローカル型では置かない手順書（クラウド・GitHub 型だけで使う）。1 行に 1 つ
+drive-key.md
+token-collect.md

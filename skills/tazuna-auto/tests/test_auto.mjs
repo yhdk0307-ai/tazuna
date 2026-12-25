@@ -8,7 +8,8 @@ import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { shelfOf, shelfLooseOf, seenOnlyQuiet, SEEN_QUIET_H, cardThin, sheetUrlOf, sheetMissing, inboxText, askGate, settleReplies, cardSignal, cardTrack, ANSWERED_DAYS, stanceMailOf, tokenGate, globalMode, tokenSessions, tokenStanceOf, tokenBrakeStep, applyTokenModes, charterOf, charterHtml, answersOf, stepOf, EXPLAIN_WAKES, cardOfSheet, mailCloseCheck, namesOf, isNamed, fromThread, statusOfThread, autonomyLog, explainerOf, BASIS_SINCE, crossChannel, leadChannel, ringOf, nudgeFiles, loadOps, opsStatus, cronText, triggerCheck, bootstrapText, dutyRun, ownerOf, inboxOf, loadMail, mailBoard, mailHtml, explainLine, loadIdeas, wakePlan, noticeAt, loadDelegation, loadDiagrams, overAsks, lintRules, threadCanMerge, sheetBlock, sheetName, sheetPlaces, answeredFromGit, openLapses, threadState, lintGrade, loadGrades, gradeSteps, gradeSummary, conditionsHtml, secretaryText, pausedOf, voiceText, loadSkills, markPackaged, skillSections, renderSkillRedpen, skillPagesOf, skillPageHref, writeSkillPages, caseItems, answeredOf, mergedFromGit, audit, auditText, groupByPlace, handPatrol, markLedger, openMailOf, sameSha, ledgerNote, loadPatrol, mergePatrol, bellOf, mailWithFront, mailIsOpen, mailAdd, ringFire, ringTargets, mailReply, importIdeas, ideaFigure, memoTag, syncHubTemplates, mailRing, markMailRead, seenOf, secretaryMailOf, placeOf, recordAt, recordCard, buildReports, foldApprovals, mdToHtml, threadWaits, withCases, builtStamp, summaryDiff, roomSummary, applyApproval, pendingRecords, signReply, canMerge, decide, decisionsOf, findEngine, globToRe, graphSvg, lint, lintApproval, lintThread, loadApprovals, loadLive, loadRegistry, loadThreads, briefToYaml, main, nextSteps, parseBrief, planGraph, procGraph, questionState, renderCase, renderRoom, roleStats, roomData, answeredFor, arMissing, humanTurns, e2eStart, e2eEval, e2eAnsweredShown, tohubCopy, e2eKick, e2eCheck, e2eRunId, e2eCard, e2eText, mailHand, answerMail, recordChose, HAND_MIN, mailSteps, mailStalled, MAIL_STALL_H, setAiStance, tokenPlan, syncRefs, needsHand, handKind, byLedger, leadStalled, mailConfirm, needsConfirm , baseFig, FOCUS_STYLE, liveSession, sessionKeys, liveTargets, liveDue, liveWaitText, liveMark, suggestSources, suggestCard, fireStateOf, lintApproval as lintApprovalS } from '../bin/auto.mjs';
+import { shelfOf, shelfLooseOf, shelfCardsOf, cardsIndexOf, seenOnlyQuiet, SEEN_QUIET_H, cardThin, sheetUrlOf, sheetMissing, inboxText, askGate, settleReplies, cardSignal, cardTrack, ANSWERED_DAYS, stanceMailOf, tokenGate, globalMode, tokenSessions, tokenStanceOf, tokenBrakeStep, applyTokenModes, charterOf, charterHtml, answersOf, stepOf, EXPLAIN_WAKES, cardOfSheet, mailCloseCheck, namesOf, isNamed, fromThread, statusOfThread, autonomyLog, explainerOf, BASIS_SINCE, crossChannel, leadChannel, ringOf, nudgeFiles, loadOps, opsStatus, cronText, triggerCheck, bootstrapText, dutyRun, ownerOf, inboxOf, loadMail, mailBoard, mailHtml, explainLine, loadIdeas, wakePlan, noticeAt, loadDelegation, loadDiagrams, overAsks, lintRules, threadCanMerge, sheetBlock, sheetName, sheetPlaces, answeredFromGit, openLapses, threadState, lintGrade, loadGrades, gradeSteps, gradeSummary, conditionsHtml, secretaryText, pausedOf, voiceText, loadSkills, markPackaged, skillSections, renderSkillRedpen, skillPagesOf, skillPageHref, writeSkillPages, caseItems, answeredOf, mergedFromGit, audit, auditText, groupByPlace, handPatrol, markLedger, openMailOf, sameSha, ledgerNote, loadPatrol, mergePatrol, bellOf, mailWithFront, mailIsOpen, mailAdd, ringFire, ringTargets, mailReply, importIdeas, ideaFigure, memoTag, syncHubTemplates, mailRing, markMailRead, seenOf, secretaryMailOf, placeOf, recordAt, recordCard, buildReports, foldApprovals, mdToHtml, threadWaits, withCases, builtStamp, summaryDiff, roomSummary, applyApproval, pendingRecords, signReply, canMerge, decide, decisionsOf, findEngine, globToRe, graphSvg, lint, lintApproval, lintThread, loadApprovals, loadLive, loadRegistry, loadThreads, briefToYaml, main, nextSteps, parseBrief, planGraph, procGraph, questionState, renderCase, renderRoom, roleStats, roomData, answeredFor, arMissing, humanTurns, e2eStart, e2eEval, e2eAnsweredShown, tohubCopy, e2eKick, e2eCheck, e2eRunId, e2eCard, e2eText, mailHand, answerMail, recordChose, HAND_MIN, mailSteps, mailStalled, MAIL_STALL_H, setAiStance, tokenPlan, syncRefs, needsHand, handKind, byLedger, leadStalled, mailConfirm, needsConfirm , baseFig, FOCUS_STYLE, liveSession, sessionKeys, liveTargets, liveDue, liveWaitText, liveMark, suggestSources, suggestCard, fireStateOf, lintApproval as lintApprovalS } from '../bin/auto.mjs';
+import { auditInputs as auditInputsT } from '../bin/auto.mjs';
 import { weekLevel, learnErrors, weekStart, claudeEstimate, cuModel, dayRates, cuGraphJs, claudePoints, cronRunsPerDay, tokenBreakdown, tokenBrake, effectiveStance, mergeRows, parseTokenMode, stanceButtonsHtml, tokenSectionHtml, STANCES, minutesFromBilling, minutesFromRuns, parseUsageInput, projectMonth, sessionsFromLog, tilesHtml, usageConfig, tokenPillHtml } from '../bin/usage.mjs';
 import { activeStates as suActive, allowed as suAllowed, answer as suAnswer, loadFlow, loadSetup, localReplies, nextState, placeGraph, placesFor, placeStatus, replyPath, serve as suServe, withDefaults, writeSetup } from '../bin/setup.mjs';
 
@@ -261,6 +262,15 @@ rmSync(TMP, { recursive: true, force: true });
     ok('成果の棚: 置き場所から拾い、条件ファイルの outputs で足す・要らないを点線に', sh.report.state === 'have' && sh.code.href === 'https://v.example/code.json' && sh.repo.state === 'na' && sh.docs.state === 'have' && sh.docs.parts.paper.href === 'https://v.example/ex/beta/q2/paper.html' && sh.docs.parts.storyboard.state === 'none');
     const sh2 = shelfOf({ theme: 'gamma' }, { docs: {}, reportsPaper: 'gamma_20260101' }, { shelf: { reports_href: 'https://v.example/rp/', cases: { gamma: { code: 'https://v.example/c.json', repo: 'none' } } } });
     ok('成果の棚: 技術レポートを論文に・room.json の shelf.cases で足す', sh2.docs.parts.paper.href === 'https://v.example/rp/gamma_20260101/' && sh2.code.href === 'https://v.example/c.json' && sh2.repo.state === 'na');
+    { // カードの索引: 置き場の <名>/cards.json を拾い、行に「付録 N」とカードの検索、全案件の索引に開ける URL
+      const tmpC = mkdtempSync(join(tmpdir(), 'cards-')); mkdirSync(join(tmpC, 'ex', 'alpha'), { recursive: true }); mkdirSync(join(tmpC, 'ex', 'empty'));
+      writeFileSync(join(tmpC, 'ex', 'alpha', 'cards.json'), JSON.stringify({ hash: {}, cards: [{ id: 'part-01', sec: 'findings', title: '汚れは 3 か月で 2 倍', state: 'memo', topics: ['伝熱'], appendix: [{ label: '測定の表', href: 'appendix/t.html' }], hash: 'h1' }, { id: 'part-02', title: '掃除で元に戻る', appendix: [{ label: '測定の表', href: 'appendix/t.html' }, { label: '外の報告', href: 'https://v.example/r' }] }, { title: '名前なし' }] }));
+      const cb = shelfCardsOf({ explain_dir: join(tmpC, 'ex') }); const ix = cardsIndexOf(cb, 'https://v.example/ex');
+      ok('カードの索引: 名前のあるカードだけ拾い、場所は開ける URL', Object.keys(cb).join() === 'alpha' && cb.alpha.length === 2 && ix.cases.alpha.cards[0].href === 'https://v.example/ex/alpha/index.html#c-part-01' && ix.cases.alpha.cards[0].appendix[0].href === 'https://v.example/ex/alpha/appendix/t.html' && ix.cases.alpha.cards[1].appendix[1].href === 'https://v.example/r');
+      const hc = renderRoom(data, { explain_base: 'https://v.example/ex/' }, { today: '2026-01-11', rel: (p) => `REL/${p}`, shelfCards: cb });
+      const row = hc.slice(hc.indexOf('id="out-alpha"')); const rowEnd = row.slice(0, row.indexOf('card-hits') + 900);
+      ok('成果の棚: 付録のある行に「付録 N」（同じ付録は 1 回）と、検索で出るカード', rowEnd.includes('data-open="appx"') && rowEnd.includes('付録 2 ▾') && rowEnd.includes('class="chips appx" hidden') && rowEnd.includes('index.html#c-part-01') && rowEnd.includes('汚れは 3 か月で 2 倍') && rowEnd.includes('メモ') && hc.includes('カードの題') && !html.includes('class="card-hits"'));
+    }
     const tmpL = mkdtempSync(join(tmpdir(), 'loose-')); mkdirSync(join(tmpL, 'ex', 'solo', 'deck'), { recursive: true }); writeFileSync(join(tmpL, 'ex', 'solo', 'index.html'), '<title>単体の説明</title>'); writeFileSync(join(tmpL, 'ex', 'solo', 'deck', 'deck.json'), '{}'); mkdirSync(join(tmpL, 'ex', 'gamma'));
     const loose = shelfLooseOf(['gamma'], { explain_dir: join(tmpL, 'ex'), explain_src: 'pub/ex/', items: { extra: { p: 'P9', present: 'https://v.example/x.html' }, gamma: { present: 'https://v.example/g.html' } } }, { explain_base: 'https://v.example/ex/', diagram_tool: 'https://v.example/dt/?src=a' }, [{ id: 'repo-zz', scope: 'P2', title: 'ZZ の構造図', src: 'd/zz_repo_map.json', url: 'https://v.example/zz' }, { id: 'system-x', url: 'https://v.example/s' }]);
     const lk = Object.fromEntries(loose.map((x) => [x.key, x]));
@@ -279,6 +289,12 @@ rmSync(TMP, { recursive: true, force: true });
   }
   const corder = ['<span class="no">00</span>Charter', '<span class="no">01</span>Conditions', '<span class="no">02</span>Action Required', '<span class="no">03</span>Plan', '<span class="no">04</span>Decisions', '<span class="no">05</span>Sheets', '<span class="no">06</span>Process', '<span class="no">07</span>Files'].map((x) => cpage.indexOf(x));
   ok('案件のページ: 上から 推進計画・条件・番・計画の図・決まったこと・進め方・入口 の順', corder.every((x, i) => x >= 0 && (i === 0 || x > corder[i - 1])) && (!findEngine() || cpage.includes('de-svg')) && cpage.includes('href="../index.html"') && cpage.includes('href="plan.graph.json"'), corder.join(','));
+  {
+    const hg = renderRoom(data, { shelf: { fold_explain: true, titles: { alpha: '題アルファ' }, groups: [{ title: 'テーマ甲', rows: ['alpha', 'solo2', 'nope'] }], links: { alpha: [{ label: '確認', href: 'https://v.example/rv' }] } }, sections: [{ title: '重なる欄', place: 'shelf', links: [{ label: 'X', href: 'https://v.example/x' }] }, { title: '残る欄', links: [{ label: 'Y', href: 'https://v.example/y' }] }] }, { today: '2026-01-11', shelfLoose: [{ key: 'solo2', title: '単体2', p: 'P9', date: '2026-01-01', slots: { report: { state: 'none' }, code: { state: 'none' }, repo: { state: 'none' }, docs: { state: 'none', parts: {} } } }, { key: 'solo3', title: '単体3', p: '', date: '', slots: { report: { state: 'none' }, code: { state: 'none' }, repo: { state: 'none' }, docs: { state: 'none', parts: {} } } }] });
+    const gi = hg.indexOf('class="row shelf-group"'); const ge = hg.indexOf('</details>', gi);
+    ok('成果の棚: 最初はグループの行だけ（1 件のグループも）・分け方は 案件・日付・P・名前・「ある・まだ無い」の説明なし・検索は畳む', hg.indexOf('id="out-solo3"') > hg.lastIndexOf('<details class="row shelf-group"') && !/id="shelf-list">\s*<div class="row shelf"/.test(hg) && hg.includes('value="case"') && hg.includes('value="name"') && !hg.includes('>まだ無い<') && /id="shelf-q"[^>]*hidden/.test(hg) && hg.includes('data-yomi='));
+    ok('成果の棚: shelf.groups でテーマごとに畳み、中は今の行・割り当ての無い行は単独・題と追加の入口・重なる欄は「全体」から外す', gi > 0 && hg.slice(gi, ge).includes('id="out-alpha"') && hg.slice(gi, ge).includes('id="out-solo2"') && hg.slice(gi, ge).includes('2 件') && hg.includes('題アルファ') && hg.includes('https://v.example/rv') && !hg.includes('重なる欄') && hg.includes('残る欄'));
+  }
   html = renderRoom(data, { title: 'T<x>', file_base: 'https://h.example/r/blob/main/', pr_base: 'https://h.example/r/pull/', reports: { alpha: 'https://v.example/rep/' }, sections: [{ title: '成果', links: [{ label: 'L', href: 'javascript:alert(1)', note: 'n' }, { label: 'M', href: 'https://v.example/m' }] }] }, { today: '2026-01-11' });
   const cset = { file_base: 'https://h.example/r/blob/main/', diagram_tool: 'https://v.example/tool/?src=../room/{theme}/{name}.graph.json', reply_script: '/_reply/reply.js' };
   cpage = renderCase(a, cset, { today: '2026-01-11' });
@@ -930,7 +946,7 @@ rmSync(TMP, { recursive: true, force: true });
   writeFileSync(join(d, 'a.json'), '{}');
   writeFileSync(join(d, 'diagrams.json'), JSON.stringify({ diagrams: [a, { ...a, id: 'sys-b', title: '別の図', src: 'b.json' }, { ...a, id: 'sys-a' }, { ...a, id: 'sys-c', class: 'ほか', title: 'c', src: 'c.json', covers: [] }], want: [{ title: '足りない図' }] }));
   const dg = loadDiagrams(d, d);
-  ok('基準図: 同じ話題を 2 枚が持つ・id の重なり・分類の誤り・図が無い、は誤り', dg.items.filter((x) => !x.builtin).length === 3 && dg.items.filter((x) => x.builtin).length === 6 && loadDiagrams(join(d, 'none')).items.length === 6 && dg.want.length === 1 && dg.errors.some((e) => e.includes('話題「当番」')) && dg.errors.some((e) => e.includes('2 つある')) && dg.errors.some((e) => e.includes('class')) && dg.errors.some((e) => e.includes('b.json が無い')), JSON.stringify(dg.errors));
+  ok('基準図: 同じ話題を 2 枚が持つ・id の重なり・分類の誤り・図が無い、は誤り', dg.items.filter((x) => !x.builtin).length === 3 && dg.items.filter((x) => x.builtin).length === 7 && loadDiagrams(join(d, 'none')).items.length === 7 && dg.want.length === 1 && dg.errors.some((e) => e.includes('話題「当番」')) && dg.errors.some((e) => e.includes('2 つある')) && dg.errors.some((e) => e.includes('class')) && dg.errors.some((e) => e.includes('b.json が無い')), JSON.stringify(dg.errors));
   rmSync(d, { recursive: true, force: true });
 }
 
@@ -1119,6 +1135,16 @@ ok('最終更新: 日本時間で出し、古さは開いた端末で赤くす�
   const st2 = opsStatus({ duties: [{ id: 'inbox', seen: 'handoff', max_gap_h: 14 }] }, { now: '2026-11-28T20:00:00Z', patrol: { records: [{ path: 'a', at: '2026-11-28T01:00:00Z', handed: null }, { path: 'b', at: '2026-11-28T00:00:00Z', handed: '2026-11-28T02:00:00Z' }] } });
   const st3 = opsStatus({ duties: [{ id: 'inbox', seen: 'handoff', max_gap_h: 14 }] }, { now: '2026-11-28T20:00:00Z', patrol: { records: [{ path: 'b', at: '2026-11-28T00:00:00Z', handed: '2026-11-28T02:00:00Z' }] } });
   ok('ops: 受け取り箱（seen handoff）は渡していない答えが約束より古いと止まり、全部渡し済みなら止まりなし', st2[0].lapse && !st3[0].lapse, JSON.stringify([st2[0].lapse, st3[0].lapse]));
+  { // audit・nudge の役の止まりも、担当が answered に書いたカードの記録は渡し済みと数える（2026-12-24: audit だけ answered を渡しておらず 20 時間と出続けた）
+    const ad = join(tmp, 'audit-ans'); mkdirSync(join(ad, 'threads'), { recursive: true }); mkdirSync(join(ad, 'approvals'), { recursive: true });
+    writeFileSync(join(ad, 'operations.json'), JSON.stringify({ duties: [{ id: 'inbox', project: '*', role: 'inbox', cron: '40 7 * * *', prompt: 'ops/inbox.md', seen: 'handoff', max_gap_h: 14 }] }));
+    writeFileSync(join(ad, 'patrol.json'), JSON.stringify({ last_run: '2026-12-01T00:00:00Z', records: [{ path: 'replies/approvals/20261201T000000Z_x-old-1.md', at: '2026-12-01T00:00:00Z', handed: null }] }));
+    const lapseOf = () => { try { return (auditInputsT(ad, '2026-12-24').duties.find((d) => d.id === 'inbox') || {}).lapse; } catch (e) { return `誤り ${e.message}`; } };
+    const before = lapseOf();
+    writeFileSync(join(ad, 'threads', 't1.json'), JSON.stringify({ role: 't1', updated: '2026-12-02', now: 'x', answered: ['x-old-1'], answers: { 'x-old-1': '済み' } }));
+    const after = lapseOf();
+    ok('audit: 担当が answered に書いたカードの記録で受け取り箱を止まりにしない（画面と同じ数え方）', !!before && !after, JSON.stringify([before, after]));
+  }
   card('w2', 'waiting'); writeFileSync(join(hd, 'setup.json'), readFileSync(join(tmp, 'hub', 'setup.json')));
   const srv2 = suServe({ dir: hd, root: tmp, host: '127.0.0.1', port: 0, build: (f) => { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, '<html><body>room</body></html>'); }, onApproval: (text, path) => applyApproval(hd, `---\nlocal: 1\n---\n\n${text}\n`, path, '', '2026-11-28T00:00:00Z', true) });
   await new Promise((r) => srv2.on('listening', r));
@@ -1319,6 +1345,11 @@ enabled: true
     A.markMailRead(d, 'P5', '2026-12-17T01:00:00Z'); const t1 = readFileSync(f, 'utf8'); const m = A.loadMail(d, 'P5')[0];
     const h = A.mailHand(d, 'mail/P5/2026-12-17_P3_x.md', 'lead', '2026-12-17T01:01:00Z'); const t2 = readFileSync(f, 'utf8');
     ok('mail の印: 本文に head を引用した行（status・read_at・handed）があっても、読んだ印・渡した印は頭に付き、mail-close も通る（2026-12-17）', m.status === 'read' && m.read_at === '2026-12-17T01:00:00Z' && h.already === false && /\nread_at: 2026-12-17T01:00:00Z\nhanded: 2026-12-17T01:01:00Z lead\n/.test(t2.split('---')[1] + '\n') && A.mailCloseCheck(t0, t1, 'mail/P5/x.md') === '' && A.mailCloseCheck(t0, t2, 'mail/P5/x.md') === '', JSON.stringify(t2)); }
+  { const A = await import('../bin/auto.mjs'); const d = mkdtempSync(join(tmpdir(), 'e2ecopy-')); mkdirSync(join(d, 'mail', 'P3'), { recursive: true });
+    writeFileSync(join(d, 'mail', 'P3', '2026-12-21_secretary_to-hub_P3_E2E.md'), '---\nto: P3\nfrom: secretary\nkind: ask\nstatus: open\nat: 2026-12-21T00:00:00Z\n---\n# to-hub_P3_E2E e2e-12210006\n\n宛先: P3\n');
+    writeFileSync(join(d, 'mail', 'P3', '2026-12-21_P0_ask.md'), '---\nto: P3\nfrom: P0\nkind: ask\nstatus: open\nat: 2026-12-21T00:00:00Z\n---\n# ふつうの依頼\n\n本文\n');
+    A.markMailRead(d, 'P3', '2026-12-23T00:00:00Z', { noHand: true }); const st = Object.fromEntries(A.loadMail(d, 'P3').map((m) => [m.title, m.status]));
+    ok('受け取り箱: 秘書の to-hub から写した通し試験の連絡（kind ask・題に E2E e2e-）は読んだ回に済みにする。ふつうの依頼は済みにしない（2026-12-23）', st['to-hub_P3_E2E e2e-12210006'] === 'done' && st['ふつうの依頼'] !== 'done', JSON.stringify(st)); }
   { const d = mkdtempSync(join(tmpdir(), 'idea-del2-')); const a1 = importIdeas(d, ['x/ideas/20261201T010000Z_idea.md'], () => '# IDEA: 残す\n\nふつうのメモ\n');
     const a2 = importIdeas(d, ['x/ideas/20261201T020000Z_idea.md'], () => `# IDEA: 引用\n\n例の書き方:\n消す: ${a1[0]}\n`);
     ok('IDEA: ふつうの IDEA の本文に「消す: <名前>」の行があっても消さない（消すのは「# IDEA を消す」の記録だけ・2026-12-17）', a1.length === 1 && a2.length === 1 && a2.removed.length === 0 && loadIdeas(d).length === 2, JSON.stringify([a1, a2])); }
@@ -1849,6 +1880,7 @@ ok('トークン: brake_pct が null ならブレーキは切れたまま', !tok
   ok('inbox-run --handed: GitHub が無い所では渡した印を付けるだけ', /✓ 渡した印/.test(out) && /^handed: .* lead$/m.test(readFileSync(join(d, 'mail', 'P3', 'a.md'), 'utf8')), out);
   const o2 = String(execFileSync(process.execPath, [bin, 'inbox-run', 'P3', '--dir', d, '--no-claim'], { env, cwd: d, encoding: 'utf8' }));
   ok('inbox-run: inbox --mark の一覧を出す（起きた記録を書く）', existsSync(join(d, 'mail', 'P3', '_seen.json')), o2.slice(0, 200));
+  ok('inbox-run: 終わり方（update_type は result・自分のスレッドを閉じる）を最後に出す（2026-12-25 P1）', /終わり方/.test(o2) && /set_thread_resolved/.test(o2) && /終わり方/.test(out), o2.slice(-200));
 }
 
 // 担当へ渡した印（2026-12-06 秘書の伝言が既読のまま渡らなかった）
@@ -2074,6 +2106,21 @@ ok('トークン: brake_pct が null ならブレーキは切れたまま', !tok
   rmSync(d, { recursive: true, force: true });
 }
 
+// ステータスの書き直しで answered・answers が消えたら止める（2026-12-24: 丸ごと書き直して答えた印 2 件が消えた）
+{
+  const A = await import('../bin/auto.mjs');
+  const r = mkdtempSync(join(tmpdir(), 'drop-')); const g = (...a) => execFileSync('git', a, { cwd: r, stdio: 'ignore' });
+  g('init', '-q'); g('config', 'user.email', 't@t'); g('config', 'user.name', 't');
+  const td = join(r, 'hub', 'threads'); mkdirSync(td, { recursive: true }); writeFileSync(join(r, 'hub', 'registry.json'), '{}');
+  writeFileSync(join(td, 'x1.json'), JSON.stringify({ role: 'x', now: 'a', answered: ['c1', 'c2'], answers: { c1: '入れる' } })); g('add', '-A'); g('commit', '-qm', 'base');
+  const tmp2 = mkdtempSync(join(tmpdir(), 'drop-chk-')); mkdirSync(join(tmp2, 'threads'));
+  writeFileSync(join(tmp2, 'threads', 'x1.json'), JSON.stringify({ role: 'x', now: 'b', answered: ['c1'] }));
+  const bad = A.answeredDropped(tmp2, { base: 'HEAD', cwd: r });
+  writeFileSync(join(tmp2, 'threads', 'x1.json'), JSON.stringify({ role: 'x', now: 'b', answered: ['c1', 'c2', 'c3'], answers: { c1: '入れる' } }));
+  const good = A.answeredDropped(tmp2, { base: 'HEAD', cwd: r });
+  ok('ステータス: 書き直しで前の版の answered の id が消えたら ✗（一時フォルダでもリポジトリの同じ名前と比べる）・足すだけなら通す', bad.length === 1 && /c2/.test(bad[0]) && good.length === 0, JSON.stringify([bad, good]));
+  rmSync(r, { recursive: true, force: true }); rmSync(tmp2, { recursive: true, force: true });
+}
 // 置き損ねた答えの mail の置き直し（2026-12-08: 決定の PR が分かれて答えの mail だけ落ち、担当へ届かなかった）
 {
   const A = await import('../bin/auto.mjs');
@@ -2083,6 +2130,11 @@ ok('トークン: brake_pct が null ならブレーキは切れたまま', !tok
   writeFileSync(join(d, 'threads', 'p4-c21.json'), JSON.stringify({ role: 'sim', now: 'x', next: 'y', waiting: '', answered: ['test-e2e-got'], updated: '2026-12-08' }));
   const r1 = A.missingAnswerMails(d, { now: '2026-12-08T03:00:00Z' }); const r2 = A.missingAnswerMails(d, { now: '2026-12-08T03:05:00Z' });
   ok('答えの mail: 24 時間以内にボタンで決まったのに mail が無いカードだけ置き直す（古い・受け取り済み・2 回目は置かない）', r1.length === 1 && /test-e2e-a/.test(r1[0]) && /^mail\/P4\//.test(r1[0]) && r2.length === 0, JSON.stringify([r1, r2]));
+  card('test-e2e-own', { owner: 'p4-c21x' }); const r3 = A.missingAnswerMails(d, { now: '2026-12-08T03:10:00Z' });
+  const m3 = A.loadMail(d, 'P4').find((m) => m.title === 'ダッシュボードの答え test-e2e-own');
+  const m1 = A.loadMail(d, 'P4').find((m) => m.title === 'ダッシュボードの答え test-e2e-a');
+  ok('答えの mail: 担当のある試しのカード（e2e start --thread）は依頼で置き、受け取り箱が渡す（R9。知らせだと渡さず必ず ✗ だった）', r3.length === 1 && m3?.kind === 'ask' && A.handKind(m3) && m1?.kind === 'notice', JSON.stringify([r3, m3?.kind, m1?.kind]));
+  { let threw = ''; try { A.e2eStart(d, { run: 'e2e-bad', targets: ['P4'], thread: 'cmsg_01AbC' }); } catch (e) { threw = e.message; } ok('試し: --thread にステータスの無い値（スレッドの URL・cmsg）を渡したら始めない', /ステータス/.test(threw), threw); }
   rmSync(d, { recursive: true, force: true });
 }
 // 答えの渡し先（2026-12-08）: 道具が担当を引いて出し、渡すのは統括
@@ -2455,6 +2507,40 @@ ok('トークン: brake_pct が null ならブレーキは切れたまま', !tok
   rmSync(g, { recursive: true, force: true });
 }
 
+// 2026-12-25 System Issues 13 件: 浅い clone（新しいセッション）ではマージ済みの古い PR が git の履歴に無く、カードが「長く待っている」に戻った。
+//   開いている PR の全部（allOpen）で閉じたカードを畳む・浅い clone の境目のコミットを仕組みの変更に数えない
+{ const A = await import('../bin/auto.mjs');
+  const open = Object.defineProperty([], 'allOpen', { value: new Set([501]) }); // カードの要る PR は 0 件（状態系の PR だけが開いている回）
+  const cards = [{ id: 'p9-old-100', from: 'P9', pr: 100, ask: '古い PR をマージするか', options: ['マージする'], since: '2026-12-01' }, { id: 'p9-new-501', from: 'P9', pr: 501, ask: '開いている PR をマージするか', options: ['マージする'], since: '2026-12-01' }];
+  const f = A.foldApprovals(cards, '2026-12-25', [], null, Date.now(), open.allOpen);
+  ok('浅い clone: 開いていない PR のカードは、git の履歴に無くても畳み、開いている PR のカードは残す', f.active.map((x) => x.id).join() === 'p9-new-501' && /開いていない/.test(f.stale[0]?.why || ''), JSON.stringify(f));
+  const items = A.audit({ now: '2026-12-25T00:00:00Z', today: '2026-12-25', openPrs: open, approvals: { waiting: cards, decided: [], errors: [] }, registry: { projects: [] }, threads: { list: [], errors: [] }, patrol: { last_run: '2026-12-25T00:00:00Z', records: [] } });
+  ok('浅い clone: audit はカードの要る PR が 0 件の回でも、閉じた PR のカードを「長く待っている」に出さない', !items.some((x) => x.kind === 'oldcard' && /p9-old-100/.test(x.what)), JSON.stringify(items.filter((x) => x.kind === 'oldcard')));
+  const dec = { ...cards[0], decided_at: '2026-12-24T15:00:00Z', chose: 'マージする' };
+  const items2 = A.audit({ now: '2026-12-25T00:00:00Z', today: '2026-12-25', openPrs: open, approvals: { waiting: [], decided: [dec], errors: [] }, registry: { projects: [] }, threads: { list: [], errors: [] }, patrol: { last_run: '2026-12-25T00:00:00Z', records: [{ path: 'replies/approvals/20261224T140000Z_p9-old-100.md', at: '2026-12-24T14:00:00Z', seen: '2026-12-24T14:10:00Z', handed: null }] } });
+  ok('浅い clone: 決まって PR も閉じたカードの答えは「担当に渡っていない」に出さない', !items2.some((x) => x.kind === 'unhanded'), JSON.stringify(items2.filter((x) => x.kind === 'unhanded')));
+  // 浅い clone の境目
+  const src = mkdtempSync(join(tmpdir(), 'shsrc-')); const g = (a, c = src) => execFileSync('git', a, { cwd: c, stdio: 'ignore' });
+  g(['init', '-q', '-b', 'main']); g(['config', 'user.email', 't@x']); g(['config', 'user.name', 't']);
+  mkdirSync(join(src, 'hub', 'mail', 'P1'), { recursive: true }); mkdirSync(join(src, 'hub', 'e2e', 'runs'), { recursive: true });
+  writeFileSync(join(src, 'hub', 'fire.json'), '{}'); writeFileSync(join(src, 'hub', 'e2e', 'runs', 'e2e-1.json'), JSON.stringify({ run: 'e2e-1', at: '2026-01-01T00:00:00Z', state: 'passed', routes: [] }));
+  g(['add', '.']); g(['commit', '-q', '-m', 'one']);
+  for (const k of [2, 3]) { writeFileSync(join(src, 'hub', 'mail', 'P1', `m${k}.md`), 'x'); g(['add', '.']); g(['commit', '-q', '-m', `mail ${k}`]); }
+  const dst = mkdtempSync(join(tmpdir(), 'shdst-')); rmSync(dst, { recursive: true, force: true });
+  execFileSync('git', ['clone', '-q', '--depth', '1', `file://${src}`, dst], { stdio: 'ignore' });
+  const due = A.e2eDue(join(dst, 'hub'), { root: dst, since: '2000-01-01T00:00:00Z' });
+  ok('浅い clone: 境目のコミット（mail だけ）を「連絡の仕組みを変えた」に数えない', due.commits.length === 0, JSON.stringify(due));
+  rmSync(src, { recursive: true, force: true }); rmSync(dst, { recursive: true, force: true });
+}
+
+// 2026-12-25 P0: ステータスの「いま」の「PR 9123 で人の答え待ち」が、答え・マージの後も台帳に載り、統括が「承認待ち」と人に伝えた
+{ const A = await import('../bin/auto.mjs');
+  const t = { now: '型は PR 9123 で人の答え待ち', answered: ['p3-c30-merge-9123'], answers: { 'p3-c30-merge-9123': '入れる' } };
+  ok('いまの文: 答え済みのカードの PR を待つと書いた文に「答え済み」を足す', A.nowAnswered(t) === '型は PR 9123 で人の答え待ち（答え済み: 入れる）', A.nowAnswered(t));
+  ok('いまの文: 番号の後に待ちが無い文・答えていない番号は変えない', A.nowAnswered({ now: 'PR 9123 を入れた。判断待ちだけ数える', answered: ['p3-c30-merge-9123'] }) === 'PR 9123 を入れた。判断待ちだけ数える' && A.nowAnswered({ now: 'PR 9124 で人の答え待ち', answered: ['p3-c30-merge-9123'] }) === 'PR 9124 で人の答え待ち');
+  ok('いまの文: answer-put で書く版も正す', /答え済み: 入れる/.test(A.answerApply({ now: '型は PR 9123 で人の答え待ち', answered: [] }, 'p3-c30-merge-9123', '入れる', '2026-12-25').now));
+}
+
 const failed = results.filter((x) => !x.pass);
 {
   const A = await import('../bin/auto.mjs');
@@ -2570,6 +2656,13 @@ const failed = results.filter((x) => !x.pass);
   const s0 = A.e2eSee(d, { now: '2026-12-13T06:00:00Z', openPrs: [9001] }).filter((x) => x.kind === 'progress');
   const s1 = A.e2eSee(d, { now: '2026-12-13T06:00:00Z', openPrs: [1] }).filter((x) => x.kind === 'progress');
   ok('見える不具合: チャットで答えたカードの PR が閉じられていれば「進行中に残る」に数えない', s0.length === 1 && s1.length === 0, `${s0.length}|${s1.length}`); }
+{ const A = await import('../bin/auto.mjs'); // 2026-12-25: e2e see・催促・見回りは audit に開いている PR を渡しておらず、浅い clone でマージ済み PR のカードが「長く待っている」に出続けた
+  const d = mkdtempSync(join(tmpdir(), 'seeold-')); mkdirSync(join(d, 'approvals')); mkdirSync(join(d, 'threads'));
+  writeFileSync(join(d, 'registry.json'), JSON.stringify({ projects: [{ id: 'tazuna', code: 'P3', threads: [{ code: 'P3-00', name: 'P3 統括', status: 'p3-00' }] }] }));
+  writeFileSync(join(d, 'approvals', 'p3-old.json'), JSON.stringify({ id: 'p3-old', from: 'P3 統括', ask: '古い PR を入れるか', options: ['入れる', 'やめる'], pr: 4242, merge_on: '入れる', since: '2026-11-20', state: 'waiting', request: 'r', then: ['a', 'b'] }));
+  writeFileSync(join(d, 'threads', 'p3-00.json'), JSON.stringify({ role: 'P3 統括', now: 'x', next: 'y', waiting: '', updated: '2026-12-12' }));
+  const old = (o) => A.e2eSee(d, { now: '2026-12-13T06:00:00Z', openPrs: o }).filter((x) => x.kind === 'oldcard' || /p3-old/.test(x.what));
+  ok('見える不具合: 開いていない PR のカードは、git の履歴に無くても「長く待っている」に出さない（開いていれば出す）', old([1]).length === 0 && old([4242]).length > 0, `${old([1]).length}|${old([4242]).length}`); }
 for (const x of results) console.log(`${x.pass ? '✓' : '✗'} ${x.name}${x.pass || !x.extra ? '' : `\n    ${x.extra}`}`);
 { // hub 当番の次の手（v1.50.1）
   const reg = { projects: [{ code: 'P0' }] }; const now = '2026-12-10T15:00:00Z';
@@ -2618,6 +2711,11 @@ for (const x of results) console.log(`${x.pass ? '✓' : '✗'} ${x.name}${x.pas
   const r = U.infraIssues(rows, c, now, { pct: 10, at: now });
   ok('見張り: 目安超え・設定と違うモデル・太った続くセッションを担当のプロジェクトつきで出す', ['budget', 'model', 'context'].every((k) => r.issues.some((x) => x.kind === k && x.project === 'P0')), JSON.stringify(r.issues.map((x) => x.kind)));
   ok('見張り: 文脈の小さいスレッドは引き継ぎを出さない', !r.issues.some((x) => x.kind === 'handoff'));
+  { // 2026-12-23 P0: その日に測れていない行・今の一覧に無い定期実行の行では依頼を作らない
+    const tr = rows.map((x) => (x.session === 'session_h' ? { ...x, trigger: 'trig_old' } : x));
+    const gone = U.infraIssues(tr, c, now, { pct: 10, at: now }, { triggers: new Set(['trig_new']) }).issues.filter((x) => x.kind === 'model');
+    const late = U.infraIssues(rows, c, new Date(Date.parse(now) + 21 * 3600000).toISOString(), { pct: 10, at: now }).issues.filter((x) => x.kind === 'model');
+    ok('見張り: 今の定期実行の一覧に無い行・その日に測れていない行ではモデルの依頼を作らない', gone.length === 0 && late.length === 0, JSON.stringify([gone.length, late.length])); }
   { const big = rows.concat([{ at: now, session: 'w2', label: '大きいスレッド', project: 'P3', thread: 'p3-x', kind: 'thread', cost: 5, by_model: { 'claude-opus-5-5': 5 }, context: 300000 }, { at: new Date(Date.parse(now) - 2 * D).toISOString(), session: 'w3', label: '古いスレッド', project: 'P3', kind: 'thread', cost: 5, by_model: {}, context: 300000 }]);
     const hs = U.infraIssues(big, c, now, { pct: 10, at: now }).issues.filter((x) => x.kind === 'handoff');
     ok('見張り: 文脈が 25 万を超えたスレッド（1 日以内）に引き継ぎを出す（T4）', hs.length === 1 && hs[0].project === 'P3' && /300k/.test(hs[0].what) && /project-lead/.test(hs[0].what), JSON.stringify(hs));
@@ -2706,5 +2804,45 @@ ok('秘書: 音声向けの文は「PR 7643 で」も消し、「12/17」の日�
   ok('上げたとき: ローカル型の判定を記録し、手順書のひな形もローカル型で出す', A.hubKind(dl) === 'local' && readFileSync(join(dl, 'ops', 'P0.md'), 'utf8').startsWith('local'));
   const sd = A.shelfDefault(d); ok('これまでの成果: 手元のサーバーの型は room.json の shelf が無くても、サーバーが出すフォルダを棚にする（無ければ出さない）', sd === null || typeof sd.shelf === 'object');
   rmSync(d, { recursive: true, force: true }); rmSync(dl, { recursive: true, force: true }); rmSync(t, { recursive: true, force: true }); }
+{ const A = await import('../bin/auto.mjs');
+  // 2026-12-22 秘書の知らせ: 答えたカード（answered）のあとの新しい人待ちが、そのカードを理由に Action Required に出なかった
+  const reg = { projects: [{ id: 'P9', code: 'P9', name: 'x', threads: [{ role: 'P9-C1 試し', code: 'P9-C1', url: '' }] }] };
+  const card = { id: 'p9-c1-start', from: 'P9-C1 試し', thread: 'https://example.invalid/t1', ask: 'どこから始めるか', options: ['a', 'b'], since: '2026-12-22' };
+  const st = (answered) => ({ list: [{ id: 'p9-c1', role: 'P9-C1 試し', updated: '2026-12-22', now: 'x', waiting: '人が刷って合い方を知らせる', answered }], errors: [] });
+  const w = (answered) => A.threadWaits({ today: '2026-12-22', approvals: { waiting: [card], decided: [], errors: [] }, registry: reg, threads: st(answered) });
+  ok('人待ち: 答えたカード（answered）は「ボタンがある」に数えず、そのあとの人待ちを Action Required に出す', w(['p9-c1-start']).length === 1 && w([]).length === 0, JSON.stringify([w(['p9-c1-start']).length, w([]).length]));
+}
+{ const A = await import('../bin/auto.mjs');
+  // 再整理の提案（2026-12-25 計画シート info_ripen）: 消さない変更（do）と、まとめる・消す（ask）に分ける
+  const d = mkdtempSync(join(tmpdir(), 'tidy-')); const ex = join(d, 'ex'); for (const k of ['alpha/deck', 'beta', 'gamma']) mkdirSync(join(ex, k), { recursive: true }); mkdirSync(join(d, 'areas'));
+  const cj = (k, cards, extra = 0) => writeFileSync(join(ex, k, 'cards.json'), JSON.stringify({ hash: Object.fromEntries([...cards, ...Array(extra).fill(0)].map((_, i) => [`h${i}`, 'x'])), cards }));
+  cj('alpha', [{ id: 'foul-01', title: '汚れは 3 か月で 2 倍になる', topics: ['伝熱', '保守'], hash: 'new', updated: '2026-01-10 09:00' }, { id: 'memo-01', title: '洗い方の候補', state: 'memo', topics: ['保守'], updated: '2025-11-01 09:00' }, { id: 'gone-01', title: '前の見積もり', state: 'old', topics: ['伝熱'], updated: '2025-10-01 09:00' }, { id: 'bare-01', title: '題だけ', updated: '2026-01-10 09:00' }], 2);
+  cj('beta', [{ id: 'foul-02', title: '汚れは 3 か月で 2 倍になった', topics: ['伝熱', '保守', '地図に無い語'], updated: '2026-01-10 09:00' }]);
+  cj('gamma', [{ id: 'far-01', title: 'まったく別の話', topics: ['保守'], updated: '2026-01-10 09:00' }]);
+  writeFileSync(join(ex, 'alpha', 'deck', 'deck.json'), JSON.stringify({ graph: { nodes: [{ id: 's1', props: { cards: ['foul-01', 'none-09'], cards_seen: { 'foul-01': 'before' } } }] } }));
+  writeFileSync(join(d, 'areas', 'heat.md'), '# 熱\n## 案件: HX の汚れ\n## 案件: HX 徹底調査\n## 案件: HX の差分\n## 案件: 掃除と HX\n## 案件: ポンプ\n');
+  writeFileSync(join(d, 'map.json'), JSON.stringify({ graph: { nodes: [{ id: 'a', type: 'topic', name: '伝熱' }, { id: 'b', type: 'keyword', name: '保守' }, { id: 'c', type: 'entry', name: '地図に無い語' }] } }));
+  const cfg = { shelf: { explain_dir: ex, groups: [] }, tidy: { areas_dir: join(d, 'areas'), map: join(d, 'map.json') } };
+  const inp = A.tidyInputs(cfg); const p = A.tidyPlan(inp, { today: '2026-01-11' }); const kinds = (l) => l.map((x) => x.kind).sort().join();
+  ok('再整理: 読む物（名前の無い枚数・節・地図の語・資料のずれ）', inp.unnamed.alpha === 2 && inp.sections.length === 5 && inp.map.length === 2 && inp.docs.map((x) => x.why).sort().join() === 'changed,missing', JSON.stringify([inp.unnamed, inp.sections.length, inp.map, inp.docs]));
+  ok('再整理: 消さない変更は do（名前・分野の語・地図・関連・メモ・資料）', kinds(p.do) === 'doc,map,memo,name,related,topics' && p.do.find((x) => x.kind === 'related').cases.join() === 'alpha,gamma,beta'.split(',').sort().join() && p.do.find((x) => x.kind === 'map').words.join() === '地図に無い語', kinds(p.do) + JSON.stringify(p.do.find((x) => x.kind === 'related')));
+  ok('再整理: まとめる・消すは ask（案件をまたぐ題の重なり・古い印・同じ語の節 4 つ・分野の語が同じ案件）', kinds(p.ask) === 'cases,old,overlap,sections' && p.ask.find((x) => x.kind === 'sections').sections.length === 4 && p.ask.find((x) => x.kind === 'overlap').cards.join() === 'alpha#foul-01,beta#foul-02', kinds(p.ask));
+  ok('再整理: もう同じテーマに並んでいる案件は「まとめる」に出さない', !A.tidyPlan({ ...inp, groups: [{ title: '熱', rows: ['alpha', 'beta'] }] }, { today: '2026-01-11' }).ask.some((x) => x.kind === 'cases'));
+  const g = A.tidyPlan(inp, { today: '2026-01-11', only: 'gamma' }); ok('再整理: --case は、その案件が関わる提案と節だけ', kinds(g.do) === 'related' && kinds(g.ask) === 'sections', kinds(g.do) + '/' + kinds(g.ask));
+  { const c2 = { shelf: { explain_dir: 'docs/ex/out' }, tidy: { scripts_dir: 'docs/ex' } }; const B = { hash: { a: 1, b: 1 }, cards: [{ id: 'k-1' }] };
+    const run = (rows, aft) => A.tidyAdditive(rows, c2, () => B, () => aft);
+    ok('再整理: 消さない変更だけの検査（置き場の中の追加と変更・カードが減らない・名前が消えない）', run([['M', 'docs/ex/x/explain.json'], ['A', 'docs/ex/out/x/appendix/t.html'], ['M', 'docs/ex/out/x/cards.json']], { hash: { a: 1, b: 1, c: 1 }, cards: [{ id: 'k-1' }, { id: 'k-2' }] }).length === 0
+      && run([['D', 'docs/ex/x/old.md']], B).length === 1 && run([['M', 'tools/a.js']], B).length === 1 && run([['R100', 'docs/ex/y/explain.json']], B).length === 1
+      && run([['M', 'docs/ex/out/x/cards.json']], { hash: { a: 1, b: 1 }, cards: [] })[0].includes('k-1') && run([['M', 'docs/ex/out/x/cards.json']], { hash: { a: 1 }, cards: [{ id: 'k-1' }] }).length === 1 && run([], B).length === 1); }
+  writeFileSync(join(d, 'room.json'), JSON.stringify(cfg)); const [code, out] = quiet(() => A.main(['tidy', '--dir', d, '--today', '2026-01-11', '--write']));
+  ok('再整理: コマンドは人に聞く提案があれば 2 で終わり、--write は tidy.json だけ書く', code === 2 && out.includes('■ 人に聞く') && JSON.parse(readFileSync(join(d, 'tidy.json'), 'utf8')).ask.length === 4 && A.tidyPlan(A.tidyInputs({ shelf: { explain_dir: join(d, 'none') } }), {}).ask.length === 0, String(code));
+  rmSync(d, { recursive: true, force: true }); }
+{ const A = await import('../bin/auto.mjs');
+  // 案件を始めると、常駐レポートの台本（カードのひな形）も置く（2026-12-25 計画シート info_ripen）
+  const d = mkdtempSync(join(tmpdir(), 'init-')); const hub = join(d, 'hub'); mkdirSync(hub); writeFileSync(join(hub, 'setup.json'), JSON.stringify({ explain_paths: [`${d.split('\\').join('/')}/ex/{theme}/**`] }));
+  const [code, out] = quiet(() => A.main(['init', 'fouling', '--dir', hub])); const f = join(d, 'ex', 'fouling', 'explain.json');
+  const has = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null;
+  ok('立ち上げ: init は常駐レポートの台本も置く（名前つきのメモのカード・付録の置き場）', code === 0 && has && has.id === 'fouling' && has.findings[0].id === 'find-01' && has.findings[0].state === 'memo' && existsSync(join(d, 'ex', 'fouling', 'appendix')) && out.includes('explain.json'), out);
+  rmSync(d, { recursive: true, force: true }); }
 console.log(`\n${results.length - failed.length}/${results.length} 件`);
 process.exit(failed.length ? 1 : 0);

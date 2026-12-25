@@ -61,7 +61,9 @@
             "kind": { "$ref": "#/$defs/kind" },
             "hidden": { "type": "boolean", "description": "部品を消す（正本には残し、どのビュー・PPTX にも描かない）" },
             "proposal": { "type": "boolean", "description": "AI の提案（未採用）。描かない・図では破線" },
-            "proposal_note": { "type": "string" }
+            "proposal_note": { "type": "string" },
+            "cards": { "type": "array", "items": { "type": "string", "pattern": "^([A-Za-z0-9_.-]{1,60})?#?[a-z0-9][a-z0-9-]{0,39}$" }, "description": "元のカード（この箱を作るのに使った常駐レポートのカード）。カードの名前か <案件>#<カードの名前>。確認ビュー・論文ビューに「元 ▸」が出る（card_refs.py）" },
+            "cards_seen": { "type": "object", "additionalProperties": { "type": "string" }, "description": "元のカードを資料に写し終えた時のハッシュ（build.py --mark-cards が書く）。カードが後で変わると「元が変わった」が出る" }
           },
           "allOf": [
             { "if": { "properties": { "kind": { "const": "deck" } } }, "then": { "properties": {

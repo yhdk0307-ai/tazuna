@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // tazuna-explain — 説明の台本（explain.json）を検査し、読み上げと図の光る枠が同期する説明ページ（HTML 1 枚）を組む。
 //
+//   node explain.mjs init    <台本のフォルダ> [--id <名前>] [--title <題>] [--goal <目的>]   … 案件を始めるときの台本（各節にメモのカード 1 枚・付録の置き場）
+//   node explain.mjs name-cards <台本.json…>   … 今ある台本の名前の無いカードに名前（base-01・find-01・out-01 …）を付ける（移行用）
 //   node explain.mjs check   <台本.json> [--root <リポジトリ>]
 //   node explain.mjs build   <台本.json> --out <フォルダ> [--root <リポジトリ>] [--tool <図ツールの URL>] [--back-link <上の頁の URL> --back-label <名前>] [--terms <用語集.json>] [--log <記録.json> --thread <名前> --url <配信先の URL>]
 //   node explain.mjs deck    <台本.json> --out <資料のフォルダ> [--root <リポジトリ>] [--chapter report|paper] [--force]   … レポートから deck.json（tazuna-docs の正本）を起こす
@@ -13,7 +15,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync } from
 import { dirname, resolve, join, basename, relative } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { checkReport, buildReport, applyEdits, parseEdits } from './report.mjs';
+import { checkReport, buildReport, applyEdits, parseEdits, scriptSkeleton } from './report.mjs';
 import { craftWarnings } from './craft.mjs';
 import { writeDeck } from './deck.mjs';
 
@@ -102,24 +104,66 @@ export function check(script, { base = '.', root = '.' } = {}) {
 
 // ---- 組み立て ----
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export function mdLite(text) {
-  const out = []; let list = [];
-  const inl = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
-  const flush = () => { if (list.length) { out.push(`<ul>${list.join('')}</ul>`); list = []; } };
-  let tbl = [];
-  const cells = (r) => r.replace(/^\|/, '').replace(/\|$/, '').split('|').map((x) => x.trim());
-  const flushT = () => { if (!tbl.length) return; const rows = tbl.filter((r) => !/^\|?[\s:|-]+\|?$/.test(r)); const [h, ...b] = rows; out.push(`<div class="tbl"><table><thead><tr>${cells(h).map((x) => `<th>${inl(x)}</th>`).join('')}</tr></thead><tbody>${b.map((r) => `<tr>${cells(r).map((x) => `<td>${inl(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`); tbl = []; };
-  for (const raw of String(text).split(/\r?\n/)) {
-    const l = raw.trim();
-    if (l.startsWith('|')) { if (list.length) { out.push(`<ul>${list.join('')}</ul>`); list = []; } tbl.push(l); continue; }
-    flushT();
-    if (!l) { flush(); continue; }
-    if (/^[-*] /.test(l)) { list.push(`<li>${inl(l.slice(2))}</li>`); continue; }
-    flush();
-    const h = /^(#{1,4})\s+(.*)$/.exec(l);
-    out.push(h ? `<h${Math.min(h[1].length + 2, 5)}>${inl(h[2])}</h${Math.min(h[1].length + 2, 5)}>` : `<p>${inl(l)}</p>`);
+// md → HTML（付録・レポート）。見出し・段落・表・引用・入れ子の箇条書き・番号つき・コードの囲み（```）・リンク・画像・太字を読む。生の HTML は字として出す
+// link(href) でリンク先を書き換えられる（付録どうしの .md → .html）
+export function mdLite(text, link = (h) => h) {
+  const safe = (h) => (/^\s*(javascript|data|vbscript):/i.test(h) ? '#' : h);
+  const un = (t) => t.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  const HREF = '((?:[^()\\s]|\\([^()\\s]*\\))+)(?:\\s+&quot;.*?&quot;)?'; // URL の中の (…) は 1 段まで
+  const IMG = new RegExp(`!\\[([^\\]]*)\\]\\(${HREF}\\)`, 'g'); const LINK = new RegExp(`\\[([^\\[\\]]+)\\]\\(${HREF}\\)`, 'g');
+  const inl = (t) => {
+    const keep = []; const hold = (h) => `\u0000${keep.push(h) - 1}\u0000`;
+    const a = (href, label) => { const h = safe(link(un(href))); return `${hold(`<a href="${esc(h)}"${/^https?:/i.test(h) ? ' target="_blank" rel="noopener"' : ''}>`)}${label}${hold('</a>')}`; };
+    const x = esc(String(t).replace(/`([^`]+)`/g, (m, c) => hold(`<code>${esc(c)}</code>`)))
+      .replace(IMG, (m, alt, src) => hold(`<img src="${esc(safe(link(un(src))))}" alt="${alt}" loading="lazy">`))
+      .replace(LINK, (m, label, href) => a(href, label))
+      .replace(/(^|[\s（(、。])(https?:\/\/[^\s<>（）、。\u0000]+)/g, (m, pre, u) => { const end = /(?:[.,;:)]|&gt;|&quot;)+$/.exec(u)?.[0] || ''; const url = u.slice(0, u.length - end.length); return `${pre}${a(url, url)}${end}`; })
+      .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+    return x.replace(/\u0000(\d+)\u0000/g, (m, i) => keep[Number(i)]);
+  };
+  const cells = (r) => r.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/).map((x) => x.trim().replace(/\\\|/g, '|'));
+  const LI = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/; const FENCE = /^\s*(```+|~~~+)\s*(\S*)/;
+  const L = String(text).replace(/\r\n?/g, '\n').split('\n'); const out = []; let i = 0;
+  const width = (t) => t.replace(/\t/g, '    ').length;
+  // 箇条書き 1 段。字下げが深い行は中の段、字下げだけの行は前の項目の続き
+  const listAt = (ind) => {
+    const first = LI.exec(L[i]); const ord = /\d/.test(first[2]); const items = []; const start = ord ? parseInt(first[2], 10) : 1;
+    while (i < L.length) {
+      const m = LI.exec(L[i]);
+      if (m) {
+        const w = width(m[1]);
+        if (w < ind) break;
+        if (w >= ind + 2 && items.length) { items[items.length - 1] += listAt(w); continue; }
+        if (/\d/.test(m[2]) !== ord) break;
+        items.push(inl(m[3].replace(/^\[([ xX])\]\s+/, (q, c) => (c === ' ' ? '☐ ' : '☑ ')))); i++; continue;
+      }
+      if (L[i].trim() && /^\s{2,}/.test(L[i]) && !FENCE.test(L[i]) && items.length) { items[items.length - 1] += ` ${inl(L[i].trim())}`; i++; continue; }
+      // 空行をはさんでも、次が同じ段の項目なら 1 つの箇条書き（番号が 1 に戻らない）
+      if (!L[i].trim()) { let j = i; while (j < L.length && !L[j].trim()) j++; const n = j < L.length && LI.exec(L[j]); if (n && width(n[1]) >= ind && (width(n[1]) >= ind + 2 || /\d/.test(n[2]) === ord)) { i = j; continue; } }
+      break;
+    }
+    const tag = ord ? 'ol' : 'ul';
+    return `<${tag}${start > 1 ? ` start="${start}"` : ''}>${items.map((x) => `<li>${x}</li>`).join('')}</${tag}>`;
+  };
+  while (i < L.length) {
+    const l = L[i];
+    if (!l.trim()) { i++; continue; }
+    const f = FENCE.exec(l);
+    if (f) { const buf = []; i++; while (i < L.length && !L[i].trim().startsWith(f[1])) buf.push(L[i++]); i++; out.push(`<pre><code${f[2] ? ` data-lang="${esc(f[2])}"` : ''}>${esc(buf.join('\n'))}</code></pre>`); continue; }
+    if (/^\s*<!--/.test(l)) { let j = i; while (j < L.length && !L[j].includes('-->')) j++; if (j < L.length && /-->\s*$/.test(L[j])) { i = j + 1; continue; } } // 書き手向けの注（コメント）は出さない
+    const h = /^\s*(#{1,6})\s+(.*?)\s*#*\s*$/.exec(l);
+    if (h) { const n = Math.min(h[1].length + 2, 5); out.push(`<h${n}>${inl(h[2])}</h${n}>`); i++; continue; }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { out.push('<hr>'); i++; continue; }
+    if (/^\s*\|/.test(l)) {
+      const rows = []; while (i < L.length && /^\s*\|/.test(L[i])) rows.push(L[i++]);
+      const [hd, ...b] = rows.filter((r) => !/^\s*\|?[\s:|-]+\|?\s*$/.test(r)); if (hd == null) continue;
+      out.push(`<div class="tbl"><table><thead><tr>${cells(hd).map((x) => `<th>${inl(x)}</th>`).join('')}</tr></thead><tbody>${b.map((r) => `<tr>${cells(r).map((x) => `<td>${inl(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`); continue;
+    }
+    if (/^\s*>/.test(l)) { const buf = []; while (i < L.length && /^\s*>/.test(L[i])) buf.push(L[i++].replace(/^\s*>\s?/, '')); out.push(`<blockquote>${mdLite(buf.join('\n'), link)}</blockquote>`); continue; }
+    const li = LI.exec(l); if (li) { out.push(listAt(width(li[1]))); continue; }
+    out.push(`<p>${inl(l.trim())}</p>`); i++;
   }
-  flushT(); flush(); return out.join('\n');
+  return out.join('\n');
 }
 
 export function build(script, { base = '.', root = '.', out, tool } = {}) {
@@ -327,6 +371,22 @@ export function stats(log) {
   return { packs: packs.length, passed, rated: rs.length, good, unclear: unclear.length, byStage, byCard, quiz, qmiss, depth, pens, card };
 }
 
+// 今ある台本のカードに名前を付ける（移行用）: 名前の無いカードに、節ごとの頭（base-・find-・out-）＋番号を、今ある名前と重ならないように振る。名前のあるカードは変えない
+export function nameCards(script) {
+  const pre = { premise: 'base', findings: 'find', results: 'out' }; const used = new Set(); let n = 0;
+  for (const k of Object.keys(pre)) for (const c of Array.isArray(script[k]) ? script[k] : []) if (c && c.id) used.add(String(c.id));
+  for (const [k, p] of Object.entries(pre)) { let i = 1; const cs = Array.isArray(script[k]) ? script[k] : [];
+    cs.forEach((c, at) => { if (!c || c.id) return; let id; do { id = `${p}-${String(i++).padStart(2, '0')}`; } while (used.has(id)); used.add(id); cs[at] = { id, ...c }; n++; }); }
+  return n;
+}
+// 台本のひな形を置く（あれば触らない）。auto.mjs init（案件の立ち上げ）もこれを呼ぶ
+export function initScript(dir, { id, title, goal } = {}) {
+  const file = join(dir, 'explain.json'); if (existsSync(file)) return { made: false, file };
+  mkdirSync(join(dir, 'appendix'), { recursive: true });
+  writeFileSync(file, JSON.stringify(scriptSkeleton(id || basename(dir), title, goal), null, 1) + '\n'); writeFileSync(join(dir, 'appendix', '.gitkeep'), '');
+  return { made: true, file };
+}
+
 // ---- CLI ----
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
@@ -348,6 +408,15 @@ if (isMain) {
     if (logf) { saveLog(logf, logPack(loadLog(logf), { id: String(script.id), title: String(script.title), thread: opt('--thread', ''), url: opt('--url', ''), date: new Date().toISOString().slice(0, 10), steps: n, kind: isReport ? 'report' : 'tour', note: opt('--note', ''), check: { errors: r.errors.length, warnings: r.warnings.length } })); }
     console.log(r.built ? `✓ ${relative(process.cwd(), join(resolve(out), 'index.html'))}` : `不合格 ${r.errors.length} 件（組み立てなかった）`);
     process.exit(r.built ? 0 : 1);
+  } else if (cmd === 'init') { // 案件を始めるときの台本: init <台本のフォルダ> [--id <名前>] [--title <題>] [--goal <目的>]。あれば書かない
+    const d = pos[0]; if (!d) { console.error('usage: explain.mjs init <台本のフォルダ> [--id <名前>] [--title <題>] [--goal <目的>]'); process.exit(2); }
+    const r = initScript(resolve(d), { id: opt('--id'), title: opt('--title'), goal: opt('--goal') });
+    console.log(r.made ? `✓ ${relative(process.cwd(), r.file)} を置いた（各節にメモのカード 1 枚・付録は appendix/）。調べた結果はここへカードを足す` : `誤り: ${relative(process.cwd(), r.file)} は既にある（上書きしない）`);
+    process.exit(r.made ? 0 : 1);
+  } else if (cmd === 'name-cards') { // 今ある台本のカードに名前を付ける: name-cards <台本.json…>。名前のあるカードは変えない
+    if (!pos.length) { console.error('usage: explain.mjs name-cards <台本.json…>'); process.exit(2); }
+    for (const f of pos) { const raw = readFileSync(f, 'utf8'); const sc = JSON.parse(raw); const n = nameCards(sc); const ind = (/^\{\r?\n([ \t]+)"/.exec(raw) || [])[1] ?? ' ';
+      if (n) writeFileSync(f, JSON.stringify(sc, null, ind) + '\n'); console.log(`${n ? '✓' : '・'} ${relative(process.cwd(), resolve(f))}: 名前を付けたカード ${n} 枚`); }
   } else if (cmd === 'apply-edits') {
     // 人がページで直した文（返事の「## 直し」）を台本へ入れる。元の文が台本と違うものは入れずに出す。入れた文は script.human に印（ハッシュ）を付ける
     const f = pos[0]; const r = pos[1]; if (!f || !r) { console.error('usage: explain.mjs apply-edits <台本.json> <返事.md> [--dry-run]'); process.exit(2); }
@@ -408,6 +477,6 @@ if (isMain) {
     if (rest.includes('--json')) console.log(JSON.stringify(s));
     else console.log(`説明 ${s.packs} 件（検査合格 ${s.passed}）　評価 ${s.rated} 件: 分かった ${s.good}・分かりにくい ${s.unclear}${Object.keys(s.byStage).length ? `（${Object.entries(s.byStage).map(([k, v]) => `${k} ${v}`).join('・')}）` : ''}${Object.keys(s.byCard).length ? `　分かりにくいカード: ${Object.entries(s.byCard).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join('・')}` : ''}${s.quiz.rated ? `　確認問 ${s.quiz.ok}/${s.quiz.of}（${s.quiz.rated} 件${Object.keys(s.qmiss).length ? `・外れ ${Object.entries(s.qmiss).map(([k, v]) => `問${k} ${v}`).join('・')}` : ''}）` : ''}${s.depth.rated ? `　詳しくを開いた ${s.depth.opened}・リンク ${s.depth.l3}（${s.depth.rated} 件）` : ''}　直したい所 ${s.pens} 件　レポートへの直し ${(lg.edits || []).length} 通（未対応 ${(lg.edits || []).filter((e) => !e.done).length}）${s.card ? '\n→ 決まりを直すカードを出す時（SKILL.md「直し続ける」）' : ''}`);
   } else {
-    console.error('usage: explain.mjs check|build|collect|stats …'); process.exit(2);
+    console.error('usage: explain.mjs init|check|build|deck|collect|stats …'); process.exit(2);
   }
 }

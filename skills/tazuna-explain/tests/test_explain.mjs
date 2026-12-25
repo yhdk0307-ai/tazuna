@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { check, build, planDiagram, parseReply, parseEdit, stats, logPack, mdLite } from '../bin/explain.mjs';
+import { check, build, planDiagram, parseReply, parseEdit, stats, logPack, mdLite, initScript, nameCards } from '../bin/explain.mjs';
 import { checkReport, buildReport, treeDiagram, chartSvg, circled, cardStamps, pageRev } from '../bin/report.mjs';
 import { reportToDeck, deckDiff, genOf, tableData, checkShape } from '../bin/deck.mjs';
+import { createHash } from 'node:crypto';
 
 const dir = mkdtempSync(join(tmpdir(), 'explain-'));
 mkdirSync(join(dir, 'box', 'inner'), { recursive: true });
@@ -170,6 +171,15 @@ assert.deepEqual(rerr(rpt()), [], '良いレポートは合格');
   const ids = new Set(ns.map((n) => n.id)); assert.equal(ids.size, ns.length, 'id は重ならない');
   assert.ok(deck.graph.edges.every((e) => ids.has(e.from) && ids.has(e.to)), '線の両端がある');
   assert.ok(deck.graph.edges.some((e) => e.rel === 'traces'), '根拠 → スライドの traces');
+}
+{ // 元のカード: 名前（id）のあるカードから起こしたスライドは props.cards でそのカードを指し、起こした時のハッシュを持つ（cards.json の hash と同じ作り）
+  const s = rpt(); s.findings[0].id = 'part-01';
+  const { deck } = await reportToDeck(s, { base: dir, root: dir, engineDir: '/nonexistent', planDiagram });
+  const withCards = deck.graph.nodes.filter((n) => n.props.cards);
+  assert.equal(withCards.length, 1); assert.deepEqual(withCards[0].props.cards, ['part-01']); assert.equal(withCards[0].props.kind, 'slide');
+  assert.equal(withCards[0].props.cards_seen['part-01'], createHash('sha1').update(JSON.stringify(s.findings[0])).digest('hex').slice(0, 12));
+  const n = { ...withCards[0], props: { ...withCards[0].props } }; const g = genOf(n); n.props.cards_seen = { 'part-01': 'x' };
+  assert.equal(genOf(n), g, '写し終えた印を付け直しても、人が直した扱いにしない');
 }
 { // 論文型: 要旨・背景・方法・結果・考察。読み上げ（話し言葉）はノートに入れない
   const s = rpt(); s.findings[0].anim = [{ focus: ['flow'], say: 'ここが流れです。' }];
@@ -387,4 +397,77 @@ console.log('ok tazuna-explain');
   await buildReport(s, { ...opt, out: join(dir, 'rshared'), engineDir: join(dir, 'no-engine'), mdLite, planDiagram });
   assert.ok(readFileSync(join(dir, 'rshared', 'index.html'), 'utf8').includes('data-tip="共通の意味">共通語</span>'), '組むと共通の表が当たる');
   console.log('ok 共通の用語集');
+}
+// カードは情報の置き場（2026-12-25 計画シート info_ripen）: 名前 id・熟成の印 state・分野の語 topics・付録 appendix・枚数は縛らず重なりを見る
+{
+  const { titleOverlap, CARD_ID } = await import('../bin/report.mjs');
+  assert.ok(CARD_ID.test('part-07') && !CARD_ID.test('PART 07'), 'id の形');
+  assert.ok(titleOverlap('監視型の船体は **CFRP が向く**', '監視型の船体は CFRP が向く') === 1 && titleOverlap('船体は CFRP が向く', '市場は 2030 年に倍になる') < 0.3, '題の重なり');
+  { const s = rpt(); for (let k = 0; k < 9; k++) s.results.push({ title: `成果 ${'あいうえおかきくけ'[k]} の置き場ができた`, path: 'box' }); assert.ok(!rerr(s).some((e) => /枚まで/.test(e)), '枚数の上限は無い'); }
+  { const s = rpt(); s.results.push({ ...s.results[0] }); assert.ok(checkReport(s, opt).warnings.some((w) => /^W_OVERLAP/.test(w)), '同じ題の 2 枚は重なりの警告'); s.results[s.results.length - 1].state = 'old'; assert.ok(!checkReport(s, opt).warnings.some((w) => /^W_OVERLAP/.test(w)), '古いカードは重なりに数えない'); }
+  { const s = rpt(); s.findings[0].id = 'a-1'; s.findings[1].id = 'a-1'; assert.ok(rerr(s).some((e) => /id「a-1」/.test(e)), '同じ名前は不合格'); s.findings[1].id = 'A 2'; assert.ok(rerr(s).some((e) => /英小文字/.test(e)), '名前の形'); }
+  { const s = rpt(); s.findings[0].id = 'a-1'; assert.ok(checkReport(s, opt).warnings.some((w) => /名前（id）の無いカード/.test(w)), '一部だけ名前があると警告'); }
+  { const s = rpt(); s.findings[0].state = 'draft'; assert.ok(rerr(s).some((e) => /state/.test(e)), '知らない印は不合格'); }
+  { const s = rpt(); s.findings[0].appendix = [{ label: '表', file: 'appendix/none.md' }]; assert.ok(rerr(s).some((e) => /付録のファイルが見つからない/.test(e)), '無い付録は不合格'); s.findings[0].appendix = [{ label: '表', href: 'javascript:alert(1)' }]; assert.ok(rerr(s).some((e) => /付録の href/.test(e)), '危ない href は不合格'); }
+  mkdirSync(join(dir, 'appendix'), { recursive: true });
+  writeFileSync(join(dir, 'appendix', 'makers.md'), '# 会社の表\n\n| 会社 | 国 |\n|---|---|\n| A | 日本 |\n');
+  writeFileSync(join(dir, 'appendix', 'data.csv'), 'a,b\n1,2\n');
+  const s = rpt();
+  Object.assign(s.findings[0], { id: 'f-1', topics: ['machine', 'pump'], appendix: [{ label: '会社の表', file: 'appendix/makers.md' }, { label: '元データ', file: 'appendix/data.csv' }, { label: '採点レポート', href: 'https://example.com/doc' }] });
+  s.results.push({ id: 'r-memo', state: 'memo', title: 'まだ確かめていない話が 1 つある', path: 'box' }, { id: 'r-old', state: 'old', title: '前の見立ては置き換えた', path: 'box' });
+  assert.deepEqual(rerr(s), [], '名前・印・付録つきの台本は合格');
+  const out = join(dir, 'rripen');
+  await buildReport(s, { ...opt, out, engineDir: join(dir, 'no-engine'), mdLite, planDiagram });
+  const html = readFileSync(join(out, 'index.html'), 'utf8');
+  assert.ok(html.includes('data-id="f-1"') && html.includes('href="appendix/makers.html"') && html.includes('href="appendix/data.csv"') && html.includes('付録: 採点レポート'), 'カードに名前と付録のリンク');
+  assert.ok(html.includes('st-memo') && html.includes('st-old') && html.includes('id="c-r-memo"') && html.includes('メモ・古い 2 枚を出す'), 'メモ・古いは畳んでボタンで出す');
+  assert.ok(readFileSync(join(out, 'appendix', 'makers.html'), 'utf8').includes('<table') && existsSync(join(out, 'appendix', 'data.csv')), '付録を置く（md は HTML に）');
+  const idx = JSON.parse(readFileSync(join(out, 'cards.json'), 'utf8')).cards;
+  assert.deepEqual(idx.map((c) => [c.id, c.state]), [['f-1', 'checked'], ['r-memo', 'memo'], ['r-old', 'old']], '索引に名前のあるカード');
+  assert.ok(idx[0].hash && idx[0].updated && idx[0].topics.includes('pump') && idx[0].appendix[0].href === 'appendix/makers.html', '索引にハッシュ・更新・分野・付録');
+  { // 付録の md（2026-12-25 v1.89.2）: リンク・番号つき・入れ子・コードの囲み・表の中のリンク
+    const h = mdLite('- 親 [出典](https://ex.com/a_(b)?x=1&y=2)\n  - 子 **太字**\n- 次\n\n1. 一\n\n2. 二\n\n```txt\n | 図 <b>\n```\n\n| 名 | 出典 |\n|---|---|\n| A\\|B | [**表**](https://ex.com/t) |\n\n[悪い](javascript:alert(1)) と https://ex.com/raw。');
+    assert.ok(h.includes('href="https://ex.com/a_(b)?x=1&amp;y=2" target="_blank" rel="noopener">出典</a>'), 'リンク（URL の中の括弧と &）');
+    assert.ok(/<li>親 .*<ul><li>子 <b>太字<\/b><\/li><\/ul><\/li><li>次<\/li>/.test(h), '入れ子の箇条書き');
+    assert.ok(h.includes('<ol><li>一</li><li>二</li></ol>'), '空行をはさんだ番号つきも 1 つ');
+    assert.ok(h.includes('<pre><code data-lang="txt"> | 図 &lt;b&gt;</code></pre>'), 'コードの囲みは字のまま');
+    assert.ok(h.includes('<td>A|B</td>') && h.includes('<b>表</b></a></td>'), '表の中のリンクと太字');
+    assert.ok(!/javascript:/i.test(h) && h.includes('>https://ex.com/raw</a>。'), '危ないリンクは外す・裸の URL もリンク');
+    assert.ok(mdLite('<!-- 注\n2 行 -->\n本文') === '<p>本文</p>', '書き手向けの注は出さない');
+    writeFileSync(join(dir, 'appendix', 'more.md'), '[会社の表](makers.md) [外](other.md)\n\n```mermaid\nflowchart TB\n```\n');
+    const t = JSON.parse(JSON.stringify(s)); t.findings[0].appendix.push({ label: '続き', file: 'appendix/more.md' });
+    const o = join(dir, 'rripen2'); const b1 = await buildReport(t, { ...opt, out: o, engineDir: join(dir, 'no-engine'), mdLite, planDiagram, back: '../room/?a=1&b=2', backLabel: '入口' });
+    const a = readFileSync(join(o, 'appendix', 'more.html'), 'utf8'); assert.ok(a.includes('href="makers.html"') && a.includes('href="other.md"'), '付録どうしのリンクだけ .html へ');
+    assert.ok(b1.warnings.some((w) => /mermaid/.test(w)), 'mermaid は警告');
+    const b2 = await buildReport(t, { ...opt, out: o, engineDir: join(dir, 'no-engine'), mdLite, planDiagram });
+    assert.ok(readFileSync(join(o, 'index.html'), 'utf8').includes('<a class="back" href="../room/?a=1&amp;b=2">← 入口</a>') && b2.warnings.some((w) => /戻り先/.test(w)), '戻り先を付け忘れても前の版から引き継ぐ');
+  }
+  console.log('ok カードの名前・印・付録・重なり');
+}
+{
+  // 案件を始めるときの台本（2026-12-25）: 検査に通り、名前つきのメモのカードが各節に 1 枚。2 回目は上書きしない
+  const d = join(dir, 'newcase'); const r = initScript(d, { title: '汚れの調査', goal: '掃除の周期の目安を知る' });
+  const sc = JSON.parse(readFileSync(r.file, 'utf8')); const c = checkReport(sc, { base: d, root: dir });
+  assert.ok(r.made && sc.id === 'newcase' && c.errors.length === 0, 'ひな形が検査に通る: ' + c.errors.join('／'));
+  assert.deepEqual(['premise', 'findings', 'results'].map((k) => [sc[k][0].id, sc[k][0].state]), [['base-01', 'memo'], ['find-01', 'memo'], ['out-01', 'memo']]);
+  assert.ok(existsSync(join(d, 'appendix')) && initScript(d).made === false, '付録の置き場・上書きしない');
+  console.log('ok 案件を始めるときの台本');
+}
+{
+  // 今ある台本に名前を付ける: 名前のあるカードは変えず、重ならない番号を振る
+  const sc = { premise: [{ title: 'a' }], findings: [{ id: 'find-01', title: 'b' }, { title: 'c' }, { title: 'd' }], results: [{ title: 'e' }] };
+  assert.equal(nameCards(sc), 4);
+  assert.deepEqual([sc.premise[0].id, ...sc.findings.map((c) => c.id), sc.results[0].id], ['base-01', 'find-01', 'find-02', 'find-03', 'out-01']);
+  assert.equal(nameCards(sc), 0); assert.equal(Object.keys(sc.findings[1])[0], 'id');
+  console.log('ok 今ある台本に名前を付ける');
+}
+{
+  // 名前・分野の語を付けただけでは更新日時もハッシュも変わらない。中身を直すと変わる
+  const d = mkdtempSync(join(tmpdir(), 'stamp-')); const sc = { premise: [], findings: [{ title: 'a', points: ['x'] }], results: [] };
+  const s1 = cardStamps(sc, d, new Date('2026-01-01T00:00:00Z')).stampFile; writeFileSync(join(d, 'cards.json'), JSON.stringify(s1));
+  const s2 = cardStamps({ ...sc, findings: [{ id: 'find-01', topics: ['pump'], title: 'a', points: ['x'] }] }, d, new Date('2026-02-01T00:00:00Z')).stampFile;
+  assert.deepEqual([s2.hash, s2.cards[0].updated], [s1.hash, '2026-01-01 09:00']);
+  const s3 = cardStamps({ ...sc, findings: [{ id: 'find-01', title: 'a', points: ['y'] }] }, d, new Date('2026-02-01T00:00:00Z')).stampFile;
+  assert.notEqual(s3.cards[0].hash, s2.cards[0].hash); assert.equal(s3.cards[0].updated, '2026-02-01 09:00');
+  console.log('ok 名前と分野の語は更新に数えない');
 }

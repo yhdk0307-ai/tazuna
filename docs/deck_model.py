@@ -14,6 +14,7 @@ import re
 import struct
 from pathlib import Path
 
+import card_refs
 import part_draw
 import parts as part_book  # 部品帳（plan() の中に同じ名前の変数があるので別名）
 
@@ -60,6 +61,7 @@ WARNING_LEVELS = {
     "W_SCRIPT_TIME": "要対応", "W_TREE_DRIFT": "確認", "W_CAPTION_DUP": "確認", "W_CAPTION_ROLE": "確認", "W_FORM_KIND": "確認", "W_MARK_FIGURE": "確認",
     "W_MULTI_SENTENCE": "確認", "W_TRAILING_PERIOD": "参考", "W_TITLE_DESU_MASU": "確認", "W_CALLOUT_BAND": "確認", "W_PART_UNKNOWN": "要対応", "W_PART_DATA": "要対応",
     "W_HUMAN_CHANGED": "確認",
+    "W_CARD_CHANGED": "要対応", "W_CARD_MISSING": "要対応", "W_CARD_OLD": "確認", "W_CARD_SOURCE": "確認", "W_CARD_UNSEEN": "参考", "W_CARD_MEMO": "参考",
     "W_EMPTY_BULLET": "確認", "W_WORDING": "確認",
     "W_TITLE_PAREN": "確認", "W_CAPTION_LONG": "確認", "W_MATH_INLINE": "確認", "W_MARK_MIX": "確認",
     "W_AITE": "確認",
@@ -429,6 +431,7 @@ def validate(raw, typedef=None):
             errors.append(f"{nid}: props.kind は {list(KINDS)} のどれかです（いま: {k!r}）")
             continue
         counts[k] += 1
+        errors.extend(card_refs.problems(nid, p))   # 元のカード（props.cards・cards_seen）
         if "hidden" in p and not isinstance(p["hidden"], bool):
             errors.append(f"{nid}: props.hidden は true / false です（部品を消す指定）")
         if "proposal" in p and not isinstance(p["proposal"], bool):
