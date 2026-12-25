@@ -157,6 +157,21 @@ HTML では黄色の蛍光ペンになり、1 か所ごとに警告 `W_TODO`（�
 
 説明ページ（tazuna-explain）のレポートから資料の deck.json を起こすのは `explain.mjs deck`（tazuna-explain の SKILL.md §4.1）。起こした後は deck.json が正本で、レポートが変わったら同じコマンドで差を見て `--update` で人が直していないノードだけ取り込み直す。
 
+### 元のカード — 論文・資料からカードへ戻る道（2026-12-25 計画シート info_ripen）
+
+```
+カード（正本）─ 整理 ─▶ 論文の節 ─▶ ツリーの箱 ─▶ 発表資料の頁      どの箱も props.cards で元のカードを指す
+     ▲                                                              確認ビュー・論文ビューの「元 ▸」で戻る
+     └──── カードが変わる ──▶ 「元が変わった」（W_CARD_CHANGED）──▶ 資料を直して --mark-cards
+```
+
+- **情報の正本は常駐レポートのカード**（tazuna-explain の SKILL.md §1.1）。論文・ツリー・資料の箱（章・スライド・柱・根拠・要素・文・図）を書くときは、**元にしたカードの名前を `props.cards` に書く**（例 `["part-07"]`・他の案件のカードは `["<案件>#hull-02"]`）。資料に書いていない細かい表・出典は、カードとその付録にある。資料の側へ写して増やさない
+- 順番は変えない: カード → 論文 → ツリー → 発表資料。発表資料の頁は、論文の節と同じカードを指す。自動では起こさない（`explain.mjs deck` で起こした下書きには最初から入る）
+- ビルドは常駐レポートの置き場の索引 `cards.json` を読み、確認ビューの各スライドの横・構成の木・論文ビューの節の見出しの下に「元 ▸ カードの題」を出す（押すとそのカードが開く）。発表ビュー・PPTX・Word は変えない
+- **カードを読んで資料に写し終えたら `--mark-cards`**（その時のカードのハッシュを `cards_seen` に書く）。後でカードが変わると「元が変わった」が出るので、カードを読み直して資料を直し、もう一度 `--mark-cards`
+- 警告: `W_CARD_CHANGED`（元が変わった・要対応）・`W_CARD_MISSING`（カードの名前が索引に無い・要対応）・`W_CARD_OLD`（古いの印のカードを元にしている）・`W_CARD_SOURCE`（索引が見つからない。常駐レポートを先に組み立てる）・`W_CARD_UNSEEN`（印がまだ）・`W_CARD_MEMO`（まだ確かめていないメモが元）
+- 索引の場所は、ビューの 1 つ上（同じ案件）・2 つ上の `<案件>/`（他の案件）・案件のセットの常駐レポートの順に探す。違う並びなら `project.tazuna.card_sources` に書く（`DECK_FORMAT.md`）
+
 ## 段 4 — 指摘を受けて直す
 
 人から届くものは 3 通り。どれも**人の書き換えはそのまま入れ、AI の考えは正本の外に出す**。
@@ -199,6 +214,7 @@ python3 tools/tazuna/docs/build.py <deck.json>                # HTML 3 ビュー
 python3 tools/tazuna/docs/build.py <deck.json> --check        # 検査と警告だけ（先頭に現在の段・警告は 要対応 / 確認 / 参考 の順）
 python3 tools/tazuna/docs/build.py <deck.json> --final        # 未確定の印が残っていれば書かずに終了コード 5（「これで出す」とき）
 python3 tools/tazuna/docs/build.py <deck.json> --apply -       # 指摘リスト・図ツールの差分を標準入力から入れて作り直す（段 4）
+python3 tools/tazuna/docs/build.py <deck.json> -o <出力先> --mark-cards  # 元のカードを写し終えた印を付ける（後ろに箱の id を並べるとその箱だけ）
 python3 tools/tazuna/docs/build.py <deck.json> --replace 旧 新  # 用語の一括置換の下見（--write で書く・--skip 2,5 で飛ばす）
 python3 tools/tazuna/docs/tests/test_build.py                  # ビルダーの検査（test_pptx.py・test_apply.py・test_regress.py も）
 python3 tools/tazuna/docs/regress.py [deck.json …] --out <dir>  # 回帰チェック（下）

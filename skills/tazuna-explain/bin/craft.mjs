@@ -6,15 +6,17 @@ export const PAREN_RE = /[（(][^）)]*[）)]/;                       // 題の�
 export const OTHER_MARKS_RE = /[①-⑳]|[（(]\d{1,2}[）)]/;          // ❶ の印と別の番号の系統
 // 題は単独で分かる主張の 1 文（2026-12-08 計画シート explain_overview_20261208）:
 //   誰が・何で ＋ 何を ＋ どうなった（数・状態）＋ 結び。30 字目安・40 字まで。Q7・できた所 などの頭は tag へ
+//   結びは普通の文（〜が増えた／〜になる）。「〜と判明」は使わない（2026-12-25 人の指示）
 export const TITLE_MAX = 40;
 export const TITLE_HEAD_RE = /^[^\s:：]{1,8}[:：]/;
-export const TITLE_END_RE = /([うくぐすずつぬぶむゆるたいだ]|確認|判明|一致|合格|成功|決定|完了|済み|必要|不要|可能|同じ|OK|NG)$/;
+export const TITLE_END_RE = /([うくぐすずつぬぶむゆるたいだ]|確認|一致|合格|成功|決定|完了|済み|必要|不要|可能|同じ|OK|NG)$/;
 export function titleClaimHit(title) {
   const t = plainTitle(title);
   if (!t) return null;
   if (TITLE_HEAD_RE.test(t)) return `頭の「${TITLE_HEAD_RE.exec(t)[0]}」は tag へ（左上の小さな字に出る）`;
   if ([...t].length > TITLE_MAX) return `${[...t].length} 字（${TITLE_MAX} 字まで。30 字目安）`;
-  if (!TITLE_END_RE.test(t) || /\d\s*つ$/.test(t)) return '結びが無い（〜と確認／〜できた／〜と判明／〜で止まる／〜に決めた で終える）';
+  if (/と?判明$/.test(t)) return '「〜と判明」は使わない（普通の文で終える。例: 〜が増えた／〜になる／〜できた）';
+  if (!TITLE_END_RE.test(t) || /\d\s*つ$/.test(t)) return '結びが無い（普通の文で終える。例: 〜が増えた／〜になる／〜できた／〜で止まる／〜に決めた）';
   return null;
 }
 const plainTitle = (s) => String(s ?? '').replace(/\*\*/g, '').replace(/[\s。、.]+$/, '').trim();

@@ -7,6 +7,7 @@
   参考文献は 1 件 1 段落、付録・予備は番号なし
 直接編集: data-id / data-part は確認ビューと同じ（page_edit.js がそのまま効く）。位置の基準（section.slide）が無いので箱は動かない。
 """
+import card_refs
 import deck_model
 import page_edit
 import part_draw
@@ -58,6 +59,9 @@ def _sentence_span(t):
     mk = p_(t).get("mark")
     g = f"{render_docx.MARKS[mk - 1]} " if isinstance(mk, int) and 1 <= mk <= len(render_docx.MARKS) else ""
     return f'{g}<span data-id="{esc(t["id"])}">{rich(render_docx.sentence(t.get("name", "")))}</span>'
+
+
+PAPER_CARDS_CSS = ".paper .cd-from{font-family:var(--font-body);text-align:left;margin:-2px 0 6px}"
 
 
 class Paper:
@@ -148,11 +152,26 @@ class Paper:
         no = f'<span class="no">{esc(num)}</span>' if num else ""
         dp = f' data-part="{part}"' if part else ""
         self.out.append(f'<{tag} data-id="{esc(nid)}"{dp}>{no}<span>{rich(text)}</span></{tag}>')
+        self.cards(nid)
+
+    def cards(self, *nids):
+        """元のカード（props.cards）の「元 ▸」。節の見出しの下に小さく出す（印刷では出さない・Word には入れない）。"""
+        by = self.plan.get("cards") or {}
+        items, seen = [], set()
+        for nid in nids:
+            for it in by.get(nid, []):
+                if it["ref"] not in seen:
+                    seen.add(it["ref"])
+                    items.append(it)
+        self.out.append(card_refs.links_html(items, esc)) if items else None
 
     def block(self, s, num=None, sub=True):
         if sub:
             self.heading("h3", s["title"], s["node"]["id"], num, "title")
+        else:
+            self.cards(s["node"]["id"])
         self.para(s)
+        self.cards(*[x["id"] for x in s["body"] + s["figures"] + s["notes"]])
         for f in s["figures"]:
             self.place(f)
 
@@ -203,6 +222,7 @@ class Paper:
                     for f in s["figures"]:
                         self.place(f)
                 self.out.append("</div>")
+                self.cards(cid, *[x["id"] for s in c["slides"] for x in [s["node"]] + s["body"] + s["figures"] + s["notes"]])
                 continue
             if sec in render_docx.REFERENCES:
                 self.heading("h2", name, cid)
@@ -245,4 +265,4 @@ def build_paper(plan, theme, deck_path=None, font="mincho"):
             + (f' ・ <a class="dl" href="deck.docx" download="{esc(dl)}">Word を取る</a>' if dl else "") + "</span></div>")
     body = (f'<div class="pg">{head}<article class="paper{" gothic" if font == "gothic" else ""}">'
             + Paper(plan, font).body() + "</article></div>\n" + page_edit.data_script(plan, deck_path))
-    return render_html._page(f'{deck.get("name", "")}（論文）', theme, render_html.NAV_CSS + PAPER_CSS + page_edit.EDIT_CSS, body, page_edit.EDIT_JS)
+    return render_html._page(f'{deck.get("name", "")}（論文）', theme, render_html.NAV_CSS + PAPER_CSS + (card_refs.CARDS_CSS + PAPER_CARDS_CSS if plan.get("cards") else "") + page_edit.EDIT_CSS, body, page_edit.EDIT_JS)

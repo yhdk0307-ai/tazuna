@@ -304,6 +304,17 @@ try {
     ok('検査で止まったら clone に触れない', r3.code === 1 && git(pub, 'rev-parse', 'HEAD').trim() === head && git(pub, 'status', '--porcelain').trim() === '', r3.all);
   }
   {
+    // 配り忘れ: complete の場所にある追跡ファイルは、表に入れるか、理由を書いて外す（v1.89.0）
+    const { missingFiles } = await import('../export.mjs');
+    const s = makeSource('src_missing'); write(s.root, 'tools/eng/src/wasure.js', 'x\n'); commit(s);
+    const plan = [{ from: 'tools/eng/src/a.js' }]; const all = missingFiles({ entries: [], complete: { roots: ['tools/eng/src'], except: [] } }, s.root, plan).map((x) => x.path || x.file || JSON.stringify(x));
+    ok('配り忘れたファイルを挙げる', all.some((x) => /wasure\.js/.test(x)) && !all.some((x) => /\/a\.js/.test(x)), JSON.stringify(all));
+    ok('理由を書いて外せば通る', !missingFiles({ entries: [], complete: { roots: ['tools/eng/src'], except: [{ path: 'tools/eng/src/wasure.js', why: '試し' }] } }, s.root, plan).some((x) => /wasure/.test(JSON.stringify(x))));
+    // 機能の表: 配るスキル・道具のフォルダには、受け持つ行がある
+    const F = [join(HERE, '../../../.claude/skills/tazuna-auto/bin/features.mjs')].find((f) => existsSync(f));
+    if (F) { const { featureGaps, loadFeatures } = await import(F); const g = featureGaps(join(HERE, '../../..')); ok('機能の表（features.json）に抜けが無い', loadFeatures().length > 10 && g.length === 0, g.join(' ')); }
+  }
+  {
     // 警告段（tier W）は止めずに警告だけにする
     const { loadDeny, checkStaged } = await import('../export.mjs');
     const dn = loadDeny(DENY);

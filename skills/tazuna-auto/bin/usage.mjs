@@ -557,9 +557,13 @@ export function strataData(rows, c, now, ref = null) {
 // インフラの見張り: 見込みが目安を超えた・設定と実際のモデルが違う・続くセッションの文脈が太った。担当のプロジェクトつき
 // 定期実行の役の名前（[Scheduled] <P> <役>・旧名【定期実行】・受け取り箱）。2026-12-21 q10
 export const ROLE_LABEL = /\[Scheduled\]|【定期実行】|受け取り箱|\binbox\b|hub-duty|hub 当番/i;
-export function infraIssues(rows, c, now, ref = null) {
+// 依頼の元にする行の新しさ（2026-12-23 P0: 朝の集計がほかのプロジェクトを読めなかった日に、前の日の行で依頼が出た）。
+//   その日に測れた行（INFRA_FRESH_H 時間以内）だけで、モデル・量の依頼を作る。見込み（地層図）は今までどおり全部の行で出す
+export const INFRA_FRESH_H = 20;
+export function infraIssues(rows, c, now, ref = null, o = {}) {
   const t = Date.parse(now); const out = []; const sd = strataData(rows, c, now, ref);
-  const latest = {}; for (const r of rows || []) if (isInfraRow(r, c) && Date.parse(r.at) <= t && t - Date.parse(r.at) <= 2 * DAY) { const k = r.trigger || r.session; if (!latest[k] || Date.parse(latest[k].at) < Date.parse(r.at)) latest[k] = r; }
+  const live = o.triggers instanceof Set ? o.triggers : null; // 今の定期実行の id。一覧に無い定期実行の行は使わない
+  const latest = {}; for (const r of rows || []) if (isInfraRow(r, c) && Date.parse(r.at) <= t && t - Date.parse(r.at) <= INFRA_FRESH_H * 3600000 && !(live && r.trigger && !live.has(r.trigger))) { const k = r.trigger || r.session; if (!latest[k] || Date.parse(latest[k].at) < Date.parse(r.at)) latest[k] = r; }
   const roles = Object.values(latest);
   // 役ごとの 1 日の量（直近の差・毎回新しい回は 1 回 × 回数）
   const perDay = (r) => { const dc = dailyCosts((rows || []).filter((x) => x.session === r.session), c, now, () => 'x'); const ds = dc.covered.filter((d) => d < Math.floor(sd.elapsed) + 1).slice(-3); return ds.length ? ds.reduce((a, d) => a + (dc.days[d]?.x || 0), 0) / ds.length : 0; };

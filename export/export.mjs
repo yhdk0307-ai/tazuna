@@ -128,6 +128,11 @@ export function loadManifest(path) {
       errs.push(`rewrites[${i}]: files（書き出し先のパスの配列）・from・to が要る`);
     }
   }
+  if (m.complete) {
+    if (!Array.isArray(m.complete.roots) || !m.complete.roots.length) errs.push('complete.roots は 1 件以上の配列');
+    for (const r of m.complete.roots || []) if (typeof r !== 'string' || !r || r.startsWith('/') || r.split('/').includes('..') || /\*./.test(r)) errs.push(`complete.roots: "${r}" — * は末尾にだけ書ける`);
+    for (const [i, x] of (m.complete.except || []).entries()) if (!x || !x.path || !x.why) errs.push(`complete.except[${i}]: path と why（配らない理由）が要る`);
+  }
   if (m.license && (!m.license.from || !m.license.to)) errs.push('license: from と to が要る');
   if (errs.length) throw new UsageError('マニフェストの誤り:\n  ' + errs.join('\n  '));
   return m;
@@ -172,6 +177,27 @@ export function planFiles(manifest, root) {
   }
   if (seen.has('VERSION')) findings.push({ check: 'manifest', file: 'VERSION', msg: 'VERSION は version から生成するので entries に書かない' });
   return { plan: plan.sort((a, b) => (a.to < b.to ? -1 : a.to > b.to ? 1 : 0)), findings };
+}
+
+// 配り忘れの検査: complete.roots の中の追跡しているファイルが、書き出しにも except にも無ければ findings に出す
+export function missingFiles(manifest, root, plan) {
+  if (!manifest.complete) return [];
+  const shipped = new Set(plan.map((f) => f.from)); const except = manifest.complete.except || []; const used = new Set(); const findings = [];
+  for (const r of manifest.complete.roots) {
+    const star = r.endsWith('*'); const base = star ? dirname(r) : r; const head = star ? r.slice(base.length + 1, -1) : '';
+    if (!existsSync(join(root, base))) { findings.push({ check: 'complete', file: r, msg: 'complete.roots のフォルダがありません' }); continue; }
+    let files; // git が追跡しているものだけを見る（__pycache__ などの生成物は数えない）
+    try { files = execFileSync('git', ['-c', 'core.quotepath=off', 'ls-files', '--', base], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').filter(Boolean); } catch { files = []; }
+    for (const f of files) {
+      if (star && !f.slice(base.length + 1).startsWith(head)) continue;
+      if (shipped.has(f)) continue;
+      const ex = except.find((x) => x.path === f || f.startsWith(`${x.path.replace(/\/$/, '')}/`));
+      if (ex) { used.add(ex.path); continue; }
+      findings.push({ check: 'complete', file: f, msg: '配る表（entries）に載っていません。載せるか、配らない理由を complete.except に書く' });
+    }
+  }
+  for (const x of except) if (!used.has(x.path)) findings.push({ check: 'complete', file: x.path, msg: 'complete.except に当たるファイルがありません（古い表になっていないか）' });
+  return findings;
 }
 
 // ───────────────────────── ステージング ─────────────────────────
@@ -459,6 +485,7 @@ export function runExport(o) {
   const pkgDir = join(out, PKG_DIR);
 
   const { plan, findings: planFindings } = planFiles(manifest, root);
+  planFindings.push(...missingFiles(manifest, root, plan));
   const findings = planFindings.map((f) => ({ line: 0, ...f }));
 
   // 開発元が git なら、追跡していないファイル（手元の一時物）は書き出さない

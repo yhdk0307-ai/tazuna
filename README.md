@@ -132,6 +132,7 @@ node ~/tazuna-pkg/install.mjs --update           # （中身を見たいだけ�
 
 - `tazuna.config.json` と、作業用の一時フォルダ（`engine/scratchpad/`・`engine/dist/`・`__pycache__/`）は触りません
 - `CLAUDE.md` は確認ゲートの印の間だけを書き換えます（無ければ末尾に足す。書かせないなら `--no-claude-md`）。置き場所などを変えたいときは印の外に書いてください
+- 上げた後・立ち上げた後に「この環境で何が使えるか」が出ます。いつでも `node .claude/skills/tazuna-auto/bin/auto.mjs features`（試すなら `--try`）か、ダッシュボードの Environment で見られます
 - `--upgrade` は手で変えた・足したファイルを `tools/tazuna/.upgrade-backup/<版>/` へよけてから置き換えます（`--update --yes` だけのときは止まります。上書きしてよければ `--force`）
 
 ## 使う

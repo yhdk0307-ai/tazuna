@@ -39,6 +39,7 @@ export function loadSetup(dir) {
   if (out.answers.wake === 'resume') out.answers.wake = 'send'; // v1.31 の「resume」は名前で送る形に作り替えた（v1.32.0）。上げた先の答えをそのまま引き継ぐ
   out.server = { ...DEFAULT_SERVER, ...(v.server || {}) };
   if (isList(v.explain_paths)) out.explain_paths = v.explain_paths.map(String); // 説明者の置き場（auto.mjs init が brief の聞かずにマージへ書く）。人が書く値で、setup は書き換えない
+  if (isList(v.features_off)) out.features_off = v.features_off.map(String); // 「今は使わない」と人が選んだ機能（auto.mjs features --off）
   for (const p of isList(v.places) ? v.places : []) {
     if (!p || !/^[\w.-]+$/.test(String(p.id || ''))) { out.errors.push(`setup.json: places は { id, node, role, where, store, seen }: ${JSON.stringify(p).slice(0, 60)}`); continue; }
     if (p.seen && !/^(patrol|manual|(git|thread|file|dir):.+)$/.test(String(p.seen))) { out.errors.push(`setup.json: ${p.id} の seen は git:/patrol/thread:/file:/dir:/manual`); continue; }
@@ -288,7 +289,7 @@ export function writeSetup(dir, flow, cur, o = {}) {
   const root = o.root || git(dir, ['rev-parse', '--show-toplevel']) || process.cwd(); const today = o.today || new Date().toISOString().slice(0, 10);
   const put = (f, text, what) => { let old = null; try { old = readFileSync(f, 'utf8'); } catch { /* 無い */ } if (old === text) return; changes.push({ file: relative(root, f) || f, what: old === null ? `作る（${what}）` : `書き直す（${what}）` }); if (!dry) { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, text); } };
   const places = placesFor(answers, server, dir, cur.places);
-  const body = { _comment: '立ち上げの答えと配置（auto.mjs setup が書く）。選び直しは auto.mjs setup --answer <状態>=<選択肢>。keep: true の行は setup が書き換えない', version: flow.version || '', answers, server, places, ...(cur.explain_paths ? { explain_paths: cur.explain_paths } : {}) };
+  const body = { _comment: '立ち上げの答えと配置（auto.mjs setup が書く）。選び直しは auto.mjs setup --answer <状態>=<選択肢>。keep: true の行は setup が書き換えない', version: flow.version || '', answers, server, places, ...(cur.explain_paths ? { explain_paths: cur.explain_paths } : {}), ...(cur.features_off ? { features_off: cur.features_off } : {}) };
   put(join(dir, 'setup.json'), `${JSON.stringify(body, null, 2)}\n`, '答えと配置');
   if (answers.use === 'auto') {
     put(join(dir, LOCAL, '.gitignore'), '*\n', '手元だけのもの');
@@ -376,7 +377,7 @@ export function serve(o) {
   const sheets = server.sheets ? resolve(o.root || '.', server.sheets) : '';
   const replyJs = readFileSync(join(TPL, 'reply.js'));
   let built = 0;
-  const rebuild = () => { if (Date.now() - built < 60 * 1000) return; built = Date.now(); try { o.build(join(site, 'room', 'index.html')); writeFileSync(join(local, 'serve.json'), `${JSON.stringify({ by: 'serve', at: new Date().toISOString(), url: dashUrl(cur.answers, server) || `http://${server.host}:${server.port}/room/` })}\n`); } catch (e) { (o.log || console.error)(`ダッシュボードを作れなかった: ${e.message}`); } };
+  const rebuild = () => { if (Date.now() - built < 60 * 1000) return; built = Date.now(); try { o.build(join(site, 'room', 'index.html')); let was = {}; try { was = JSON.parse(readFileSync(join(local, 'serve.json'), 'utf8')); } catch { /* 初回 */ } writeFileSync(join(local, 'serve.json'), `${JSON.stringify({ ...was, by: 'serve', at: new Date().toISOString(), url: dashUrl(cur.answers, server) || `http://${server.host}:${server.port}/room/` })}\n`); } catch (e) { (o.log || console.error)(`ダッシュボードを作れなかった: ${e.message}`); } };
   // auto: 計画シート・ダッシュボードはページのコピーも送る形（data-auto）。説明ページ・資料・レポートは部品が自分で送るので素の形
   const inject = (html, auto = true) => (cur.answers.receiver === 'server' && !/\/_reply\/reply\.js/.test(html) ? html.replace(/<\/body>(?![\s\S]*<\/body>)/i, `<script src="/_reply/reply.js"${auto ? ' data-auto' : ''}></script></body>`) : html);
   const pages = servePages(o.root || '.', cur, server);
@@ -407,6 +408,13 @@ export function serve(o) {
         let decided; if (rel.startsWith('approvals/') && o.onApproval) { try { decided = o.onApproval(String(v.text), `${LOCAL}/replies/${rel}`); } catch (e) { decided = { ok: false, error: e.message }; } }
         return send(res, 200, 'application/json', JSON.stringify({ ok: true, path: `${LOCAL}/replies/${rel}`, ...(decided ? { decided } : {}) }));
       });
+      return undefined;
+    }
+    if (req.method === 'POST' && p === '/api/env' && o.onEnv) { // 「この環境」のボタン。この PC の画面からだけ（ほかのサイトのページから押させない）: JSON だけ・Origin が同じホスト
+      let from = ''; try { from = new URL(String(req.headers.origin || '')).host; } catch { /* 無い */ }
+      if (from !== req.headers.host || !/^application\/json/.test(String(req.headers['content-type'] || ''))) return send(res, 403, 'application/json', '{"ok":false,"error":"この画面からだけ押せる"}');
+      let buf = ''; req.on('data', (c) => { buf += c; if (buf.length > 4096) req.destroy(); });
+      req.on('end', () => { let v; try { v = JSON.parse(buf); } catch { return send(res, 400, 'application/json', '{"ok":false,"error":"json"}'); } return o.onEnv(v).then((r) => { built = 0; Object.assign(cur, loadSetup(o.dir)); send(res, 200, 'application/json', JSON.stringify(r)); }); });
       return undefined;
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'text/plain; charset=utf-8', 'GET か POST /api/reply だけ');

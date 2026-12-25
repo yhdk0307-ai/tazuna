@@ -68,6 +68,9 @@
   grid.addEventListener('click', (e) => { const a = e.target.closest('.card[data-key] a[href]'); if (a && !a.closest('figure.img') && a.getAttribute('href') !== '#') l3++; });
   grid.addEventListener('toggle', (e) => { if (e.target.matches && e.target.matches('.card[data-key] details.lk') && e.target.open) l3++; }, true); // 🔗（場所＝ソースの場所）を開いた
   grid.addEventListener('click', (e) => { const b = e.target.closest('.more'); if (!b) return; const c = b.closest('.card'); const on = !c.classList.contains('open'); setOpen(c, on); if (on && c.dataset.key) opened.add(c.dataset.key); pack(); });
+  // メモ（まだ確かめていない）・古い（置き換えた）カードは最初は畳む。左のボタンで出す・しまう
+  const ss = $('#showstate'); if (ss) ss.addEventListener('click', () => { const on = !grid.classList.contains('all'); grid.classList.toggle('all', on); ss.textContent = 'メモ・古い ' + ss.dataset.n + ' 枚を' + (on ? 'しまう' : '出す'); pack(); });
+  if (location.hash.indexOf('#c-') === 0) { const t = document.getElementById(location.hash.slice(1)); if (t && t.closest('.st-memo,.st-old')) { grid.classList.add('all'); if (ss) ss.textContent = 'メモ・古い ' + ss.dataset.n + ' 枚をしまう'; } }
   const oa = $('#openall'); if (oa) oa.addEventListener('click', () => { const on = oa.textContent === 'すべて開く'; cardsAll().forEach((c) => c.querySelector('.more') && setOpen(c, on)); oa.textContent = on ? 'すべて閉じる' : 'すべて開く'; pack(); });
 
   // ---- 図の拡大・縮小・横送り（2026-12-12 別 PC の指摘: 横長・縦長の図が縮んで読めない）----
@@ -406,7 +409,7 @@
   let playing = null;
   const stopAnim = () => { if (!playing) return; playing.token++; const { fig, btn, say } = playing; fig.classList.remove('anim-on'); fig.querySelectorAll('.lit').forEach((g) => g.classList.remove('lit')); btn.textContent = '▶ 読み上げて見る'; btn.classList.remove('on'); say.textContent = ''; try { speechSynthesis.cancel(); } catch {} playing = null; };
   for (const fig of document.querySelectorAll('figure[data-anim]')) {
-    const steps = JSON.parse(fig.dataset.anim); const bar = fig.nextElementSibling; const btn = bar.querySelector('.play'); const say = bar.querySelector('.saying');
+    const steps = JSON.parse(fig.dataset.anim); const bar = [fig, fig.parentElement].map((x) => x && x.nextElementSibling).find((x) => x && x.classList.contains('animbar')); if (!bar) continue; const btn = bar.querySelector('.play'); const say = bar.querySelector('.saying');
     const light = (ids) => {
       fig.querySelectorAll('.lit').forEach((g) => g.classList.remove('lit'));
       const on = new Set(ids);

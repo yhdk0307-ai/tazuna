@@ -23,6 +23,27 @@ export const SECTIONS = [
   { id: 'findings', no: '③-1', label: '研究内容', en: 'FINDINGS', hint: 'Findings（抽象 → 具体）' },
   { id: 'results', no: '③-2', label: '成果物', en: 'RESULTS', hint: 'Results' },
 ];
+// カードの名前・熟成の印・付録（2026-12-25）。memo = まだ確かめていない／checked = 確かめた（既定）／old = 新しいカードに置き換えた
+export const CARD_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
+export const CARD_STATES = { memo: 'メモ', checked: '', old: '古い' };
+const APPX_FILE = /^(?!\/)(?!.*\.\.)[^\\]+$/;
+export const OVERLAP_MIN = 0.7;
+// 題の重なり: 飾り（** や空白・句読点）を除いた 2 文字ずつの組が、どれだけ共通か（0〜1。Dice 係数）
+export function titleOverlap(a, b) {
+  const g = (t) => { const x = String(t || '').replace(/\*\*|[\s、。・「」（）()\[\]:：,.]/g, ''); const m = new Map(); for (let i = 0; i < x.length - 1; i++) { const k = x.slice(i, i + 2); m.set(k, (m.get(k) || 0) + 1); } return m; };
+  const A = g(a), B = g(b); let n = 0, na = 0, nb = 0; for (const v of A.values()) na += v; for (const v of B.values()) nb += v; for (const [k, v] of A) n += Math.min(v, B.get(k) || 0);
+  return na + nb ? (2 * n) / (na + nb) : 0;
+}
+// 案件を始めるときの台本のひな形（2026-12-25 計画シート info_ripen）: 最初からカード型で、各節に名前つきの「メモ」のカードを 1 枚ずつ置く。
+//   調べた結果は文章の記録でなく、ここへカードを足していく（細かい表・出典は appendix/ の付録へ）。検査（checkReport）に通る形で返す
+export function scriptSkeleton(id, title = '', goal = '') {
+  const t = String(title || id); const memo = (cid, ttl, pt) => ({ id: cid, state: 'memo', topics: [], title: ttl, points: [pt] });
+  return { id: String(id), title: t, lead: '（分かったことを 1 文で。**重要語**は太字）',
+    overview: { background: ['（なぜ調べるか。**重要語**を太字で）'], purpose: [goal ? String(goal).slice(0, 56) : '（何が分かれば終わりか）'], done: ['（したこと。カードを足すたびに直す）'] },
+    premise: [memo('base-01', '（前提: 全体の構成・進め方）', '前提が分かったら書き、印 memo を外す')],
+    findings: [memo('find-01', '（分かったことを 1 枚に 1 つ。題は主張で書く）', '調べた結果はここへ足す。名前（id）は題を直しても変えない')],
+    results: [memo('out-01', '（成果物を 1 枚に 1 つ）', '細かい表・出典・一回限りのレポートは付録（appendix）に置き、カードから指す')] };
+}
 export const REPORT_LIMITS = { point: 60, points: 4, cards: 8, list: 6, anim: 8, rows: 12, code: 14 };
 const OV = [['background', '背景'], ['purpose', '目的'], ['done', '実施内容']];
 
@@ -104,6 +125,16 @@ export function checkReport(script, { base = '.', root = '.' } = {}) {
   const ids = (o) => { const s = new Set(); for (const n of o?.graph?.nodes || []) s.add(String(n.id)); for (const d of o?.diagrams || (o?.meta ? [o] : [])) for (const n of d?.nodes || []) s.add(String(n.id)); return s; };
   const card = (c, at) => {
     if (!c?.title) errors.push(`${at}: title が無い`);
+    // カードは情報の置き場（2026-12-25 計画シート info_ripen）: 変わらない名前 id・熟成の印 state・分野の語 topics・付録 appendix
+    if (c?.id != null && !CARD_ID.test(String(c.id))) errors.push(`${at}: id（カードの名前）は英小文字・数字・- で書く（例 part-07。並べ替えても題を直しても変えない）`);
+    if (c?.state != null && !CARD_STATES[c.state]) errors.push(`${at}: state（熟成の印）は ${Object.keys(CARD_STATES).join(' / ')} のどれか`);
+    if (c?.topics != null && (!Array.isArray(c.topics) || c.topics.some((x) => typeof x !== 'string' || !x.trim()))) errors.push(`${at}: topics（分野の語）は文字の配列で書く`);
+    if (c?.appendix != null && !Array.isArray(c.appendix)) errors.push(`${at}: appendix（付録）は [{ label, file | href }] で書く`);
+    for (const a of arr(c?.appendix)) {
+      if (!a?.label || (!a?.file && !a?.href)) errors.push(`${at}: appendix は { label, file | href } で書く（label と、file か href が要る）`);
+      else if (a.file && (!APPX_FILE.test(String(a.file)) || !existsSync(resolve(base, String(a.file))))) errors.push(`${at}: 付録のファイルが見つからない（${a.file}）。台本のフォルダの appendix/ に置く`);
+      else if (a.href && !safeHref(String(a.href))) errors.push(`${at}: 付録の href は http(s):// か相対の場所で書く（${a.href}）`);
+    }
     if (c?.lead != null && typeof c.lead !== 'string') errors.push(`${at}: lead（題の下の結論 1〜2 行）は文字で書く`);
     else if (c?.lead && plain(c.lead).length > REPORT_LIMITS.point * 2) warnings.push(`${at}: lead が長い（${plain(c.lead).length} 字）。1〜2 行にする`);
     if (c?.show != null && (!Array.isArray(c.show) || c.show.some((x) => typeof x !== 'string'))) errors.push(`${at}: show（見せる要点）は文字の配列で書く`);
@@ -185,15 +216,25 @@ export function checkReport(script, { base = '.', root = '.' } = {}) {
   for (const s of SECTIONS.slice(1)) {
     const cards = arr(script?.[s.id]);
     if (!cards.length) { errors.push(`${s.no} ${s.label}（${s.id}）のカードが無い`); continue; }
-    if (cards.length > REPORT_LIMITS.cards) errors.push(`${s.no} ${s.label}: カードは ${REPORT_LIMITS.cards} 枚まで（いま ${cards.length}）`);
     cards.forEach((c, i) => card(c, `${s.no} ${s.label} ${i + 1} 枚目`));
   }
-  if (!arr(script?.premise).some((c) => c?.figure)) errors.push('② 前提に全体像の図（figure）が 1 枚も無い');
+  {
+    const all = SECTIONS.slice(1).flatMap((sec) => arr(script?.[sec.id]).map((c, i) => ({ at: `${sec.no} ${sec.label} ${i + 1} 枚目`, c })));
+    const seen = new Map();
+    for (const { at, c } of all) { if (c?.id == null) continue; const k = String(c.id); if (seen.has(k)) errors.push(`${at}: id「${k}」が ${seen.get(k)} と同じ。カードの名前は 1 枚に 1 つ`); else seen.set(k, at); }
+    if (seen.size && seen.size < all.length) warnings.push(`名前（id）の無いカードが ${all.length - seen.size} 枚ある。論文・資料・地図から指せるよう、全部のカードに id を付ける`);
+    // 枚数は縛らない。カードどうしが重ならないこと（MECE）を見る: 題が近い 2 枚は 1 枚にまとめるか、違いが題で分かるように直す
+    const live = all.filter(({ c }) => c?.title && c?.state !== 'old');
+    for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) { const r = titleOverlap(live[i].c.title, live[j].c.title); if (r >= OVERLAP_MIN) warnings.push(`W_OVERLAP ${live[i].at} と ${live[j].at}: 題が近い（重なり ${Math.round(r * 100)}%）。同じ話なら 1 枚にまとめ、違う話なら題で違いが分かるようにする`); }
+  }
+  // 始めたばかりの案件（その節が全部メモのカード）は、図・具体が無くても組める（警告にする。2026-12-25: まとまり切っていない情報も足して育てる）
+  const young = (cs) => cs.length > 0 && cs.every((c) => c?.state === 'memo'); const need = (cs, msg) => (young(cs) ? warnings : errors).push(young(cs) ? `${msg}（メモの間は通す。確かめたら足す）` : msg);
+  if (!arr(script?.premise).some((c) => c?.figure)) need(arr(script?.premise), '② 前提に全体像の図（figure）が 1 枚も無い');
   // ③ は抽象 → 具体: 図だけのカード（抽象）の後には、実物の path を持つカード（具体）が要る
   const fd = arr(script?.findings);
-  if (!fd.some((c) => c?.figure)) errors.push('③-1 研究内容に抽象の図（figure）が 1 枚も無い');
+  if (!fd.some((c) => c?.figure)) need(fd, '③-1 研究内容に抽象の図（figure）が 1 枚も無い');
   fd.forEach((c, i) => { if (c?.figure && !c.path && !fd.slice(i + 1).some((x) => x?.path || x?.code)) errors.push(`③-1 研究内容 ${i + 1} 枚目: 抽象の図の後に、実物の path を持つ具体のカードを置く`); });
-  if (!fd.some((c) => c?.path || c?.code)) errors.push('③-1 研究内容に具体（実物の path か code）が 1 つも無い');
+  if (!fd.some((c) => c?.path || c?.code)) need(fd, '③-1 研究内容に具体（実物の path か code）が 1 つも無い');
   // 図のないカードはどの段にも置ける（2026-12-12 別 PC の指摘: 言葉の表・早見表を置けなかった）。形・画面・グラフで見せられる成果は、文より図か画像にする（下の警告）
   if (!SECTIONS.slice(1).some((sec) => arr(script?.[sec.id]).some((c) => arr(c?.images).length))) warnings.push('画像（images）のカードが 1 枚も無い。形・画面・グラフなど目で見て分かる成果は、文より画像で見せる（できた所と、止まった所を並べる）');
   // 文の作法（tazuna-docs/RESEARCH.md §10。資料と同じ W_* の規則。警告だけ）
@@ -208,8 +249,8 @@ export function checkReport(script, { base = '.', root = '.' } = {}) {
 let renderSvg = null;
 async function engine(root, dir) {
   if (renderSvg) return renderSvg;
-  // 図エンジンの場所: --engine で渡すか、リポジトリの tools/diagram_engine・engine（書き出した先）を探す
-  const f = (dir ? [dir] : [join(root, 'tools/diagram_engine'), join(root, 'engine')]).map((d) => resolve(d, 'bin/lib/render_svg.mjs')).find((x) => existsSync(x));
+  // 図エンジンの場所: --engine で渡すか、リポジトリの tools/diagram_engine（開発元）・tools/tazuna/engine（入れた先）・engine（パッケージの中）を探す
+  const f = (dir ? [dir] : [join(root, 'tools/diagram_engine'), join(root, 'tools/tazuna/engine'), join(root, 'engine')]).map((d) => resolve(d, 'bin/lib/render_svg.mjs')).find((x) => existsSync(x));
   if (!f) return null;
   ({ renderSvg } = await import(pathToFileURL(f).href));
   return renderSvg;
@@ -418,11 +459,14 @@ function cardHtml(c, sec, i, ctx) {
   // カードの右上（2026-11-30 人「フッターはうっとおしい。右上に。リンクはアイコンだけで押すと出る。更新は左上の見出しと同じ大きさ」）:
   // 更新日時（日本時間）と、場所（path）・リンク（links）を 🔗 の中に畳む
   const st = ctx.stamps?.[`${sec.id}:${i}`] || '';
-  const lk = [...arr(c.path).map((p) => `<span>📁 <code>${esc(p)}</code></span>`), ...arr(c.links).map((l) => `<a href="${esc(String(l?.href || ''))}" target="_blank" rel="noopener">${esc(String(l?.label || l?.href || ''))} ↗</a>`)];
+  const lk = [...arr(c.path).map((p) => `<span>📁 <code>${esc(p)}</code></span>`), ...arr(c.links).map((l) => `<a href="${esc(String(l?.href || ''))}" target="_blank" rel="noopener">${esc(String(l?.label || l?.href || ''))} ↗</a>`), ...arr(c.appendix).map((a) => `<a class="appx" href="${esc(appxHref(a))}" target="_blank" rel="noopener">付録: ${esc(String(a?.label || ''))} ↗</a>`), ...(arr(c.topics).length ? [`<span class="tp">分野: ${arr(c.topics).map((x) => esc(String(x))).join('・')}</span>`] : [])];
   const meta = st || lk.length ? `<div class="cmeta">${st ? `<span class="upd${st === ctx.newest ? ' new' : ''}" title="更新 ${esc(st)}（日本時間）">更新 ${esc(st.slice(5))}</span>` : ''}${lk.length ? `<details class="lk"><summary title="場所とリンク">🔗</summary><div class="pop">${lk.join('')}</div></details>` : ''}</div>` : '';
   const tag = c.figure && !c.path ? '抽象' : c.path && !c.figure ? '具体' : c.figure && c.path ? '抽象 → 具体' : '';
-  return `<article class="card${c.wide ? ' wide' : ''}${fold ? '' : ' open'}"${i === 0 ? ` id="${sec.id}"` : ''} data-sec="${sec.id}" data-i="${i}" data-key="${sec.id}:${i}">${style}${meta}<div class="chip"><button class="grip" type="button" title="つかんで動かす">⋮⋮</button>${esc(sec.label)}${c.tag ? ` · ${esc(String(c.tag))}` : ''}${tag && sec.id === 'findings' ? ` · ${tag}` : ''}</div>${ed(ctx.script, 'h3', `${sec.id}.${i}.title`, c.title || '')}${c.lead ? ed(ctx.script, 'p', `${sec.id}.${i}.lead`, c.lead, 'lead') : ''}${parts.join('')}</article>`;
+  const stl = CARD_STATES[c.state] || '';
+  return `<article class="card${c.wide ? ' wide' : ''}${fold ? '' : ' open'}${stl ? ` st-${c.state}` : ''}"${i === 0 ? ` id="${sec.id}"` : ''} data-sec="${sec.id}" data-i="${i}" data-key="${sec.id}:${i}"${c.id ? ` data-id="${esc(String(c.id))}"` : ''}>${c.id ? `<a class="anch" id="c-${esc(String(c.id))}"></a>` : ''}${style}${meta}<div class="chip"><button class="grip" type="button" title="つかんで動かす">⋮⋮</button>${esc(sec.label)}${c.tag ? ` · ${esc(String(c.tag))}` : ''}${tag && sec.id === 'findings' ? ` · ${tag}` : ''}${stl ? ` · <b class="st">${stl}</b>` : ''}</div>${ed(ctx.script, 'h3', `${sec.id}.${i}.title`, c.title || '')}${c.lead ? ed(ctx.script, 'p', `${sec.id}.${i}.lead`, c.lead, 'lead') : ''}${parts.join('')}</article>`;
 }
+// 付録の場所: file は組み立て先の appendix/<名前>（.md は .html にして置く）、href はそのまま
+export const appxHref = (a) => (a?.file ? `appendix/${basename(String(a.file)).replace(/\.md$/i, '.html')}` : String(a?.href || ''));
 const CSS_ESC = (s) => String(s).replace(/["\\]/g, '\\$&');
 
 // 図を描くための道具一式（地図・図エンジン）。資料への橋渡し（deck.mjs）も使う
@@ -449,13 +493,15 @@ export const memoTag = (tool) => { const t = String(tool || '').split('?')[0].re
 export function cardStamps(script, out, now = new Date()) {
   const jst = new Date(now.getTime() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
   let old = {}; try { old = out && existsSync(join(out, 'cards.json')) ? JSON.parse(readFileSync(join(out, 'cards.json'), 'utf8')).hash || {} : {}; } catch { old = {}; }
-  const stamps = {}; const hash = {};
+  const stamps = {}; const hash = {}; const cards = [];
   for (const sec of SECTIONS.slice(1)) arr(script[sec.id]).forEach((c, i) => {
-    const h = createHash('sha1').update(JSON.stringify(c)).digest('hex').slice(0, 12);
-    stamps[`${sec.id}:${i}`] = hash[h] = String(c?.updated || old[h] || jst);
+    // 名前（id）と分野の語（topics）は中身に数えない: 付けただけで「更新」や、資料の「元が変わった」にならないように（2026-12-25 全案件の移行）。full は数えていた頃の控えを引き継ぐため
+    const sha = (x) => createHash('sha1').update(JSON.stringify(x)).digest('hex').slice(0, 12); const { id: _i, topics: _t, ...body } = c || {}; const h = sha(body), full = sha(c);
+    stamps[`${sec.id}:${i}`] = hash[h] = String(c?.updated || old[h] || old[full] || jst);
+    if (c?.id) cards.push({ id: String(c.id), sec: sec.id, title: plain(String(c.title || '')), state: c.state || 'checked', topics: arr(c.topics).map(String), appendix: arr(c.appendix).map((a) => ({ label: String(a?.label || ''), href: appxHref(a) })), hash: h, updated: hash[h] });
   });
   const newest = Object.values(stamps).sort().pop() || '';
-  return { stamps, newest, stampFile: { note: 'カードの中身のハッシュ → 更新日時（日本時間）。explain.mjs build が書く', hash } };
+  return { stamps, newest, stampFile: { note: 'カードの中身のハッシュ → 更新日時（日本時間）。explain.mjs build が書く。cards は名前（id）のあるカードの索引（論文・資料・地図が、元のカードと「元が変わった」を知るのに使う）', hash, ...(cards.length ? { cards } : {}) } };
 }
 
 // 案件のセット（set.json・tazuna-docs の SET.md）: 発表資料・論文へのタブ。選ばなかった部品は薄く出し、押すと「作る」の依頼文をコピー
@@ -487,11 +533,38 @@ export async function buildReport(script, { base = '.', root = '.', out, tool, e
   mkdirSync(out, { recursive: true });
   const imgs = SECTIONS.slice(1).flatMap((sec) => arr(script[sec.id]).flatMap((c) => arr(c.images)));
   if (imgs.length) { mkdirSync(join(out, 'img'), { recursive: true }); for (const im of imgs) copyFileSync(resolve(base, String(im.file)), join(out, 'img', basename(String(im.file)))); }
+  const appx = SECTIONS.slice(1).flatMap((sec) => arr(script[sec.id]).flatMap((c) => arr(c.appendix))).filter((a, i, l) => a?.file && l.findIndex((b) => b?.file === a.file) === i); // 何枚かのカードが同じ付録を指しても 1 回だけ
+  if (appx.length) {
+    // 付録どうしの .md へのリンクは、組み立てた .html へ向ける
+    const mds = new Set(appx.map((a) => basename(String(a.file))).filter((n) => /\.md$/i.test(n)));
+    const appxLink = (h) => { const m = /^(?:\.\/)?([^:/?#]+\.md)(#.*)?$/i.exec(h); return m && mds.has(m[1]) ? `${m[1].replace(/\.md$/i, '.html')}${m[2] || ''}` : h; };
+    mkdirSync(join(out, 'appendix'), { recursive: true });
+    for (const a of appx) {
+      const f = resolve(base, String(a.file)); const name = basename(String(a.file));
+      if (/\.md$/i.test(name) && mdLite) {
+        const md = readFileSync(f, 'utf8');
+        if (/^\s*```+\s*mermaid/m.test(md)) res.warnings.push(`付録 ${name}: mermaid の図は描けず、元の文字のまま出る。図ツールの JSON にしてカードの figure に載せる`);
+        writeFileSync(join(out, 'appendix', name.replace(/\.md$/i, '.html')), appendixPage(String(a.label), mdLite(md, appxLink), String(script.title)));
+      }
+      else copyFileSync(f, join(out, 'appendix', name));
+    }
+  }
+  // 戻り先（--back-link か台本の back）を付け忘れた作り直しで、戻るリンクが黙って消えないようにする: 前の版の戻り先を引き継いで知らせる
+  if (!back && !script.back && existsSync(join(out, 'index.html'))) {
+    const m = /<a class="back" href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/.exec(readFileSync(join(out, 'index.html'), 'utf8'));
+    if (m) { const un = (t) => t.replace(/<[^>]*>/g, '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'); back = un(m[1]); backLabel = backLabel || un(m[2]).replace(/^\s*←\s*/, '').trim(); res.warnings.push(`戻り先の指定が無いので、前の版の戻り先（${back}）を引き継いだ。台本の back に書くと毎回要らない`); }
+  }
   writeFileSync(join(out, 'cards.json'), JSON.stringify(ctx.stampFile, null, 1) + '\n');
-  writeFileSync(join(out, 'index.html'), reportPage({ back: String(back || script.back || ''), backLabel: String(backLabel || script.back_label || 'ダッシュボード'), tool: ctx.tool, settabs: setTabs(script.set ? resolve(base, String(script.set)) : (existsSync(resolve(base, 'set.json')) ? resolve(base, 'set.json') : (existsSync(resolve(base, '..', 'set.json')) ? resolve(base, '..', 'set.json') : '')), out), rev: pageRev(script), id: String(script.id), title: String(script.title), lead: String(script.lead || ''), deck: script.deck ? String(script.deck) : '', tree: script.tree ? String(script.tree) : '', paper: script.paper ? String(script.paper) : '', quiz: quizHtml(arr(script.quiz)) }, cards.join('\n'), report));
+  writeFileSync(join(out, 'index.html'), reportPage({ hidden: SECTIONS.slice(1).reduce((n, sec) => n + arr(script[sec.id]).filter((c) => CARD_STATES[c?.state]).length, 0), back: String(back || script.back || ''), backLabel: String(backLabel || script.back_label || 'ダッシュボード'), tool: ctx.tool, settabs: setTabs(script.set ? resolve(base, String(script.set)) : (existsSync(resolve(base, 'set.json')) ? resolve(base, 'set.json') : (existsSync(resolve(base, '..', 'set.json')) ? resolve(base, '..', 'set.json') : '')), out), rev: pageRev(script), id: String(script.id), title: String(script.title), lead: String(script.lead || ''), deck: script.deck ? String(script.deck) : '', tree: script.tree ? String(script.tree) : '', paper: script.paper ? String(script.paper) : '', quiz: quizHtml(arr(script.quiz)) }, cards.join('\n'), report));
   return { ...res, built: true, out };
 }
 
+// 付録 1 件のページ（細かい表・出典・一回限りのレポート）。カードの 🔗 から開く
+const appendixPage = (label, html, title) => `<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(label)}</title>
+<style>body{font:16px/1.8 system-ui,sans-serif;color:#1c1c1a;background:#fbfaf7;margin:0}main{max-width:900px;margin:0 auto;padding:24px 16px 80px}a.bk{font-size:13px;color:#555}h1{font-size:22px}h3{font-size:20px;margin:1.8em 0 .5em}h4{font-size:18px;margin:1.6em 0 .5em}h5{font-size:16px;margin:1.4em 0 .4em}table{border-collapse:collapse;display:block;overflow-x:auto}td,th{border:1px solid #cfcbc2;padding:4px 8px;font-size:14px;text-align:left}code{background:#efece4;padding:0 4px}pre{overflow-x:auto;background:#efece4;padding:12px;line-height:1.5;font-size:13px}pre code{padding:0}img{max-width:100%}blockquote{margin:1em 0;padding-left:12px;border-left:3px solid #cfcbc2}a{overflow-wrap:anywhere}small.of{color:#666}</style></head>
+<body><main><a class="bk" href="../index.html">← ${esc(title)}</a><h1>${esc(label)}</h1><small class="of">付録</small>${html}</main></body></html>
+`;
 function reportPage(d, body, reportHtml) {
   // 見た目はダッシュボード（tazuna-auto の room）と同じ: 左に暗いメニュー、右に白い本文。PC 向け（携帯では上に帯）
   return `<!doctype html>
@@ -518,7 +591,7 @@ a{color:var(--acc);text-underline-offset:3px}
 .top h1{font-size:26px;margin:0 0 4px;line-height:1.4}.top .lead{margin:0 0 16px;font-size:16px;color:var(--body)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));grid-auto-rows:4px;gap:0 10px;align-items:start}
 .card{min-width:0;overflow-wrap:anywhere;position:relative;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px;scroll-margin-top:16px}
-.card.wide{grid-column:1/-1}.chip{font-size:11px;letter-spacing:.12em;color:var(--sub)}.card h3{font-size:16px;margin:1px 0 6px}
+.card.wide{grid-column:1/-1}.grid:not(.all) .card.st-memo,.grid:not(.all) .card.st-old{display:none}.card.st-old{opacity:.6}.card.st-memo{border-style:dashed}.chip .st{color:var(--acc);letter-spacing:0}.anch{position:absolute;top:-70px}.chip{font-size:11px;letter-spacing:.12em;color:var(--sub)}.card h3{font-size:16px;margin:1px 0 6px}
 .card p.lead{margin:0 0 6px;font-size:14px;color:var(--body);font-weight:600}.card ul.show{margin:4px 0 2px}.card a{word-break:break-all}
 .zfig{position:relative}.zbar{display:flex;justify-content:flex-end;gap:2px;align-items:center;font-size:11px;margin:0 0 2px;opacity:.75}.zbar:hover,.zbar:focus-within{opacity:1}.zbar button{font:inherit;font-size:12px;min-width:28px;min-height:26px;padding:0 6px;border:0;border-radius:6px;background:transparent;color:var(--ink);cursor:pointer}.zbar button:hover{background:var(--soft)}.zbar .zv{min-width:34px;text-align:center;color:var(--sub)}
 .zfig figure{touch-action:pan-x pan-y;overscroll-behavior:contain}
@@ -555,7 +628,7 @@ ${tzShell('shell.css')}
 </style></head><body><div class="shell">
 <aside class="side">${TZ_UI ? '<button class="tz-fold-btn" type="button" aria-label="メニューを畳む・開く" title="メニューを畳む・開く"><i class="tz-ic" data-ic="pane"></i></button>' : ''}${d.back ? `<a class="back" href="${esc(d.back)}">← ${esc(d.backLabel)}</a>` : ''}<a class="brand" href="#top">TAZUNA<small>REPORTS</small></a>
 <div><div class="label">CONTENTS</div><nav class="toc" aria-label="目次">${SECTIONS.map((s) => `<a href="#${s.id}" data-sec="${s.id}" title="${s.label}"><i class="tz-ic" data-ic="${s.id}"></i><span class="tz-t">${s.en}<small>${s.no} ${s.label}</small></span></a>`).join('')}<a href="#rate" data-sec="rate" title="分かりましたか"><i class="tz-ic" data-ic="rate"></i><span class="tz-t">RATING<small>分かりましたか</small></span></a></nav></div>
-<button class="add" type="button" id="openall">すべて開く</button><button class="add" type="button" id="addcard">＋ カードを足す</button><button class="add" type="button" id="todeck">資料にする</button>${d.deck ? `<a class="add" href="${esc(d.deck)}">資料を見る</a>` : ''}${d.tree ? `<a class="add" href="${esc(d.tree)}" target="_blank" rel="noopener">構成ツリー</a>` : ''}${d.paper ? `<a class="add" href="${esc(d.paper)}" download>Word を取る</a>` : ''}<div class="stamp">${esc(d.id)}</div></aside>
+<button class="add" type="button" id="openall">すべて開く</button>${d.hidden ? `<button class="add" type="button" id="showstate" data-n="${d.hidden}">メモ・古い ${d.hidden} 枚を出す</button>` : ''}<button class="add" type="button" id="addcard">＋ カードを足す</button><button class="add" type="button" id="todeck">資料にする</button>${d.deck ? `<a class="add" href="${esc(d.deck)}">資料を見る</a>` : ''}${d.tree ? `<a class="add" href="${esc(d.tree)}" target="_blank" rel="noopener">構成ツリー</a>` : ''}${d.paper ? `<a class="add" href="${esc(d.paper)}" download>Word を取る</a>` : ''}<div class="stamp">${esc(d.id)}</div></aside>
 <div class="pane">${d.settabs || ''}<header class="top" id="top"><h1>${esc(d.title)}</h1>${d.lead ? `<p class="lead">${inl(d.lead)}</p>` : ''}</header>
 <main class="grid">
 ${body}

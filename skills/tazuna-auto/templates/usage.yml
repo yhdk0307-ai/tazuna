@@ -1,0 +1,34 @@
+# 使用量メーター（tazuna-auto）: GitHub Actions の今月の分数を 1 日 1 回読み、usage ブランチの github.json 1 つに置く。
+# ダッシュボード（auto.mjs room）の GitHub Usage が読む。相乗りできる Actions（配信など）がすでにあれば、
+# そちらに下の「読む」手順だけを足すほうが枠を食わない（1 回 1 分 × 30 日 ≒ 月 30 分）。
+# 鍵: リポジトリの Actions の secret に BILLING_READ_TOKEN（細かい権限のトークンで、ユーザーの権限 Plan: 読み取りだけ）。
+#     無ければ実行記録（このリポジトリだけ）からの推定になる。
+# 置き方: このファイルを .github/workflows/usage.yml へ写す。
+name: usage-meter
+on:
+  schedule:
+    - cron: '23 21 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: 読む
+        env:
+          BILLING_READ_TOKEN: ${{ secrets.BILLING_READ_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node .claude/skills/tazuna-auto/bin/auto.mjs usage-github --user "${{ github.repository_owner }}" --repo "${{ github.repository }}" > /tmp/github.json
+          cat /tmp/github.json
+          blob=$(git hash-object -w /tmp/github.json)
+          # 同じブランチの claude.json（トークンの集計・token-add が書く）を消さない: 他のファイルを残し、前の版を親にして押す（強制 push しない）
+          git fetch -q origin +refs/heads/usage:refs/remotes/origin/usage 2>/dev/null || true
+          tree=$( { git ls-tree origin/usage 2>/dev/null | grep -v $'\tgithub.json$' || true; printf '100644 blob %s\tgithub.json\n' "$blob"; } | git mktree)
+          parent=$(git rev-parse -q --verify origin/usage 2>/dev/null || true)
+          c=$(git -c user.name=usage-meter -c user.email=usage-meter commit-tree "$tree" ${parent:+-p "$parent"} -m "usage: github $(date -u +%FT%TZ)")
+          git push -q origin "$c:refs/heads/usage" || echo "usage のブランチが先に進んだので今回は置かない（次の回で置く）"

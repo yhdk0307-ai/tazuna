@@ -115,6 +115,8 @@ export async function reportToDeck(script, { base = '.', root = '.', engineDir, 
       if (!pts.length) pts.push(plain(unlink(c.lead || (c.table && c.table.caption) || c.title)));
       const notes = [...(chapter === 'paper' ? [] : arr(c.anim).map((a) => plain(a.say))), ...arr(c.path).map((p) => `実物: ${p}`), c.text ? plain(c.text) : ''].filter(Boolean);
       if (notes.length) sp.notes = notes.join('\n');
+      // 元のカード: 名前（id）のあるカードから起こしたスライドは、そのカードを指す（確認ビュー・論文ビューの「元 ▸」。cards_seen は起こした時のカードのハッシュ）
+      if (c.id) { sp.cards = [String(c.id)]; sp.cards_seen = { [String(c.id)]: createHash('sha1').update(JSON.stringify(c)).digest('hex').slice(0, 12) }; }
       contains(ch.id, node(sid, c.title, sp));
       pts.forEach((p, j) => {
         const eid = `e_${k}_${j + 1}`; contains(pid, node(eid, p, { kind: 'evidence' }));
@@ -160,7 +162,7 @@ async function toPng(figs, dir) {
 }
 
 // 起こした時の中身の印（props.gen）。今の中身の印と違えば、人が資料の側で直したノード（2026-12-06 計画シート secretary_ideas4_20261206 ②）
-export const genOf = (n) => createHash('sha1').update(JSON.stringify({ ...n, props: { ...(n.props || {}), gen: undefined } })).digest('hex').slice(0, 10);
+export const genOf = (n) => createHash('sha1').update(JSON.stringify({ ...n, props: { ...(n.props || {}), gen: undefined, cards_seen: undefined } })).digest('hex').slice(0, 10);
 // 前の deck.json と、レポートから起こし直した deck の差。update なら、人が直したノードと人が足したノード（gen の無いもの）とその線を残して混ぜる
 export function deckDiff(prev, next) {
   const old = new Map((prev?.graph?.nodes || []).map((n) => [n.id, n])); const neu = new Map(next.graph.nodes.map((n) => [n.id, n]));
