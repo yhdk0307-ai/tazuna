@@ -26,13 +26,49 @@ import hashlib
 import json
 import math
 import os
+import shutil
 import subprocess
 import sys
+import sysconfig
 import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-import numpy as np
+
+# ── 部品を入れる（使うときにだけ） ──
+VENV = Path.home() / '.cache/tazuna/formula'
+
+
+def os_managed():
+    """pip install を断る Python か（PEP 668 の印がある・仮想環境でない）"""
+    return sys.prefix == sys.base_prefix and (Path(sysconfig.get_path('stdlib')) / 'EXTERNALLY-MANAGED').exists()
+
+
+def add_parts():
+    """PySR（numpy も付いてくる）を入れる。"""
+    print('PySR を入れます（約 2.3GB。初回の実行で Julia と探索エンジンを落とすので約 5 分かかります）…', flush=True)
+    if not os_managed():
+        subprocess.check_call([sys.executable, '-m', 'pip', 'install', '-q', 'pysr'])
+        return
+    # OS が管理する Python は pip を断る → 専用の入れ場所を作り、同じ命令をそこで動かし直す
+    py = VENV / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
+    if not py.exists():
+        try:
+            subprocess.check_call([sys.executable, '-m', 'venv', str(VENV)])
+        except subprocess.CalledProcessError:
+            shutil.rmtree(VENV, ignore_errors=True)
+            raise SystemExit('✗ この Python は部品を足せない（OS が管理している）。Ubuntu・Debian なら sudo apt install python3-venv を 1 回回してから、もう一度')
+    subprocess.check_call([str(py), '-m', 'pip', 'install', '-q', 'pysr'])
+    raise SystemExit(subprocess.call([str(py), str(Path(__file__).resolve()), *sys.argv[1:]]))
+
+
+try:
+    import numpy as np
+except ImportError:
+    if __name__ != '__main__' or '--no-install' in sys.argv:
+        raise SystemExit('✗ numpy が入っていない。入れるには: python3 -m pip install numpy')
+    add_parts()
+    import numpy as np
 
 DEFAULTS = {
     'operators': {'binary': ['+', '-', '*', '/'], 'unary': ['exp', 'sqrt', 'square']},
@@ -283,8 +319,7 @@ def ensure_pysr(install=True):
     except ImportError:
         if not install:
             raise SystemExit('✗ PySR が入っていない。入れるには: python3 -m pip install pysr（約 2.3GB・初回の実行で Julia を落とすので約 5 分）')
-    print('PySR を入れます（約 2.3GB。初回の実行で Julia と探索エンジンを落とすので約 5 分かかります）…', flush=True)
-    subprocess.check_call([sys.executable, '-m', 'pip', 'install', '-q', 'pysr'])
+    add_parts()
 
 
 def pysr_search(args):

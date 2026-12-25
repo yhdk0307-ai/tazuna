@@ -1,5 +1,5 @@
 {
-  "_comment": "機能の表（正本・1 機能 1 行）。auto.mjs features が読み、「使える・設定が要る・壊れている・使わない」を出す。機能を足す PR はここに 1 行足す（スキルや道具のフォルダを受け持つ行が無いと検査で止まる）。name は人が読む名前、what は何ができるか 1 行、since は入った版、covers は受け持つスキルと道具のフォルダ。needs は要る物（py:<モジュール> / file:<パス>）、fix は足りないときに貼れば動く 1 行、note はその説明。try は小さく動かす命令（順に全部・AI は使わない・一時フォルダにだけ書く）、want は出来ているはずのファイル、deny は出力にあったら失敗とみなす語。check は運用の点検の名前（bin/features.mjs へ auto.mjs が渡す）。when は立ち上げの答えの条件。optional は無くても困らない機能（入れるか選ぶ）。{node}{py}{auto}{engine}{hub}{tmp} は置き換わる",
+  "_comment": "機能の表（正本・1 機能 1 行）。auto.mjs features が読み、「使える・使うときに入れる・設定が要る・壊れている・使わない」を出す。機能を足す PR はここに 1 行足す（スキルや道具のフォルダを受け持つ行が無いと検査で止まる）。name は人が読む名前、what は何ができるか 1 行、since は入った版、covers は受け持つスキルと道具のフォルダ。needs は要る物（py:<モジュール> / file:<パス>）、fix は足りないときに貼れば動く 1 行、note はその説明。try は小さく動かす命令（順に全部・AI は使わない・一時フォルダにだけ書く）、want は出来ているはずのファイル、deny は出力にあったら失敗とみなす語。check は運用の点検の名前（bin/features.mjs へ auto.mjs が渡す）。when は立ち上げの答えの条件。on_demand は大きな部品を、頼まれたときに道具が自分で入れる機能（部品が無いのは正常。足りない数に入れず「使うときに入れる」と出す）。{node}{py}{auto}{engine}{hub}{tmp} は置き換わる",
   "features": [
     { "id": "docs", "group": "作る", "name": "資料（発表・確認・一覧の画面）", "what": "構成ツリーから発表資料を作る", "say": "資料を作りたい", "since": "0.2.0", "covers": ["skill:tazuna-docs", "tool:docs", "tool:ui"],
       "try": [["{py}", "tools/tazuna/docs/build.py", "tools/tazuna/docs/examples/sample_talk/deck.json", "-o", "{tmp}/talk"]], "want": ["talk/present.html"], "note": "パッケージの install.mjs --upgrade で入れ直す" },
@@ -23,7 +23,7 @@
       "try": [["{node}", ".claude/skills/tazuna-wording/bin/wording.mjs", "check", "tools/tazuna/README.md"]], "note": "パッケージの install.mjs --upgrade で入れ直す" },
     { "id": "consult", "group": "調べる", "name": "資料の採点", "what": "提言の資料を 35 項目・100 点で採点する", "say": "この資料は出せるか", "since": "1.89.0", "covers": ["skill:tazuna-consult-check"], "note": "パッケージの install.mjs --upgrade で入れ直す" },
     { "id": "modeling", "group": "調べる", "name": "物理モデル作り", "what": "試験データに合わせて式と係数を決める", "say": "モデルを組んで", "since": "1.0.0", "covers": ["skill:tazuna-modeling", "tool:modeling"], "needs": ["file:tools/tazuna/modeling/find_formula.py"], "note": "パッケージの install.mjs --upgrade で入れ直す" },
-    { "id": "formula", "group": "調べる", "name": "データから式を探す", "what": "表のデータに合う短い式を探す", "say": "このデータの式を探して", "since": "1.64.0", "covers": ["skill:tazuna-modeling"], "needs": ["py:pysr"], "optional": true, "fix": "{py} -m pip install pysr", "note": "約 2.3 GB・初回は 5 分ほど" },
+    { "id": "formula", "group": "調べる", "name": "データから式を探す", "what": "表のデータに合う短い式を探す", "say": "このデータの式を探して", "since": "1.64.0", "covers": ["skill:tazuna-modeling"], "needs": ["py:pysr"], "on_demand": true, "note": "頼むと、道具がその場で部品を入れてから探す（初回だけ 5 分ほど・約 2.3 GB）" },
 
     { "id": "dash", "group": "回す", "name": "ダッシュボード", "what": "人の番・案件・この環境を 1 画面で見る", "since": "1.0.0", "covers": ["skill:tazuna-auto"], "when": { "use": ["auto"] },
       "try": [["{node}", "{auto}", "room", "--dir", "{hub}", "--out", "{tmp}/room/index.html"]], "want": ["room/index.html"], "fix": "{node} {auto} room --dir {hub}", "note": "出た誤りの行を直す" },
