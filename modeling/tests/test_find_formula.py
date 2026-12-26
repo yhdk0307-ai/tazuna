@@ -47,7 +47,7 @@ def main():
         cfg = ff.load_cfg(cfg_path)
         rows = ff.read_table(Path(d) / 't.csv')
         sp = ff.split(rows, cfg)
-        check('行を 3 つに分ける', (len(sp['fit']), len(sp['holdout']), len(sp['outside'])) == (36, 12, 12))
+        check('行を 3 つに分ける（test を書かなければ 0 行）', (len(sp['fit']), len(sp['holdout']), len(sp['outside']), len(sp['test'])) == (36, 12, 12, 0))
 
         e1, _ = ff.compile_eq('2.5*exp(-x) + 0.3*g', ['x', 'g'])
         e2, _ = ff.compile_eq('2.4*exp(-x) + 0.31*g', ['x', 'g'])
@@ -133,6 +133,24 @@ def main():
         best, why, o = ff.run(cfg, base_dir=d, out=Path(d) / 'o8', search=fake(true + bad))
         rec = json.loads((o / 'picked.json').read_text())
         check('部品を書かなければ今までどおり', bool(best) and 'blocks' not in rec and 'backbone' not in rec and 'blocks_used' not in rec['picked'])
+        check('最終評価の行が無ければ注意を書く', any('最終評価の行（test）が無い' in n for n in rec['notes']))
+
+        # 最終評価の行（test）: 探索にも式選びにも使わず、採った後に 1 回だけ採点する
+        cfg4 = ff.load_cfg(cfg_path, {'test': {'column': 'g', 'values': [4]}})
+        sp4 = ff.split(rows, cfg4)
+        check('行を 4 つに分ける', (len(sp4['fit']), len(sp4['holdout']), len(sp4['test']), len(sp4['outside'])) == (24, 12, 12, 12))
+        seen4 = {}
+        def spy4(X, y, c):
+            seen4['n'] = len(y)
+            return [dict(e) for e in true + bad]
+        best, why, o = ff.run(cfg4, base_dir=d, out=Path(d) / 'o9', search=spy4)
+        rec = json.loads((o / 'picked.json').read_text())
+        rep = (o / 'report.md').read_text()
+        cands = (o / 'candidates.csv').read_text()
+        check('探索には式を決める行だけを渡す（最終評価の行を見せない）', seen4['n'] == 24, str(seen4))
+        check('候補の表に最終評価の精度を出さない（見て選べないように）', 'test' not in cands.splitlines()[0])
+        check('採った式だけを最終評価の行で採点し、記録とレポートに出す', bool(best) and rec['picked']['test']['maxrel'] < 0.01 and rec['rows']['test'] == 12 and '最終評価の行（test' in rep and not any('test）が無い' in n for n in rec['notes']), why)
+        check('多項式も同じ最終評価の行で採点する（比べる条件をそろえる）', 'test' in rec['baseline_polynomial'])
     print(f"\n{'✗ ' + str(len(FAILS)) + ' 件 失敗' if FAILS else '✓ 全部通った'}")
     return 1 if FAILS else 0
 
