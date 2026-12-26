@@ -4,7 +4,8 @@
   python3 find_formula.py <設定.json> [--out <フォルダ>] [--seeds 0,1,2] [--quick] [--reuse] [--no-install]
 
 流れ（1 回の実行で全部する）:
-  1. 表を「式を決める行」「除いておく行」「範囲の外の行（参考）」に分ける
+  1. 表を「式を決める行」「除いておく行（式を選ぶ）」「最終評価の行（test）」「範囲の外の行（参考）」に分ける
+     test の行は探索にも式選びにも使わず、式を採った後に 1 回だけ採点する（汎化性能の評価）
   2. 乱数の種を変えて式を探す（探索は PySR。種ごとに別のプロセスで、同じ種なら同じ結果になる設定）
   3. 候補を、使わなかった行で採点する（R²・最大差）
   4. 除いた行の精度の基準を満たし、いちばん良い式の誤差の near_best 倍以内の中で、いちばん短い式を採る
@@ -108,11 +109,14 @@ def _num(v):
 
 
 def split(rows, cfg):
-    """行を fit（式を決める）・holdout（除いておく・範囲の内側）・outside（範囲の外・参考）に分ける。"""
-    out = {'fit': [], 'holdout': [], 'outside': []}
+    """行を fit（式を決める）・holdout（除いておく・式を選ぶ＝検証用）・test（最終評価用・選びに使わない）・
+    outside（範囲の外・参考）に分ける。"""
+    out = {'fit': [], 'holdout': [], 'test': [], 'outside': []}
     for r in rows:
         if _match(r, cfg.get('outside')):
             out['outside'].append(r)
+        elif _match(r, cfg.get('test')):
+            out['test'].append(r)
         elif _match(r, cfg.get('holdout')):
             out['holdout'].append(r)
         else:
@@ -457,6 +461,10 @@ def holdout_notes(sp, cfg):
             notes.append(f"除いておく行の中で {n} が 1 つの値しか取らない。{n} を使わない式でも合格する。{n} が 2 つ以上の値を取るように除く行を選ぶ")
     if len(sp['holdout']) < 5:
         notes.append(f"除いておく行が {len(sp['holdout'])} 行だけ。合格の判定が甘くなる（5 行以上を目安に）")
+    if not sp.get('test'):
+        notes.append("最終評価の行（test）が無い。除いておいた行は式選びに使ったので、その精度は汎化性能の評価にならない。条件ごとに test を分ける")
+    elif len(sp['test']) < 5:
+        notes.append(f"最終評価の行（test）が {len(sp['test'])} 行だけ。汎化性能の見積もりがぶれる（5 行以上を目安に）")
     return notes
 
 
@@ -518,21 +526,23 @@ def write_outputs(out, cfg, parts, cands, best, why, base, secs, table_path, agr
     if diag:
         rec['backbone'] = diag
     if best:
-        rec['picked'] = {k: best[k] for k in ('equation', 'form', 'complexity', 'constants', 'seed', 'seeds_same_form', 'fit', 'holdout', 'outside', 'blocks_used', 'equation_expanded') if k in best}
+        rec['picked'] = {k: best[k] for k in ('equation', 'form', 'complexity', 'constants', 'seed', 'seeds_same_form', 'fit', 'holdout', 'test', 'outside', 'blocks_used', 'equation_expanded') if k in best}
         if refit:
             rec['picked']['refit'] = refit
     (out / 'picked.json').write_text(json.dumps(rec, ensure_ascii=False, indent=1), encoding='utf-8')
 
     L = [f"# 式の探索: {cfg['target']}", '',
-         f"- 表: `{shown}`（式を決める {len(parts['fit'][1])} 行・除いておく {len(parts['holdout'][1])} 行・範囲の外 {len(parts['outside'][1])} 行）",
+         f"- 表: `{shown}`（式を決める {len(parts['fit'][1])} 行・除いておく {len(parts['holdout'][1])} 行・最終評価 {len(parts['test'][1]) if 'test' in parts else 0} 行・範囲の外 {len(parts['outside'][1])} 行）",
          f"- 入力の量: {', '.join(cfg['inputs'])}",
          *([f"- 物理の式の部品（候補に足した）: " + '、'.join(f"{n} = `{t}`" for n, t in cfg['blocks'].items())] if cfg.get('blocks') else []),
          f"- 探索: 種 {cfg['seeds']}・" + ('前の探索の結果を使い、選び直しだけした' if secs is None else f'{secs:.0f} 秒'), '']
     if best:
         L += ['## 採った式', '', '```', f"{cfg['target']} = {best['equation']}", '```', '',
-              '| | 精度 |', '|---|---|', f"| 式を決めた行 | {fmt(best['fit'])} |", f"| 除いておいた行 | {fmt(best['holdout'])} |",
+              '| | 精度 |', '|---|---|', f"| 式を決めた行 | {fmt(best['fit'])} |", f"| 除いておいた行（式選びに使った） | {fmt(best['holdout'])} |",
+              f"| **最終評価の行（test・探索にも選びにも使っていない）** | {fmt(best.get('test')) if best.get('test') else '— 無し（汎化性能は未評価）'} |",
               f"| 範囲の外（参考） | {fmt(best.get('outside'))} |",
-              f"| 比較: {base['degree']} 次の多項式 {base['terms']} 項（除いておいた行） | {fmt(base.get('holdout'))} |", '',
+              f"| 比較: {base['degree']} 次の多項式 {base['terms']} 項（除いておいた行） | {fmt(base.get('holdout'))} |",
+              *([f"| 比較: 同じ多項式（最終評価の行） | {fmt(base.get('test'))} |"] if base.get('test') else []), '',
               f"- 定数 {best['constants']} 個・複雑さ {best['complexity']}・同じ形が出た種 {best['seeds_same_form']}/{len(cfg['seeds'])}"
               + ('（形が繰り返し出た。形そのものを手がかりにしてよい）' if best['seeds_same_form'] >= 2 else '（形は 1 回だけ。近似式として使い、形に意味を読みすぎない）'),
               *([f"- 種ごとの合格式どうしの開き: 除いておいた行 {100 * agree['holdout']:.0f}%" + (f"・範囲の外 {100 * agree['outside']:.0f}%" if 'outside' in agree else '') + '（表の最大値に対して。大きい所では式を信じない）'] if agree else []),
@@ -554,7 +564,7 @@ def write_outputs(out, cfg, parts, cands, best, why, base, secs, table_path, agr
     if diag:
         pc1 = lambda v: f'{100 * v:+.1f}%'
         L += ['## 骨格の式（今の物理の式）とずれの診断', '', '```', f"{cfg['target']} ≈ {diag['equation']}", '```', '',
-              f"- 骨格の精度: 式を決めた行 {fmt(diag.get('fit'))}・除いておいた行 {fmt(diag.get('holdout'))}",
+              f"- 骨格の精度: 式を決めた行 {fmt(diag.get('fit'))}・除いておいた行 {fmt(diag.get('holdout'))}" + (f"・最終評価の行 {fmt(diag.get('test'))}" if diag.get('test') else ''),
               '- ずれ（表の値 − 骨格。表の最大値に対する割合）を、入力ごとに値の小さい順に区間で見たもの。上の入力ほど、ずれがその量に沿って変わる:', '',
               '| 入力 | 区間ごとの平均（小さい値 → 大きい値） | 平均の開き | 最大のずれ |', '|---|---|---|---|']
         L += [f"| {b['input']} | " + ' → '.join(pc1(r['mean']) for r in b['bins']) + f" | {100 * b['swing']:.1f}% | {100 * max(r['max'] for r in b['bins']):.0f}% |" for b in diag['by_input']] + ['']
@@ -611,12 +621,14 @@ def plot(path, cfg, parts, best):
     jp = next((f.name for f in fm.fontManager.ttflist if any(k in f.name for k in ('Noto Sans CJK', 'IPAGothic', 'IPAexGothic', 'Yu Gothic', 'Hiragino', 'Meiryo', 'TakaoGothic'))), None)
     if jp:
         plt.rcParams['font.family'] = jp
-    lab = {'fit': '式を決めた行', 'holdout': '除いておいた行', 'outside': '範囲の外（参考）'} if jp else {'fit': 'fit', 'holdout': 'held out', 'outside': 'outside'}
-    col = {'fit': '#257de0', 'holdout': '#f47230', 'outside': '#00b894'}
+    lab = {'fit': '式を決めた行', 'holdout': '除いておいた行（選び）', 'test': '最終評価の行', 'outside': '範囲の外（参考）'} if jp else {'fit': 'fit', 'holdout': 'validation', 'test': 'test', 'outside': 'outside'}
+    col = {'fit': '#257de0', 'holdout': '#f47230', 'test': '#8e44ad', 'outside': '#00b894'}
     _, f = compile_eq(best['equation'], cfg['inputs'], cfg)
     fig, ax = plt.subplots(figsize=(5.2, 5), dpi=200)
     lo, hi = math.inf, -math.inf
-    for k in ('fit', 'holdout', 'outside'):
+    for k in ('fit', 'holdout', 'test', 'outside'):
+        if k not in parts:
+            continue
         X, y = parts[k]
         if not len(y):
             continue
@@ -657,6 +669,7 @@ def run(cfg, base_dir='.', out=None, search=None, install=True, reuse=False):
         raise SystemExit(f"✗ 表に列が無い: {', '.join(miss)}")
     sp = split(rows, cfg)
     parts = {k: xy(v, cfg) for k, v in sp.items()}
+    test = parts.pop('test')   # 最終評価の行は、式を採り終わるまで誰にも見せない（探索・採点・選び・開き・定数の決め直しのどれにも使わない）
     t = time.time()
     out = Path(out or (Path(base_dir) / 'out' / f"formula_{cfg['target']}"))
     raw = out / 'found.json'   # 探索の生の結果。基準だけ変えて選び直すとき（--reuse）は探索し直さない
@@ -674,9 +687,12 @@ def run(cfg, base_dir='.', out=None, search=None, install=True, reuse=False):
     for n in notes:
         print('⚠ ' + n, file=sys.stderr)
     spread = spread_of_forms(acc, parts, cfg)
+    refit = refit_constants(best, parts, cfg) if best else None
+    parts['test'] = test   # ここから先は選び終わった後。採った式・多項式・骨格を同じ行・同じ指標で 1 回だけ採点する
+    if best and len(test[1]):
+        best['test'] = score(test[1], compile_eq(best['equation'], cfg['inputs'], cfg)[1](test[0]))
     base = poly_baseline(parts, cfg)
     diag = diagnose(parts, cfg)
-    refit = refit_constants(best, parts, cfg) if best else None
     write_outputs(out, cfg, parts, cands, best, why, base, None if t is None else time.time() - t, table, agree, notes, spread, diag, refit)  # 記録には設定に書いたままの表のパスを残す
     return best, why, out
 
